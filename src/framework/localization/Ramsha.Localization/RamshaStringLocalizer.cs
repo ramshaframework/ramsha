@@ -28,7 +28,13 @@ public class RamshaStringLocalizer : IRamshaStringLocalizer
     }
 
     public LocalizedString this[string name, params object[] arguments]
-        => new(name, string.Format(this[name].Value, arguments), false);
+    {
+        get
+        {
+            var text = this[name];
+            return new(name, string.Format(CultureInfo.CurrentCulture, text.Value, arguments), text.ResourceNotFound);
+        }
+    }
 
     public IEnumerable<LocalizedString> GetAllStrings(bool includeParentCultures)
     {
@@ -38,18 +44,8 @@ public class RamshaStringLocalizer : IRamshaStringLocalizer
 
     private async Task<string?> GetStringAsync(string key)
     {
-        var culture = CultureInfo.CurrentUICulture;
-
-        while (culture != CultureInfo.InvariantCulture)
-        {
-            var resources = await _resourcesLoader.LoadAsync(_resource, culture, false);
-            if (resources.TryGetValue(key, out var value))
-                return value;
-
-            culture = culture.Parent;
-        }
-
-        return null;
+        var resources = await _resourcesLoader.LoadAsync(_resource, CultureInfo.CurrentUICulture, true).ConfigureAwait(false);
+        return resources.TryGetValue(key, out var value) ? value : null;
     }
 
 

@@ -42,6 +42,7 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
             ? _options.DefaultLanguage.Culture
             : culture.Name;
 
+        culture = CultureInfo.GetCultureInfo(cultureName);
         var resources = ResolveResourceHierarchy(resource);
 
         var cacheKey = $"{resource.Name}-{cultureName}-{includeParents}";
@@ -75,23 +76,26 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
 
         await using var scope = _scopeFactory.CreateAsyncScope();
         var stores = GetStores(scope.ServiceProvider);
-        var currentCulture = culture;
-
+        var cultures = new Stack<CultureInfo>();
+        var currentCulture = culture == CultureInfo.InvariantCulture
+            ? CultureInfo.GetCultureInfo(_options.DefaultLanguage.Culture)
+            : culture;
         while (currentCulture != CultureInfo.InvariantCulture)
+        {
+            cultures.Push(currentCulture);
+            if (!includeParents) break;
+            currentCulture = currentCulture.Parent;
+        }
+
+        // General cultures first, then specific cultures override their keys.
+        foreach (var item in cultures)
         {
             foreach (var store in stores)
             {
                 var filteredResources = resources.Where(res => !ShouldSkipStore(store.GetName(), res.Stores.ToList())).ToList();
-                if (filteredResources.Count == 0)
-                    continue;
-
-                await store.FillAsync(result, resource, filteredResources, currentCulture.Name);
+                if (filteredResources.Count == 0) continue;
+                await store.FillAsync(result, resource, filteredResources, item.Name);
             }
-
-            if (!includeParents)
-                break;
-
-            currentCulture = currentCulture.Parent;
         }
 
         return result;
@@ -100,38 +104,28 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
     public IReadOnlyList<ResourceDefinition> ResolveResourceHierarchy(
         ResourceDefinition root)
     {
-        var visited = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
+        var visiting = new HashSet<string>(StringComparer.Ordinal);
         var ordered = new List<ResourceDefinition>();
-        var stack = new Stack<ResourceDefinition>();
 
-        stack.Push(root);
-
-        while (stack.Count > 0)
+        void Visit(ResourceDefinition current)
         {
-            var current = stack.Pop();
-
-            if (!visited.Add(current.Name))
+            if (visiting.Contains(current.Name))
+                throw new InvalidOperationException($"Circular localization resource dependency: {current.Name}");
+            if (visited.Contains(current.Name)) return;
+            visiting.Add(current.Name);
+            foreach (var name in current.Extends)
             {
-                continue;
+                if (!_options.Resources.TryGetValue(name, out var parent))
+                    throw new InvalidOperationException($"Resource '{current.Name}' extends unknown resource '{name}'.");
+                Visit(parent);
             }
-
+            visiting.Remove(current.Name);
+            visited.Add(current.Name);
             ordered.Add(current);
-
-            if (current.Extends.Count > 0)
-            {
-                for (int i = current.Extends.Count - 1; i >= 0; i--)
-                {
-                    var name = current.Extends[i];
-
-                    if (_options.Resources.TryGetValue(name, out var extended))
-                    {
-                        stack.Push(extended);
-                    }
-                }
-            }
         }
 
-        ordered.Reverse();
+        Visit(root);
         return ordered;
     }
 

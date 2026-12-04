@@ -103,6 +103,8 @@ internal class ChildUnitOfWork : IUnitOfWork
         return $"[UnitOfWork {Id}]";
     }
 
+    public void OnCompleted(Func<Task> handler) => _parent.OnCompleted(handler);
+
     public void EnqueueLocalEvent(UoWLocalEvent @event)
     {
         _parent.EnqueueLocalEvent(@event);

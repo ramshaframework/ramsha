@@ -42,3 +42,6 @@ dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
 
 See [permissions API](docs/permissions-api.md) for bulk assignment updates and
 permission definition response semantics.
+
+See [translations and localization](docs/translations.md) for language lifecycle,
+resource precedence, administration policies, and the database upgrade note.

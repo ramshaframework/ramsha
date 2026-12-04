@@ -19,11 +19,13 @@ public class TranslationsResourcesStore(ITranslationRepository repository)
         var texts = await repository
             .GetListAsync(x =>
                 resourceNames.Contains(x.ResourceName) &&
-                x.Culture == culture);
+                x.Culture == culture, cancellationToken: cancellationToken);
 
-        foreach (var text in texts)
+        var byResource = texts.ToLookup(text => text.ResourceName, StringComparer.Ordinal);
+        foreach (var resource in resourceHierarchy)
         {
-            result[text.Key] = text.Value;
+            foreach (var text in byResource[resource.Name])
+                result[text.Key] = text.Value;
         }
     }
 }

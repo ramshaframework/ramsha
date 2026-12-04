@@ -159,6 +159,28 @@ public class UnitOfWorkTests
         Assert.False(committed);
     }
 
+    [Fact]
+    public async Task Child_unit_of_work_forwards_post_commit_callbacks_to_parent()
+    {
+        using var services = new ServiceCollection()
+            .AddScoped<Work>()
+            .AddSingleton<ICurrentUnitOfWork, Ramsha.UnitOfWork.CurrentUnitOfWork>()
+            .AddScoped<IUnitOfWorkManager, Ramsha.UnitOfWork.UnitOfWorkManager>()
+            .BuildServiceProvider();
+        using var scope = services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        using var parent = manager.Begin(new());
+        var invoked = false;
+        using (var child = manager.Begin(new()))
+        {
+            child.OnCompleted(() => { invoked = true; return Task.CompletedTask; });
+            await child.CompleteAsync();
+            Assert.False(invoked);
+        }
+        await parent.CompleteAsync();
+        Assert.True(invoked);
+    }
+
     private sealed class Database(Func<Task> save) : IDatabaseApi, ISupportsSavingChanges
     {
         public Task SaveChangesAsync(CancellationToken cancellationToken = default) => save();

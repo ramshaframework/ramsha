@@ -1,5 +1,6 @@
 
 using System.Collections.Immutable;
+using System.Globalization;
 using Ramsha.Common.Application;
 using Ramsha.Localization;
 using Ramsha.Translations.Contracts;
@@ -17,7 +18,12 @@ namespace Ramsha.Translations.Application
 
         public async Task<RamshaResult<LanguageDto?>> FindByCulture(string culture)
         {
-            var language = await repository.FindAsync(x => x.Culture == culture);
+            if (string.IsNullOrWhiteSpace(culture)) return Invalid(message: "Invalid culture.");
+            string name;
+            try { name = CultureInfo.GetCultureInfo(culture).Name; }
+            catch (CultureNotFoundException) { return Invalid(message: "Invalid culture."); }
+            if (name.Length == 0) return Invalid(message: "Invalid culture.");
+            var language = await repository.FindAsync(x => x.Culture == name);
             if (language is null)
             {
                 return NotFound(message: "no language found for this culture");

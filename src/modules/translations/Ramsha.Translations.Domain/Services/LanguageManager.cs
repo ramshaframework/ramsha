@@ -1,83 +1,143 @@
-
+using System.Data;
+using System.Globalization;
 using Ramsha.Common.Domain;
+using Ramsha.Localization;
+using Ramsha.UnitOfWork.Abstractions;
 
-namespace Ramsha.Translations.Domain
+namespace Ramsha.Translations.Domain;
+
+public class LanguageManager(ILanguageRepository repository) : RamshaDomainManager
 {
-    public class LanguageManager(ILanguageRepository repository) : RamshaDomainManager
+    public Task<IRamshaResult> SetDefaultByCulture(string culture)
     {
-        public async Task<IRamshaResult> SetDefaultByCulture(string culture)
+        if (!TranslationCulture.TryNormalize(culture, out var name))
+            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+        return ExecuteAsync<IRamshaResult>(async () =>
         {
-            var existDefaultLang = await repository.FindAsync(x => x.IsDefault);
-            if (existDefaultLang is not null)
-            {
-                existDefaultLang.SetDefault(false);
-            }
-
-            var newDefaultLang = await repository.FindAsync(x => x.Culture == culture);
-            if (newDefaultLang is null)
-            {
-                return NotFound(message: "no language found with this culture");
-            }
-
-            if (!newDefaultLang.IsActive)
-            {
-                return Invalid(message: "activate the language first to set to default");
-            }
-
-            newDefaultLang.SetDefault(true);
-
+            // Validate before touching any existing default flags.
+            var target = await repository.FindAsync(x => x.Culture == name);
+            if (target is null) return NotFound(message: "No language found with this culture.");
+            if (!target.IsActive) return Invalid(message: "Activate the language first to set it as default.");
+            var defaults = await repository.GetListAsync(x => x.IsDefault);
+            foreach (var language in defaults)
+                if (language.Id != target.Id) language.SetDefault(false);
+            target.SetDefault(true);
             return Success();
-        }
-        public async Task<IRamshaResult> ActivateByCulture(string culture)
+        });
+    }
+
+    public Task<IRamshaResult> ActivateByCulture(string culture)
+        => ChangeActivation(culture, true);
+
+    public Task<IRamshaResult> DeactivateByCulture(string culture)
+        => ChangeActivation(culture, false);
+
+    private Task<IRamshaResult> ChangeActivation(string culture, bool active)
+    {
+        if (!TranslationCulture.TryNormalize(culture, out var name))
+            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+        return ExecuteAsync<IRamshaResult>(async () =>
         {
-            var language = await repository.FindAsync(x => x.Culture == culture);
-            if (language is null)
-            {
-                return NotFound(message: "no language found with this culture");
-            }
-
-            language.Activate();
-
+            var language = await repository.FindAsync(x => x.Culture == name);
+            if (language is null) return NotFound(message: "No language found with this culture.");
+            if (!active && language.IsDefault)
+                return Invalid(message: "Select another default language before deactivating this language.");
+            if (active && !language.IsActive) language.Activate();
+            if (!active && language.IsActive) language.Deactivate();
             return Success();
-        }
-        public async Task<IRamshaResult> DeactivateByCulture(string culture)
+        });
+    }
+
+    public Task<RamshaResult<Language?>> Create(string culture, string? displayName = null)
+    {
+        if (!TranslationCulture.TryNormalize(culture, out var name))
+            return Task.FromResult<RamshaResult<Language?>>(Invalid(message: "Invalid culture."));
+        return ExecuteAsync<RamshaResult<Language?>>(async () =>
         {
-            var language = await repository.FindAsync(x => x.Culture == culture);
-            if (language is null)
-            {
-                return NotFound(message: "no language found with this culture");
-            }
-
-            language.Deactivate();
-            return Success();
-        }
-
-        public async Task<RamshaResult<Language?>> Create(string culture, string? displayName = null)
-        {
-            var language = await repository.FindAsync(x => x.Culture == culture);
-            if (language is not null)
-            {
-                return Invalid(message: "there is already language with this culture");
-            }
-
-            language = Language.Create(culture, displayName);
-
+            if (await repository.FindAsync(x => x.Culture == name) is not null)
+                return Invalid(message: "There is already a language with this culture.");
+            var language = Language.Create(name, displayName);
             await repository.AddAsync(language);
-
             return language;
-        }
+        });
+    }
 
-        public async Task<IRamshaResult> DeleteByCulture(string culture)
+    public Task<IRamshaResult> DeleteByCulture(string culture)
+    {
+        if (!TranslationCulture.TryNormalize(culture, out var name))
+            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+        return ExecuteAsync<IRamshaResult>(async () =>
         {
-            var language = await repository.FindAsync(x => x.Culture == culture);
-            if (language is null)
-            {
-                return NotFound(message: "no language found with this culture");
-            }
-
+            var language = await repository.FindAsync(x => x.Culture == name);
+            if (language is null) return NotFound(message: "No language found with this culture.");
+            if (language.IsDefault)
+                return Invalid(message: "Select another default language before deleting this language.");
             await repository.DeleteAsync(language);
-
             return Success();
+        });
+    }
+
+    internal Task InitializeAsync(RamshaLocalizationOptions options) => ExecuteAsync(async () =>
+    {
+        if (!TranslationCulture.TryNormalize(options.DefaultLanguage.Culture, out var defaultCulture))
+            throw new InvalidOperationException("A non-invariant default language is required.");
+        var configured = options.SupportedLanguages.Append(options.DefaultLanguage).ToArray();
+        foreach (var info in configured)
+            if (!TranslationCulture.TryNormalize(info.Culture, out _))
+                throw new InvalidOperationException($"Invalid configured culture: {info.Culture}");
+
+        var languages = await repository.GetListAsync();
+        if (languages.Count == 0)
+        {
+            var seed = CultureInfo.GetCultures(CultureTypes.NeutralCultures)
+                .Where(c => c.Name.Length > 0)
+                .ToDictionary(c => c.Name, c => Language.Create(c.Name, c.NativeName), StringComparer.OrdinalIgnoreCase);
+            foreach (var info in configured)
+            {
+                var name = CultureInfo.GetCultureInfo(info.Culture).Name;
+                if (!seed.TryGetValue(name, out var language))
+                    seed[name] = language = Language.Create(name, info.DisplayName);
+                language.Activate();
+            }
+            seed[defaultCulture].SetDefault(true);
+            await repository.AddRangeAsync(seed.Values);
+        }
+        else
+        {
+            // Repair legacy inactive/missing/multiple defaults without re-enabling
+            // every language deliberately disabled by an administrator.
+            var selected = languages.FirstOrDefault(l => l.IsDefault && l.IsActive)
+                ?? languages.FirstOrDefault(l => string.Equals(l.Culture, defaultCulture, StringComparison.OrdinalIgnoreCase));
+            if (selected is null)
+            {
+                selected = Language.Create(defaultCulture, options.DefaultLanguage.DisplayName, true);
+                await repository.AddAsync(selected);
+            }
+            foreach (var language in languages.Where(l => l.IsDefault && l != selected)) language.SetDefault(false);
+            if (!selected.IsActive) selected.Activate();
+            selected.SetDefault(true);
+        }
+        return true;
+    });
+
+    private async Task<T> ExecuteAsync<T>(Func<Task<T>> action)
+    {
+        // Serializable selection/update keeps competing default changes from
+        // independently committing two defaults. This operation owns its UoW.
+        using var uow = UnitOfWorkManager.Begin(new UnitOfWorkOptions
+        {
+            IsTransactional = true, IsolationLevel = IsolationLevel.Serializable
+        }, requiresNew: true);
+        try
+        {
+            var result = await action();
+            await uow.CompleteAsync();
+            return result;
+        }
+        catch
+        {
+            if (!uow.IsCompleted) await uow.RollbackAsync();
+            throw;
         }
     }
 }

@@ -10,11 +10,7 @@ public sealed class JsonLocalizationResourcesStore
 {
     private readonly object _watcherLock = new();
     private bool _disposed;
-    public string Name => "j";
-    private readonly Dictionary<string, FileSystemWatcher> _watchers = new();
-    private readonly Dictionary<string, DateTime> _lastChanges = new();
-    private readonly object _debounceLock = new();
-    private static readonly TimeSpan _debounceWindow = TimeSpan.FromMilliseconds(500);
+    private readonly Dictionary<string, FileSystemWatcher> _watchers = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
     private readonly RamshaLocalizationOptions _options;
     private readonly JsonSerializerOptions _jsonOptions;
@@ -66,6 +62,7 @@ public sealed class JsonLocalizationResourcesStore
                             result[kv.Key] = kv.Value;
                     }
                 }
+                catch (OperationCanceledException) when (ct.IsCancellationRequested) { throw; }
                 catch (Exception ex)
                 {
                     _logger.LogError(ex, "Failed to load {Path}", path);
@@ -95,9 +92,11 @@ public sealed class JsonLocalizationResourcesStore
     {
         foreach (var resource in resourceHierarchy)
         {
-            var path = resource.GetPathOrDefault(_options.ResourcesPath);
+            var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
 
 
+            // Database-only resources need not have a JSON directory.
+            if (!Directory.Exists(path)) continue;
             if (!_watchers.ContainsKey(path))
             {
                 var watcher = new FileSystemWatcher(path)
@@ -121,11 +120,8 @@ public sealed class JsonLocalizationResourcesStore
 
     private static IEnumerable<string> ResolveFileNames(string culture)
     {
+        // Culture fallback is owned exclusively by RamshaResourcesLoader.
         yield return $"{culture}.json";
-
-        var dash = culture.IndexOf('-');
-        if (dash > 0)
-            yield return $"{culture[..dash]}.json";
     }
 
 
@@ -135,24 +131,11 @@ public sealed class JsonLocalizationResourcesStore
      FileSystemEventArgs e,
      ResourceDefinition changedResource)
     {
-        if (!e.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
+        if (e.Name is null || !e.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
             return;
 
-        lock (_debounceLock)
-        {
-            var now = DateTime.UtcNow;
-
-            if (_lastChanges.TryGetValue(e.FullPath, out var lastChange))
-            {
-                if (now - lastChange < _debounceWindow)
-                {
-                    return;
-                }
-            }
-
-            _lastChanges[e.FullPath] = now;
-        }
-
+        // Invalidate for every notification. Leading-edge debounce can miss the
+        // final write when a file is saved repeatedly during cache repopulation.
         _ = HandleFileChangeAsync(e, changedResource);
     }
 
@@ -169,7 +152,14 @@ public sealed class JsonLocalizationResourcesStore
                 e.Name,
                 changedResource.Name);
 
-            await _cache.RemoveByTagAsync(RamshaResourcesLoader.ResourceTagPrefix + changedResource.Name);
+            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+            var directory = Path.GetDirectoryName(e.FullPath);
+            var tags = _options.Resources.Values
+                .Where(resource => string.Equals(Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath)), directory, comparison))
+                .Select(resource => RamshaResourcesLoader.ResourceTagPrefix + resource.Name)
+                .Append(RamshaResourcesLoader.ResourceTagPrefix + changedResource.Name)
+                .Distinct().ToArray();
+            await _cache.RemoveByTagAsync(tags);
         }
         catch (Exception ex)
         {
@@ -185,17 +175,17 @@ public sealed class JsonLocalizationResourcesStore
 
     public void Dispose()
     {
-        if (_disposed) return;
-
-        _disposed = true;
-
-        foreach (var watcher in _watchers.Values)
+        lock (_watcherLock)
         {
-            watcher.EnableRaisingEvents = false;
-            watcher.Dispose();
+            if (_disposed) return;
+            _disposed = true;
+            foreach (var watcher in _watchers.Values)
+            {
+                watcher.EnableRaisingEvents = false;
+                watcher.Dispose();
+            }
+            _watchers.Clear();
         }
-
-        _watchers.Clear();
     }
 }
 

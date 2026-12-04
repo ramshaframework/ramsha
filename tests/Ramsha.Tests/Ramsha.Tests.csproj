@@ -16,6 +16,9 @@
     <ProjectReference Include="../../src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Api/Ramsha.Permissions.Api.csproj" />
+    <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Application/Ramsha.Translations.Application.csproj" />
+    <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Api/Ramsha.Translations.Api.csproj" />
+    <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj" />
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
   </ItemGroup>
   <ItemGroup>

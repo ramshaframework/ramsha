@@ -20,6 +20,7 @@ namespace Ramsha.Translations.Persistence
             modelBuilder.Entity<Language>(entity =>
             {
                 entity.ToTable("RamshaLanguages");
+                entity.HasIndex(x => x.Culture).IsUnique();
             });
 
             return modelBuilder;

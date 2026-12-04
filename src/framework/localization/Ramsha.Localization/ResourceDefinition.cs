@@ -22,16 +22,20 @@ public class ResourceDefinition
 
     public ResourceDefinition WithStores(List<string> storesNames)
     {
+        ArgumentNullException.ThrowIfNull(storesNames);
         _stores.Clear();
-        _stores.AddRange(storesNames);
+        AddStore(storesNames.ToArray());
         return this;
     }
 
     public ResourceDefinition AddStore(params string[] storesNames)
     {
+        ArgumentNullException.ThrowIfNull(storesNames);
         foreach (var name in storesNames)
         {
-            AddStore(name);
+            if (string.IsNullOrWhiteSpace(name))
+                throw new ArgumentException("Store name cannot be empty", nameof(storesNames));
+            if (!_stores.Contains(name)) _stores.Add(name);
         }
         return this;
     }

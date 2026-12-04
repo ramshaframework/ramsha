@@ -28,6 +28,10 @@ Coverage:
   idempotence, full-batch validation, restricted providers, cancellation and error
   rollback; HTTP binding/model validation/authentication; real SQLite transaction
   commit/rollback using repository adapters and the unit-of-work implementation.
+- Translations/localization: configured/legacy language initialization, default
+  invariants and SQLite rollback, post-commit resource invalidation via real EF
+  events, resource/culture precedence, file reload, live language-provider changes,
+  and HTTP authorization of all mutation actions. See `docs/translations.md`.
 - Notes sample: HTTP creation/read/audit, persistence across hosts, input
   validation, and 404s, using real local file storage and module registration.
 
