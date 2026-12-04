@@ -1,4 +1,6 @@
 {
+    "Invalid":"Invalid request",
+    "NotFound":"Not Found",
     "hello": "Hello  From App en",
     "common.save": "Save  From App en",
     "common.cancel": "Cancel  From App en",

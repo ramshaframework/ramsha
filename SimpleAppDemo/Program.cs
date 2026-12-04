@@ -62,6 +62,11 @@ builder.Services.Configure<RamshaLocalizationOptions>(options =>
 
 });
 
+builder.Services.Configure<RamshaErrorLocalizationOptions>(options =>
+{
+    options.ResourceType = typeof(AppResource);
+});
+
 var app = builder.Build();
 
 app.UseRamsha();

@@ -1,4 +1,7 @@
 {
+    "Invalid":"هناك مشكلة",
+    "NotFound":"لم يتم العثور",
+
     "hello": "Hello  From App ar",
     "common.save": "Save  From App ar",
     "common.cancel": "Cancel  From App ar",

@@ -76,6 +76,21 @@ namespace SimpleAppDemo.Controllers
             return Ok(addStringLocalizer[key]);
         }
 
+        [HttpGet("localize-error-invalid")]
+        public async Task<ActionResult> LocalizeErrorInvalid()
+        {
+            return RamshaResult(RamshaResults.Invalid());
+        }
+
+        [HttpGet("localize-error-notfound")]
+        public async Task<ActionResult> LocalizeErrorNotFound()
+        {
+            return RamshaResult(RamshaResults.NotFound());
+        }
+
+
+
+
 
         [HttpPost]
         public async Task<ActionResult<List<UserDto>>> GetPaged(PaginationParams paginationParams)
