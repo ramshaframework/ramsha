@@ -43,6 +43,19 @@ public sealed class JsonLocalizationResourcesStore
 
         foreach (var resource in resourceHierarchy)
         {
+            // Embedded defaults participate in the same parent-first hierarchy
+            // as physical JSON. A child's values still override its base resource.
+            if (resource.EmbeddedJsonAssembly is { } assembly)
+            {
+                using var stream = assembly.GetManifestResourceStream($"{resource.EmbeddedJsonPrefix}.{culture}.json");
+                if (stream is not null)
+                {
+                    var embedded = await JsonSerializer.DeserializeAsync<Dictionary<string, string>>(stream, _jsonOptions, ct);
+                    if (embedded is not null)
+                        foreach (var entry in embedded) result[entry.Key] = entry.Value;
+                }
+            }
+
             var resourcePath = resource.GetPathOrDefault(_options.ResourcesPath);
 
             foreach (var file in files)

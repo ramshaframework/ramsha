@@ -8,6 +8,21 @@ public class ResourceDefinition
 {
     public string Name { get; private set; }
     public string? Path { get; private set; }
+    internal System.Reflection.Assembly? EmbeddedJsonAssembly { get; private set; }
+    internal string? EmbeddedJsonPrefix { get; private set; }
+
+    /// <summary>
+    /// Loads culture JSON from the marker assembly before this resource's physical
+    /// JSON files. Prefix is the manifest name without the culture/file suffix.
+    /// </summary>
+    public ResourceDefinition SetEmbeddedJson<TAssemblyMarker>(string manifestPrefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifestPrefix);
+        EmbeddedJsonAssembly = typeof(TAssemblyMarker).Assembly;
+        EmbeddedJsonPrefix = manifestPrefix;
+        return this;
+    }
+
     private readonly List<string> _stores = [];
     public IReadOnlyList<string> Stores => _stores.AsReadOnly();
 

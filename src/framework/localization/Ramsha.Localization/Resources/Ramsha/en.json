@@ -1,0 +1,20 @@
+{
+  "NotFound": "The requested resource was not found.",
+  "Unknown": "An unknown error occurred.",
+  "NetworkError": "A network error occurred. Please check your connection and try again.",
+  "Unexpected": "An unexpected error occurred.",
+  "Aborted": "The request was cancelled.",
+  "Unauthenticated": "Please sign in to continue.",
+  "Forbidden": "You do not have permission to perform this action.",
+  "PaymentRequired": "Payment is required to perform this action.",
+  "Invalid": "The request is invalid. Please check the supplied information.",
+  "UnprocessableData": "The supplied data could not be processed.",
+  "Conflict": "The request conflicts with the current state of the resource.",
+  "WrongContext": "This action cannot be performed in the current context.",
+  "TooManyRequests": "Too many requests. Please try again later.",
+  "InternalError": "An internal error occurred. Please try again later.",
+  "CriticalServiceUnavailable": "The service is temporarily unavailable. Please try again later.",
+  "CriticalNotImplemented": "This operation is not implemented.",
+  "CriticalInsufficientStorage": "There is not enough storage to complete this operation.",
+  "CriticalTimeout": "The operation timed out. Please try again later."
+}

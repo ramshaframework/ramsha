@@ -4,8 +4,9 @@ namespace Ramsha;
 public class RamshaErrorLocalizationOptions
 {
     /// <summary>
-    /// Resource passed to IStringLocalizerFactory.Create(Type). With no configured
-    /// resource, an omitted message falls back to the unchanged error code.
+    /// Resource passed to IStringLocalizerFactory.Create(Type). The Ramsha localization
+    /// module defaults this to RamshaResource; select an extending application resource
+    /// to override messages. With no configured resource, messages fall back to Code.
     /// </summary>
     public Type? ResourceType { get; set; }
 }

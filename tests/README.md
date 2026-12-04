@@ -51,3 +51,7 @@ interface contracts), record formatting, error HTTP statuses, Code-based message
 localization, explicit-message preservation, resource/culture selection, fallback
 when the translation store fails, MVC error projection, success/paging compatibility,
 and the exception handler. See [result configuration](../docs/results.md).
+
+`BuiltInLocalizationTests` checks all `RamshaErrorsCodes` against embedded Arabic
+and English JSON using the actual localization pipeline, plus regional fallback,
+application resource inheritance/overrides, and default resource configuration.

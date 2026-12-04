@@ -53,6 +53,7 @@ builder.Services.AddRamshaDbContext<AppDbContext>(options => options.AddDefaultR
 builder.Services.Configure<RamshaLocalizationOptions>(options =>
 {
     options.Resources.Add<AppResource>()
+    .Extend<RamshaResource>()
     .SetPath("App");
 
     options.Resources.Add<AdditionalResource>()

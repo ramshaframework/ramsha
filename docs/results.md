@@ -5,34 +5,71 @@ Existing result constructors, factory methods, implicit conversions, `.Error`,
 available. Results are still ordinary records; constructing one does not resolve
 services or freeze a request's culture.
 
-## Configure the error resource
+## Built-in resource and application inheritance
 
-Choose the same resource type your application uses for its error codes:
+When `Ramsha.Localization` is enabled, **`RamshaResource` is the default error
+resource**. Its resource name is `Ramsha`. Arabic and English JSON translations
+cover every value in `RamshaErrorsCodes`. They are embedded in the localization
+assembly and ship inside its NuGet package: no file-copy step, application JSON,
+or error-resource configuration is needed for the built-in messages.
+
+Resource inheritance already uses **`.Extend<TResource>()`**, not C# class
+inheritance. To reuse the defaults while adding application codes or overriding
+individual messages:
 
 ```csharp
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha;
+using Ramsha.Localization;
+using Ramsha.Localization.Abstractions;
 
+// Resource marker (normally in its own file):
+[ResourceName("App")]
+public class AppResource { }
+
+// In your application's service configuration:
+services.Configure<RamshaLocalizationOptions>(options =>
+{
+    options.Resources.Add<AppResource>()
+        .Extend<RamshaResource>()
+        .SetPath("App"); // Relative to ResourcesPath ("Resources" by default).
+});
 services.Configure<RamshaErrorLocalizationOptions>(options =>
 {
     options.ResourceType = typeof(AppResource);
 });
 ```
 
-The standard Ramsha core registration registers `IRamshaErrorLocalizer`.
-For standalone use without the module bootstrapper:
+For example, `Resources/App/en.json` can contain only your additions/overrides:
+
+```json
+{
+  "Orders.NotFound": "The order was not found.",
+  "Forbidden": "Your account cannot perform this action."
+}
+```
+
+Other Ramsha keys come from the base resource. Do not copy its JSON or re-register
+`RamshaResource`. Application JSON overrides its inherited keys; database overrides
+continue to follow your existing store order. Regional cultures such as `ar-YE`
+inherit `ar`, and `en-US` inherits `en`. No cross-language fallback is added.
+Configure request localization middleware before your controller endpoints so
+`CurrentUICulture` reflects the request. `SimpleAppDemo` demonstrates this setup.
+
+The standard Ramsha core registration registers `IRamshaErrorLocalizer`; the
+localization module supplies the built-in resource and default selection without
+overwriting an explicitly chosen application resource. Core-only or standalone
+Microsoft-localization users can still select their own resource:
 
 ```csharp
 services.AddRamshaResultLocalization(options =>
     options.ResourceType = typeof(AppResource));
 ```
 
-The localizer uses `IStringLocalizerFactory.Create(ResourceType)`, so it supports
-Ramsha JSON/database resources and the standard Microsoft resource factory.
-Register `AppResource` and its translations in your normal localization setup;
-this option selects a resource, it does not register its files or definitions.
-Configure request localization middleware before your controller endpoints so
-`CurrentUICulture` reflects the request. No default application resource is guessed.
+The localizer uses `IStringLocalizerFactory.Create(ResourceType)`, supporting both
+Ramsha JSON/database resources and standard Microsoft resources. The result itself
+remains independent of the localization module; a core-only installation without
+a configured resource continues falling back to Code.
 
 For example, put `Orders.NotFound` in your resource's Arabic and English translations,
 then return an existing error factory just as before:
@@ -104,3 +141,8 @@ success/paging compatibility, and exception responses.
 ```sh
 dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release --filter FullyQualifiedName~RamshaResultTests
 ```
+
+`BuiltInLocalizationTests` additionally exercises the real JSON store, resource
+loader, factory, and error localizer: all constant keys in both embedded languages,
+regional-culture fallback, application inheritance/overrides, default/custom resource
+selection order, and physical overrides of embedded defaults.

@@ -105,3 +105,13 @@ adapters, not the complete production repository-registration pipeline.
 ```sh
 dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
 ```
+
+## Built-in framework error resource
+
+`Ramsha.Localization` registers `RamshaResource` (`Ramsha`) and selects it as the
+default error-message resource. Its Arabic/English JSON is embedded in the assembly
+and covers all `RamshaErrorsCodes`. Use
+`options.Resources.Add<AppResource>().Extend<RamshaResource>().SetPath("App")`
+and select `typeof(AppResource)` in `RamshaErrorLocalizationOptions.ResourceType`
+to inherit those defaults and override individual keys. This is resource-definition
+inheritance, not C# class inheritance. See [results](results.md) for full setup.
