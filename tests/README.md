@@ -21,6 +21,13 @@ Coverage:
 - Unit of work: stable IDs, draining events queued by handlers and subsequent
   saves, commit/callback ordering, handler/commit/callback failures, rollback and
   runaway event chains. Database/transaction collaborators here are test doubles.
+- Permission definitions: group names on parents/children, expansion of unrestricted
+  definitions to registered provider names, explicit restrictions, no-resolver
+  configuration, and isolation of response lists from cached definitions.
+- Bulk permission updates: mixed enable/disable, provider/key isolation,
+  idempotence, full-batch validation, restricted providers, cancellation and error
+  rollback; HTTP binding/model validation/authentication; real SQLite transaction
+  commit/rollback using repository adapters and the unit-of-work implementation.
 - Notes sample: HTTP creation/read/audit, persistence across hosts, input
   validation, and 404s, using real local file storage and module registration.
 

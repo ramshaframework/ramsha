@@ -44,8 +44,8 @@ sensitivity tests run only on Linux.
 This is a **local learning/integration sample**, not a production notes service:
 there is no authentication, authorization, rate limiting or transactional file
 rollback. A failed audit write does not undo the already-written note. Do not
-expose it publicly with real data. Unit-of-work database transaction semantics
-are tested separately with test doubles, not a real relational database.
+expose it publicly with real data. General unit-of-work tests use test doubles. The permission bulk-update tests
+separately exercise commit/rollback against in-memory SQLite.
 
 Local storage rejects lexical path escapes and existing symlinks/junctions
 within the configured tree. Keep the storage tree and its parent directories

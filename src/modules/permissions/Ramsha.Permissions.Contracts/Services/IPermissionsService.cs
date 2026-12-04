@@ -12,6 +12,7 @@ public interface IPermissionsService
     Task<RamshaResult<PermissionInfo>> GetAsync(string permissionName, string providerName, string providerKey);
     Task<RamshaResult<List<PermissionInfo>>> GetAllAsync(string providerName, string providerKey);
     Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey);
+    Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default);
     Task<IRamshaResult> RevokeAsync(string permissionName, string providerName, string providerKey);
     Task<IReadOnlyList<PermissionDefinitionDto>> GetDefinitionsAsync(CancellationToken cancellationToken = default);
 
