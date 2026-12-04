@@ -44,7 +44,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     public async Task Put_binds_provider_and_mixed_permission_inputs()
     {
         using var client = Client();
-        using var response = await client.PutAsJsonAsync("/permissions", new UpdatePermissionsRequest("U", "user-1",
+        using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1",
             [new("products:create", true), new("products:delete", false)]));
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         _service.Verify(s => s.UpdateAsync(It.Is<UpdatePermissionsRequest>(r =>
@@ -63,7 +63,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     {
         using var client = Client();
         using var content = new StringContent(json, Encoding.UTF8, "application/json");
-        using var response = await client.PutAsync("/permissions", content);
+        using var response = await client.PutAsync("/api/permissions", content);
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
@@ -72,7 +72,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     public async Task Anonymous_caller_is_rejected()
     {
         using var client = _server.CreateClient();
-        using var response = await client.PutAsJsonAsync("/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
+        using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }

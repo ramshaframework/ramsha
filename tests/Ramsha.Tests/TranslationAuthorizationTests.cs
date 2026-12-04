@@ -45,12 +45,12 @@ public sealed class TranslationAuthorizationTests : IDisposable
     }
 
     [Theory]
-    [InlineData("POST", "/languages?culture=en")]
-    [InlineData("DELETE", "/languages/by-culture/en")]
-    [InlineData("POST", "/languages/activate-by-culture/en")]
-    [InlineData("POST", "/languages/deactivate-by-culture/en")]
-    [InlineData("PUT", "/languages/default-by-culture/en")]
-    [InlineData("PUT", "/translations?key=hello&value=Hello&resourceName=App&culture=en")]
+    [InlineData("POST", "/api/languages?culture=en")]
+    [InlineData("DELETE", "/api/languages/by-culture/en")]
+    [InlineData("POST", "/api/languages/activate-by-culture/en")]
+    [InlineData("POST", "/api/languages/deactivate-by-culture/en")]
+    [InlineData("PUT", "/api/languages/default-by-culture/en")]
+    [InlineData("PUT", "/api/translations?key=hello&value=Hello&resourceName=App&culture=en")]
     public async Task Every_mutation_requires_explicit_management_authorization(string method, string url)
     {
         foreach (var (user, expected) in new[] { ("", HttpStatusCode.Unauthorized), ("ordinary", HttpStatusCode.Forbidden), ("manager", HttpStatusCode.OK) })

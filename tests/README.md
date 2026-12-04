@@ -32,6 +32,10 @@ Coverage:
   invariants and SQLite rollback, post-commit resource invalidation via real EF
   events, resource/culture precedence, file reload, live language-provider changes,
   and HTTP authorization of all mutation actions. See `docs/translations.md`.
+- Translation paging: HTTP translation/language endpoints using the concrete EF
+  repositories and SQLite (DTO projection, totals/header, empty/beyond-last pages),
+  direct query, filtered/entity/projected/specification paging and read-only counts.
+  Only the ambient UoW and context provider are fixed in these read-only tests.
 - Notes sample: HTTP creation/read/audit, persistence across hosts, input
   validation, and 404s, using real local file storage and module registration.
 
