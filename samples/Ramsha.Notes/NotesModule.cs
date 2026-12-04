@@ -25,7 +25,7 @@ public record NoteReceipt(Guid Id, Guid UnitOfWorkId, bool Completed, string[] E
 public record NoteCreated(Guid Id);
 public record AuditWritten(Guid Id);
 
-public class NotesEventBus(IFileHandler files, UnitOfWork uow) : IUnitOfWorkLocalEventBus
+public class NotesEventBus(IFileHandler files, UnitOfWork.UnitOfWork uow) : IUnitOfWorkLocalEventBus
 {
     public List<string> Handled { get; } = [];
 
