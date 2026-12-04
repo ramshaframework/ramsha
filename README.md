@@ -4,7 +4,7 @@ A modular .NET framework , designed for building scalable and maintainable appli
 
 ## Prerequisites
 
-- .NET SDK Latest Version  (download from [dotnet.microsoft.com](https://dotnet.microsoft.com/download))
+- .NET SDK 10.0 (download from [dotnet.microsoft.com](https://dotnet.microsoft.com/download))
 
 ### CLI Tool - Direct Download 
 Download the latest Ramsha cli from [GitHub Releases](https://github.com/sulaimanmugahed/Ramsha-Framework/releases).
@@ -29,3 +29,13 @@ For full documentation and guides, visit the [Ramsha Framework Docs](https://ram
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE.txt](LICENSE.txt) file for details.
+
+## Small sample and regression tests
+
+See [Ramsha Notes](samples/Ramsha.Notes/README.md) for a small file-backed API
+using the module system, chained local events and unit-of-work completion.
+Run the [regression suite](tests/README.md) with .NET SDK 10.0:
+
+```sh
+dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
+```

@@ -364,7 +364,8 @@ FodyWeavers.xsd
 
 
 packages/
-local-packages/
+local-packages/*
+!local-packages/.gitkeep
 nuget.config
 
 src-packages/
@@ -378,3 +379,6 @@ up-dotnet.ps1
 src/framework/messaging/Ramsha.DistributedMessaging.Abstractions
 src/framework/messaging/Ramsha.DistributedMessaging
 
+
+# Local sample data
+samples/**/App_Data/
