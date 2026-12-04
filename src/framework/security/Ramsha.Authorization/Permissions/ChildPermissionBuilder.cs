@@ -14,6 +14,7 @@ public class ChildPermissionBuilder
         var child = new PermissionDefinition
         {
             Name = name,
+            GroupName = _parent.GroupName,
             Description = description
         };
 

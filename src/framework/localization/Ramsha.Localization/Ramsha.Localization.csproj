@@ -12,4 +12,9 @@
     <ProjectReference Include="../Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Ramsha/*.json"
+                      LogicalName="Ramsha.Localization.Resources.Ramsha.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

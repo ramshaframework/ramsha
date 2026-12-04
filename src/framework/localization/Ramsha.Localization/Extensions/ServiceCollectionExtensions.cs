@@ -33,6 +33,14 @@ public static class ServiceCollectionExtensions
         services.Configure<RamshaLocalizationOptions>(options =>
         {
             options.ResourcesStores.Add<JsonLocalizationResourcesStore>();
+            if (!options.Resources.ContainsKey("Ramsha"))
+                options.Resources.Add<RamshaResource>()
+                    .SetEmbeddedJson<RamshaResource>("Ramsha.Localization.Resources.Ramsha");
+        });
+
+        services.Configure<RamshaErrorLocalizationOptions>(options =>
+        {
+            options.ResourceType ??= typeof(RamshaResource);
         });
 
         services.AddSingleton<IRamshaResourcesLoader, RamshaResourcesLoader>();

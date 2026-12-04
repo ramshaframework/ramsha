@@ -20,9 +20,9 @@ public class RamshaResults
         RamshaErrorContext? context = null,
         IEnumerable<NamedError>? errors = null
     ) =>
-        ((ushort)status) is < 400 or >= 2000
-            ? throw new ArgumentOutOfRangeException(nameof(status))
-            : new(Status: status, Message: message, Code: code, Context: context, Errors: errors);
+        ((ushort)status) is 0 or 1 or (>= 400 and < 2000)
+            ? new(Status: status, Message: message, Code: code, Context: context, Errors: errors)
+            : throw new ArgumentOutOfRangeException(nameof(status));
 
     public static InvalidError Invalid(
         string code = INVALID,
@@ -50,6 +50,52 @@ public class RamshaResults
       IEnumerable<NamedError>? errors = null) => new(code, message, errors);
 
 
+
+    // Retain the original overloads/signatures. Calls without arguments select
+    // those normal-form overloads rather than these expanded params overloads.
+    public static RamshaErrorResult Error(
+        RamshaResultStatus status,
+        string? message = null,
+        string code = ERROR,
+        RamshaErrorContext? context = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => Error(status, message, code, context, errors) with { LocalizationArguments = arguments };
+
+    public static InvalidError Invalid(
+        string code = INVALID,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static UnauthenticatedError Unauthenticated(
+        string code = UNAUTHENTICATED,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static ForbiddenError Forbidden(
+        string code = FORBIDDEN,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static NotFoundError NotFound(
+        string code = NOT_FOUND,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static InternalError InternalError(
+        string code = INTERNAL_ERROR,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
 
 }
 

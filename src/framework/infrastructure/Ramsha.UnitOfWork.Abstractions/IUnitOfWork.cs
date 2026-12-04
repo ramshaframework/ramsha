@@ -27,5 +27,7 @@ public interface IUnitOfWork : IDatabaseApiContainer, ITransactionApiContainer, 
     Task CompleteAsync(CancellationToken cancellationToken = default);
 
     Task RollbackAsync(CancellationToken cancellationToken = default);
+    /// <summary>Registers work that runs only after successful transaction commit.</summary>
+    void OnCompleted(Func<Task> handler);
     void EnqueueLocalEvent(UoWLocalEvent @event);
 }

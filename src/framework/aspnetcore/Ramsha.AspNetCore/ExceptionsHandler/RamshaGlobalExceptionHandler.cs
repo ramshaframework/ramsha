@@ -22,9 +22,10 @@ public class RamshaGlobalExceptionHandler(
     {
         logger.LogError(exception, "An exception occurred: {Message}", exception.Message);
 
-        var errorResult = exception.ToKnownError();
+        if (httpContext.Response.HasStarted) return false;
+        var errorResult = exception.ToKnownError().LocalizeForResponse(httpContext);
 
-        httpContext.Response.StatusCode = (int)errorResult.Status;
+        httpContext.Response.StatusCode = errorResult.GetHttpStatusCode();
         httpContext.Response.ContentType = "application/json; charset=utf-8";
 
         var jsonResult = JsonSerializer.Serialize(errorResult, new JsonSerializerOptions

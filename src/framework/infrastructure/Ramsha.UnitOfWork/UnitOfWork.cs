@@ -9,7 +9,7 @@ public class UnitOfWork : IUnitOfWork
     private readonly IServiceProvider _serviceProvider;
     private readonly List<UoWLocalEvent> _localEvents = new();
     internal Action? ReleaseScope { get; set; }
-    private bool _isDispatching;
+    private const int MaxLocalEventBatches = 1024;
 
     public void EnqueueLocalEvent(UoWLocalEvent @event)
     {
@@ -27,7 +27,7 @@ public class UnitOfWork : IUnitOfWork
         _transactionApis = [];
 
     }
-    public Guid Id => Guid.NewGuid();
+    public Guid Id { get; } = Guid.NewGuid();
 
     public IServiceProvider ServiceProvider => _serviceProvider;
 
@@ -193,26 +193,31 @@ public class UnitOfWork : IUnitOfWork
 
         try
         {
-            //
             _isCompleting = true;
             await SaveChangesAsync(cancellationToken);
 
-            if (_localEvents.Any())
+            var batches = 0;
+            while (_localEvents.Count > 0)
             {
-                var publisher = _serviceProvider.GetRequiredService<IUnitOfWorkLocalEventBus>();
-                _isDispatching = true;
-                await publisher.PublishMany(_localEvents, cancellationToken).ConfigureAwait(false);
-                _isDispatching = false;
+                cancellationToken.ThrowIfCancellationRequested();
+                if (++batches > MaxLocalEventBatches)
+                {
+                    throw new InvalidOperationException("Local events did not settle within the unit of work batch limit.");
+                }
 
-                // if handlers added entities
+                // Publish a snapshot: handlers and SaveChanges may enqueue more events.
+                var batch = _localEvents.ToArray();
+                _localEvents.Clear();
+                var publisher = _serviceProvider.GetRequiredService<IUnitOfWorkLocalEventBus>();
+                await publisher.PublishMany(batch, cancellationToken).ConfigureAwait(false);
                 await SaveChangesAsync(cancellationToken).ConfigureAwait(false);
             }
-            //
-
-
 
             await CommitTransactionsAsync(cancellationToken);
             IsCompleted = true;
+            // Run only after a successful commit. A callback failure must not make
+            // an already committed unit of work appear uncommitted or retryable.
+            await OnCompletedAsync();
         }
         catch (Exception ex)
         {

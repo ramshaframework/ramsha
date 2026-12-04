@@ -8,6 +8,21 @@ public class ResourceDefinition
 {
     public string Name { get; private set; }
     public string? Path { get; private set; }
+    internal System.Reflection.Assembly? EmbeddedJsonAssembly { get; private set; }
+    internal string? EmbeddedJsonPrefix { get; private set; }
+
+    /// <summary>
+    /// Loads culture JSON from the marker assembly before this resource's physical
+    /// JSON files. Prefix is the manifest name without the culture/file suffix.
+    /// </summary>
+    public ResourceDefinition SetEmbeddedJson<TAssemblyMarker>(string manifestPrefix)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(manifestPrefix);
+        EmbeddedJsonAssembly = typeof(TAssemblyMarker).Assembly;
+        EmbeddedJsonPrefix = manifestPrefix;
+        return this;
+    }
+
     private readonly List<string> _stores = [];
     public IReadOnlyList<string> Stores => _stores.AsReadOnly();
 
@@ -22,16 +37,20 @@ public class ResourceDefinition
 
     public ResourceDefinition WithStores(List<string> storesNames)
     {
+        ArgumentNullException.ThrowIfNull(storesNames);
         _stores.Clear();
-        _stores.AddRange(storesNames);
+        AddStore(storesNames.ToArray());
         return this;
     }
 
     public ResourceDefinition AddStore(params string[] storesNames)
     {
+        ArgumentNullException.ThrowIfNull(storesNames);
         foreach (var name in storesNames)
         {
-            AddStore(name);
+            if (string.IsNullOrWhiteSpace(name))
+                throw new ArgumentException("Store name cannot be empty", nameof(storesNames));
+            if (!_stores.Contains(name)) _stores.Add(name);
         }
         return this;
     }

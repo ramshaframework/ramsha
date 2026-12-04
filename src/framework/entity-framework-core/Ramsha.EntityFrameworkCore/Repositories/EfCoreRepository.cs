@@ -222,7 +222,9 @@ where TEntity : class, IEntity
 
     public async Task<IQueryable<TEntity>> GetQueryAsync()
     {
-        var dbSet = await GetQueryAsync();
+        // Resolve the set from the active DbContext; calling GetQueryAsync here
+        // recurses indefinitely for paging, specification and read-only queries.
+        var dbSet = await GetDbSetAsync();
         return dbSet.AsQueryable();
     }
 

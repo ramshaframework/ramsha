@@ -27,6 +27,15 @@ public static class ExceptionExtensions
         if (ex is RamshaErrorException resultException)
             return resultException.ToResult();
 
+        // Base exceptions opt in with a code or arguments; do not expose messages
+        // from legacy uncoded/internal exceptions that were previously sanitized.
+        if (ex is RamshaException ramshaException &&
+            (!string.IsNullOrWhiteSpace(ramshaException.Code) || ramshaException.LocalizationArguments is { Length: > 0 }))
+        {
+            var result = ramshaException.ToResult();
+            return result with { Message = message ?? result.Message, Errors = errors ?? result.Errors, Context = context ?? result.Context };
+        }
+
         return ex.ToInternalError(message: message, errors: errors, context: context);
     }
 }

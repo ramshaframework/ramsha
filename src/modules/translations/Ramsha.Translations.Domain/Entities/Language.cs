@@ -30,6 +30,7 @@ namespace Ramsha.Translations.Domain
 
         internal void Deactivate()
         {
+            if (IsDefault) throw new InvalidOperationException("Cannot deactivate the default language.");
             IsActive = false;
             RaiseEvent(new LanguageDeactivatedDomainEvent(this));
         }
@@ -37,6 +38,7 @@ namespace Ramsha.Translations.Domain
 
         internal void SetDefault(bool isDefault)
         {
+            if (isDefault && !IsActive) throw new InvalidOperationException("Default language must be active.");
             IsDefault = isDefault;
         }
 

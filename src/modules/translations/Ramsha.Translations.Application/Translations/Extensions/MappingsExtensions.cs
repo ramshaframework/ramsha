@@ -10,7 +10,7 @@ namespace Ramsha.Translations.Application
     {
         public static LanguageDto ToDto(this Language language)
         {
-            return new LanguageDto(language.Id, language.Culture, language.DisplayName);
+            return new LanguageDto(language.Id, language.Culture, language.DisplayName, language.IsActive, language.IsDefault);
         }
         public static TranslationDto ToDto(this Translation translation)
         {

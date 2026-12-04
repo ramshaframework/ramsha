@@ -12,7 +12,7 @@ internal static class InternalServiceCollectionExtensions
     {
         services.AddOptions();
         services.AddLogging();
-        services.AddLocalization();
+        services.AddRamshaResultLocalization();
     }
 
     internal static void AddRamshaHooks(this IServiceCollection services)

@@ -1,0 +1,63 @@
+# Regression suite
+
+Run with .NET SDK 10.0 from the repository root:
+
+```sh
+dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
+```
+
+The test project references the source projects (not published Ramsha packages).
+Package versions are managed in `Directory.Packages.props`. Initial restore needs
+access to NuGet.org. `.github/workflows/regression-tests.yml` runs this command on
+Windows and Linux and uploads TRX results.
+
+Coverage:
+
+- JWT refresh: reject missing, unknown, revoked and expired tokens; never mint a
+  replacement for an expired token; use current claims for the refresh owner,
+  ignoring another user's signed old access token and removed roles; cookie flow.
+- Local files: private/public round trips, overwrite protection, absolute paths,
+  parent/sibling-prefix traversal, Unix case sensitivity and existing symlinks.
+- Unit of work: stable IDs, draining events queued by handlers and subsequent
+  saves, commit/callback ordering, handler/commit/callback failures, rollback and
+  runaway event chains. Database/transaction collaborators here are test doubles.
+- Permission definitions: group names on parents/children, expansion of unrestricted
+  definitions to registered provider names, explicit restrictions, no-resolver
+  configuration, and isolation of response lists from cached definitions.
+- Bulk permission updates: mixed enable/disable, provider/key isolation,
+  idempotence, full-batch validation, restricted providers, cancellation and error
+  rollback; HTTP binding/model validation/authentication; real SQLite transaction
+  commit/rollback using repository adapters and the unit-of-work implementation.
+- Translations/localization: configured/legacy language initialization, default
+  invariants and SQLite rollback, post-commit resource invalidation via real EF
+  events, resource/culture precedence, file reload, live language-provider changes,
+  and HTTP authorization of all mutation actions. See `docs/translations.md`.
+- Translation paging: HTTP translation/language endpoints using the concrete EF
+  repositories and SQLite (DTO projection, totals/header, empty/beyond-last pages),
+  direct query, filtered/entity/projected/specification paging and read-only counts.
+  Only the ambient UoW and context provider are fixed in these read-only tests.
+- Notes sample: HTTP creation/read/audit, persistence across hosts, input
+  validation, and 404s, using real local file storage and module registration.
+
+Security compatibility note: `OldAccessToken` is retained in the JWT request DTO
+but is no longer read to construct identity or roles. A valid refresh token is
+sufficient; an expired one now requires signing in again. This patch does not
+introduce refresh-token rotation or atomic replay detection.
+
+### Result serialization and error localization
+
+`RamshaResultTests` covers self-reference-free JSON (including generic and
+interface contracts), record formatting, error HTTP statuses, Code-based message
+localization, explicit-message preservation, resource/culture selection, fallback
+when the translation store fails, MVC error projection, success/paging compatibility,
+and the exception handler. See [result configuration](../docs/results.md).
+
+`BuiltInLocalizationTests` checks all `RamshaErrorsCodes` against embedded Arabic
+and English JSON using the actual localization pipeline, plus regional fallback,
+application resource inheritance/overrides, and default resource configuration.
+
+`ResultLocalizationArgumentsTests` checks deferred localization arguments across
+factories, records, field errors, generic conversions and exceptions, preserving
+legacy overloads/deconstruction/deserialization and excluding arguments from JSON.
+The real-pipeline tests in `BuiltInLocalizationTests` cover formatted Arabic/English
+MVC and exception responses, culture-aware numbers, and malformed-template fallback.

@@ -83,12 +83,44 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options) : IFileStora
        ? _options.PublicRootFilesPath
        : _options.RootFilesPath);
 
-        var full = Path.GetFullPath(Path.Combine(root, relativePath));
-
-        if (!full.StartsWith(root, StringComparison.OrdinalIgnoreCase))
+        if (Path.IsPathRooted(relativePath))
             throw new InvalidOperationException("Invalid file path");
 
+        var full = Path.GetFullPath(Path.Combine(root, relativePath));
+        var comparison = OperatingSystem.IsWindows()
+            ? StringComparison.OrdinalIgnoreCase
+            : StringComparison.Ordinal;
+        var rootPrefix = Path.EndsInDirectorySeparator(root)
+            ? root
+            : root + Path.DirectorySeparatorChar;
+
+        // A shared string prefix is not a directory boundary (Files vs FilesBackup).
+        if (!full.StartsWith(rootPrefix, comparison))
+            throw new InvalidOperationException("Invalid file path");
+
+        // Do not follow existing symlinks/junctions inside the storage tree.
+        // The tree must still be writable only by trusted processes to avoid
+        // filesystem races between this check and opening the file.
+        RejectLink(root);
+        var current = root;
+        foreach (var part in Path.GetRelativePath(root, full).Split(Path.DirectorySeparatorChar))
+        {
+            current = Path.Combine(current, part);
+            RejectLink(current);
+        }
+
         return full;
+    }
+
+    private static void RejectLink(string path)
+    {
+        try
+        {
+            if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidOperationException("Symbolic links are not allowed in file storage");
+        }
+        catch (FileNotFoundException) { }
+        catch (DirectoryNotFoundException) { }
     }
 
 

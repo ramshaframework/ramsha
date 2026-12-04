@@ -14,6 +14,7 @@ public class PermissionGroupBuilder
         var permission = new PermissionDefinition
         {
             Name = name,
+            GroupName = _group.Name,
             Description = description
         };
 

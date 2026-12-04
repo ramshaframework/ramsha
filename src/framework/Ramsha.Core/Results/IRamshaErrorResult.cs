@@ -8,6 +8,10 @@ namespace Ramsha;
 
 public interface IRamshaErrorResult : IRamshaResult
 {
+    /// <summary>Server-side composite-format arguments; never part of the JSON contract.</summary>
+    [JsonIgnore]
+    object?[]? LocalizationArguments => null;
+
     /// <summary>Machine-readable error code.</summary>
     string Code { get; }
 

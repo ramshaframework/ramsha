@@ -3,81 +3,45 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Nito.AsyncEx;
 using Ramsha.Localization;
 
 namespace Ramsha.AspNetCore;
 
-public class RamshaRequestLocalizationOptionsProvider :
-    IRamshaRequestLocalizationOptionsProvider
-
+public class RamshaRequestLocalizationOptionsProvider(IServiceScopeFactory scopeFactory)
+    : IRamshaRequestLocalizationOptionsProvider
 {
-    private readonly IServiceScopeFactory _serviceProviderFactory;
-    private readonly SemaphoreSlim _syncSemaphore;
     private Action<RequestLocalizationOptions>? _optionsAction;
-    private RequestLocalizationOptions? _requestLocalizationOptions;
-
-    public RamshaRequestLocalizationOptionsProvider(IServiceScopeFactory serviceProviderFactory)
-    {
-        _serviceProviderFactory = serviceProviderFactory;
-        _syncSemaphore = new SemaphoreSlim(1, 1);
-    }
 
     public virtual void InitializeOptions(Action<RequestLocalizationOptions>? optionsAction = null)
-    {
-        _optionsAction = optionsAction;
-    }
+        => _optionsAction = optionsAction;
 
     public virtual async Task<RequestLocalizationOptions> GetOptionsAsync()
     {
-        if (_requestLocalizationOptions == null)
+        // Read current provider state, rather than retaining the first request's
+        // languages/default forever. This also observes changes from other nodes.
+        await using var scope = scopeFactory.CreateAsyncScope();
+        var configuration = scope.ServiceProvider.GetRequiredService<IOptions<RamshaLocalizationOptions>>().Value;
+        var provider = scope.ServiceProvider.GetRequiredService<ILocalizationLanguagesProvider>();
+        var languages = await provider.GetSupportedLanguagesAsync();
+        var defaultLanguage = await provider.GetDefaultLanguage();
+        var cultures = languages.Select(l => CultureInfo.GetCultureInfo(l.Culture)).DistinctBy(c => c.Name).ToArray();
+        if (cultures.Length == 0)
         {
-            using (await _syncSemaphore.LockAsync())
-            {
-                if (_requestLocalizationOptions == null)
-                {
-                    using (var serviceScope = _serviceProviderFactory.CreateScope())
-                    {
-                        var localizationsOptions = serviceScope.ServiceProvider.GetRequiredService<IOptions<RamshaLocalizationOptions>>().Value;
-                        var languagesProvider = serviceScope.ServiceProvider.GetRequiredService<ILocalizationLanguagesProvider>();
-
-                        var languages = await languagesProvider.GetSupportedLanguagesAsync();
-                        var defaultLanguage = await languagesProvider.GetDefaultLanguage();
-
-                        var supportedCultures = languages
-                                    .Select(l => l.Culture)
-                                    .Distinct()
-                                    .Select(c => new CultureInfo(c))
-                                    .ToArray();
-
-                        var options = !languages.Any()
-                            ? new RequestLocalizationOptions()
-                            : new RequestLocalizationOptions
-                            {
-                                SupportedCultures = supportedCultures,
-                                SupportedUICultures = supportedCultures,
-                                DefaultRequestCulture = new RequestCulture(
-                                    defaultLanguage is not null
-                                     ? new CultureInfo(defaultLanguage.Culture)
-                                    : supportedCultures.First())
-                            };
-
-                        foreach (var configurator in serviceScope.ServiceProvider
-                                     .GetRequiredService<IOptions<RamshaRequestLocalizationOptions>>()
-                                     .Value.RequestLocalizationOptionConfigurators)
-                        {
-                            await configurator(serviceScope.ServiceProvider, options);
-                        }
-
-                        _optionsAction?.Invoke(options);
-                        _requestLocalizationOptions = options;
-                    }
-                }
-            }
+            cultures = configuration.SupportedLanguages.Select(l => CultureInfo.GetCultureInfo(l.Culture))
+                .Append(CultureInfo.GetCultureInfo(configuration.DefaultLanguage.Culture)).DistinctBy(c => c.Name).ToArray();
         }
-
-        return _requestLocalizationOptions;
+        var preferred = defaultLanguage?.Culture ?? configuration.DefaultLanguage.Culture;
+        var defaultCulture = cultures.FirstOrDefault(c => string.Equals(c.Name, preferred, StringComparison.OrdinalIgnoreCase)) ?? cultures[0];
+        var options = new RequestLocalizationOptions
+        {
+            SupportedCultures = cultures,
+            SupportedUICultures = cultures,
+            DefaultRequestCulture = new RequestCulture(defaultCulture)
+        };
+        foreach (var configure in scope.ServiceProvider.GetRequiredService<IOptions<RamshaRequestLocalizationOptions>>()
+            .Value.RequestLocalizationOptionConfigurators)
+            await configure(scope.ServiceProvider, options);
+        _optionsAction?.Invoke(options);
+        return options;
     }
-
-
 }

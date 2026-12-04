@@ -1,4 +1,5 @@
 
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ramsha.AspNetCore.Mvc;
 using Ramsha.Permissions.Contracts;
@@ -24,6 +25,13 @@ public class PermissionsController(IPermissionsService permissionsService) : Ram
         return RamshaResult(await permissionsService.GetAsync(permissionName, providerName, providerKey));
 
     }
+    // Hosts must additionally restrict permission management to their administrator policy.
+    [Authorize]
+    [HttpPut]
+    public async Task<IActionResult> UpdateAsync([FromBody] UpdatePermissionsRequest request,
+        CancellationToken cancellationToken = default)
+        => RamshaResult(await permissionsService.UpdateAsync(request, cancellationToken));
+
     [HttpDelete("{permissionName}")]
     public async Task<IActionResult> RevokeAsync(string permissionName, string providerName, string providerKey)
     => RamshaResult(await permissionsService.RevokeAsync(permissionName, providerName, providerKey));

@@ -81,33 +81,24 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         }
 
 
+        // Expiration ends the session; an expired token must never bootstrap a new one.
+        if (existRefreshToken.IsExpired)
+        {
+            return RamshaResult(RamshaResults.Invalid(message: "the token is expired"));
+        }
+
         var user = await userManager.FindByIdAsync(existRefreshToken.UserId);
 
         if (user is null)
             return RamshaResult(RamshaResults.NotFound(message: "no user found for this token"));
 
-        string finalRefreshTokenValue;
-        DateTime finalRefreshTokenExpiration;
+        var finalRefreshTokenValue = existRefreshToken.Token;
+        var finalRefreshTokenExpiration = existRefreshToken.ExpiresOn;
 
-        if (existRefreshToken.IsExpired)
-        {
-            await refreshTokenManager.RevokeAsync(existRefreshToken);
-            var refreshTokenInfo = refreshTokenGenerator.Generate();
-            var newRefreshToken = await refreshTokenManager.CreateAsync(user.Id.ToString(), refreshTokenInfo.Token, refreshTokenInfo.Expiration);
-            finalRefreshTokenValue = newRefreshToken.Token;
-            finalRefreshTokenExpiration = newRefreshToken.ExpiresOn;
-        }
-        else
-        {
-            finalRefreshTokenValue = existRefreshToken.Token;
-            finalRefreshTokenExpiration = existRefreshToken.ExpiresOn;
-        }
-
-        IEnumerable<Claim>? claims;
-        if (request.OldAccessToken is not null)
-            claims = GetPrincipalFromExpiredToken(request.OldAccessToken).Claims;
-        else
-            claims = await GetClaimsAsync(user);
+        // Always load current claims for the refresh token's owner. OldAccessToken is
+        // retained in the request contract for compatibility, but is not trusted as
+        // a source of identity or roles (even if its signature is valid).
+        var claims = await GetClaimsAsync(user);
 
         var newAccessToken = GenerateAccessTokenFromClaims(claims);
 

@@ -13,10 +13,27 @@ public class RamshaErrorException : RamshaException
         : base(message, innerException)
     {
 
+        _providedMessage = message;
         Status = status;
         Errors = errors;
         Context = context;
     }
+
+    public RamshaErrorException(
+        RamshaResultStatus status,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        RamshaErrorContext? context = null,
+        Exception? innerException = null,
+        string? code = null,
+        params object?[] arguments)
+        : this(status, message, errors, context, innerException)
+    {
+        Code = code;
+        LocalizationArguments = arguments;
+    }
+
+    private readonly string? _providedMessage;
 
     public IEnumerable<NamedError>? Errors { get; }
     public RamshaErrorContext? Context { get; }
@@ -27,11 +44,11 @@ public class RamshaErrorException : RamshaException
         Data[name] = value;
         return this;
     }
-    public RamshaErrorResult ToResult() =>
+    public override RamshaErrorResult ToResult() =>
         new(
             Status: Status,
-            Message: Message,
-            Code: Status.ToString(),
+            Message: _providedMessage,
+            Code: Code ?? Status.ToString(),
             Errors: Errors,
             Context: Context is null
                 ? new(
@@ -59,5 +76,5 @@ public class RamshaErrorException : RamshaException
                                 ],
                     },
                 }
-        );
+        ) { LocalizationArguments = LocalizationArguments };
 }

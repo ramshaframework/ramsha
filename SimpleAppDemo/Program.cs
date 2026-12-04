@@ -53,6 +53,7 @@ builder.Services.AddRamshaDbContext<AppDbContext>(options => options.AddDefaultR
 builder.Services.Configure<RamshaLocalizationOptions>(options =>
 {
     options.Resources.Add<AppResource>()
+    .Extend<RamshaResource>()
     .SetPath("App");
 
     options.Resources.Add<AdditionalResource>()
@@ -60,6 +61,11 @@ builder.Services.Configure<RamshaLocalizationOptions>(options =>
 
     options.SupportedLanguages = [new("ar", "ar"), new("en", "en")];
 
+});
+
+builder.Services.Configure<RamshaErrorLocalizationOptions>(options =>
+{
+    options.ResourceType = typeof(AppResource);
 });
 
 var app = builder.Build();
