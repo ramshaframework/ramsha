@@ -55,3 +55,9 @@ and the exception handler. See [result configuration](../docs/results.md).
 `BuiltInLocalizationTests` checks all `RamshaErrorsCodes` against embedded Arabic
 and English JSON using the actual localization pipeline, plus regional fallback,
 application resource inheritance/overrides, and default resource configuration.
+
+`ResultLocalizationArgumentsTests` checks deferred localization arguments across
+factories, records, field errors, generic conversions and exceptions, preserving
+legacy overloads/deconstruction/deserialization and excluding arguments from JSON.
+The real-pipeline tests in `BuiltInLocalizationTests` cover formatted Arabic/English
+MVC and exception responses, culture-aware numbers, and malformed-template fallback.

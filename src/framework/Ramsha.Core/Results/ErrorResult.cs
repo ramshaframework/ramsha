@@ -8,6 +8,7 @@ namespace Ramsha;
 
 
 
+[method: JsonConstructor]
 public record RamshaErrorResult(
     RamshaResultStatus Status,
      [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -20,6 +21,22 @@ public record RamshaErrorResult(
     RamshaErrorContext? Context = null
 ) : RamshaResult(Status), IRamshaErrorResult
 {
+    /// <summary>Arguments formatted in the response culture when Message is blank.</summary>
+    [JsonIgnore]
+    public object?[]? LocalizationArguments { get; init; }
+
+    public RamshaErrorResult(
+        RamshaResultStatus Status,
+        string Code = ERROR,
+        string? Message = null,
+        IEnumerable<NamedError>? Errors = null,
+        RamshaErrorContext? Context = null,
+        params object?[] arguments)
+        : this(Status, Code, Message, Errors, Context)
+    {
+        LocalizationArguments = arguments;
+    }
+
     public static implicit operator Task<IRamshaResult>(RamshaErrorResult error)
     => Task.FromResult<IRamshaResult>(error);
     [JsonIgnore]
@@ -35,6 +52,7 @@ public record RamshaErrorResult(
 
 }
 
+[method: JsonConstructor]
 public record RamshaErrorResult<T>(
     RamshaResultStatus Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
@@ -47,8 +65,24 @@ public record RamshaErrorResult<T>(
     RamshaErrorContext? Context = null
 ) : RamshaResult<T>(Status), IRamshaErrorResult
 {
+    /// <summary>Arguments formatted in the response culture when Message is blank.</summary>
     [JsonIgnore]
-    public override RamshaErrorResult? Error => new(Status, Code, Message, Errors, Context);
+    public object?[]? LocalizationArguments { get; init; }
+
+    public RamshaErrorResult(
+        RamshaResultStatus Status,
+        string Code = ERROR,
+        string? Message = null,
+        IEnumerable<NamedError>? Errors = null,
+        RamshaErrorContext? Context = null,
+        params object?[] arguments)
+        : this(Status, Code, Message, Errors, Context)
+    {
+        LocalizationArguments = arguments;
+    }
+
+    [JsonIgnore]
+    public override RamshaErrorResult? Error => new(Status, Code, Message, Errors, Context) { LocalizationArguments = LocalizationArguments };
     public override bool Succeeded => false;
 
     protected override bool PrintMembers(StringBuilder builder)

@@ -1,3 +1,8 @@
+using System.Text.Json;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Logging.Abstractions;
+using Ramsha.AspNetCore;
+using Ramsha.AspNetCore.Mvc;
 using System.Globalization;
 using System.Reflection;
 using Microsoft.Extensions.DependencyInjection;
@@ -89,6 +94,71 @@ public sealed class BuiltInLocalizationTests : IDisposable
             var strings = provider.GetRequiredService<IStringLocalizer<RamshaResource>>();
             Assert.Equal("Deployment override", strings[RamshaErrorsCodes.FORBIDDEN].Value);
             Assert.False(strings[RamshaErrorsCodes.NOT_FOUND].ResourceNotFound);
+        });
+    }
+
+    [Theory]
+    [InlineData("en", "Item {0}: {1:N2}", "Minimum {0}")]
+    [InlineData("ar", "الصنف {0}: {1:N2}", "الحد الأدنى {0}")]
+    public async Task Parameters_flow_through_real_localization_mvc_and_exception_responses(
+        string culture, string template, string fieldTemplate)
+    {
+        Directory.CreateDirectory(_root);
+        await File.WriteAllTextAsync(Path.Combine(_root, culture + ".json"), JsonSerializer.Serialize(
+            new Dictionary<string, string> { ["Item.Quantity"] = template, ["Field.Minimum"] = fieldTemplate,
+                ["Malformed"] = "Invalid {", ["MissingArgument"] = "Missing {2}" }));
+        var services = Services();
+        ConfigureApp(services);
+        using var provider = services.BuildServiceProvider();
+        await InCulture(culture, () =>
+        {
+            var previous = CultureInfo.CurrentCulture;
+            try
+            {
+                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("fr-FR");
+                var expected = string.Format(CultureInfo.CurrentCulture, template, "Pen", 1234.5m);
+                var error = RamshaResults.Invalid(code: "Item.Quantity", arguments: ["Pen", 1234.5m],
+                    errors: [new NamedError("quantity", Code: "Field.Minimum", arguments: [3])]);
+                var localizer = provider.GetRequiredService<IRamshaErrorLocalizer>();
+                Assert.Equal(expected, localizer.Localize(error).Message);
+                RamshaResult<int> generic = error;
+                var http = new DefaultHttpContext { RequestServices = provider };
+                var action = new RamshaActionResult(generic, http);
+                var payload = Assert.IsType<RamshaActionResultError>(action.Value);
+                Assert.Equal(expected, payload.Message);
+                Assert.Equal(string.Format(fieldTemplate, 3), payload.Errors!.Single().Message);
+                Assert.DoesNotContain("LocalizationArguments", JsonSerializer.Serialize(payload));
+                Assert.Equal("Malformed", localizer.Localize(RamshaResults.Invalid(code: "Malformed", arguments: [1])).Message);
+                Assert.Equal("MissingArgument", localizer.Localize(RamshaResults.Invalid(code: "MissingArgument", arguments: [1])).Message);
+                Assert.Equal("Unknown{key}", localizer.Localize(RamshaResults.Invalid(code: "Unknown{key}", arguments: [1])).Message);
+                Assert.Null(error.Message);
+
+                var exception = new RamshaErrorException(RamshaResultStatus.Invalid,
+                    code: "Item.Quantity", arguments: ["Pen", 1234.5m]);
+                Assert.Equal(expected, localizer.Localize(exception.ToKnownError()).Message);
+            }
+            finally { CultureInfo.CurrentCulture = previous; }
+        });
+        await InCulture(culture, () =>
+        {
+            // Exercise the actual global handler rather than only ToResult().
+            foreach (var (exception, status) in new (Exception, int)[]
+            {
+                (new RamshaErrorException(RamshaResultStatus.Invalid, code: "Item.Quantity", arguments: ["Pen", 12m]), 400),
+                (new RamshaException(code: "Item.Quantity", arguments: ["Pen", 12m]), 500)
+            })
+            {
+                using var body = new MemoryStream();
+                var http = new DefaultHttpContext { RequestServices = provider };
+                http.Response.Body = body;
+                var handler = new RamshaGlobalExceptionHandler(NullLogger<RamshaGlobalExceptionHandler>.Instance);
+                Assert.True(handler.TryHandleAsync(http, exception, default).AsTask().GetAwaiter().GetResult());
+                body.Position = 0;
+                using var json = JsonDocument.Parse(body);
+                Assert.Equal(string.Format(template, "Pen", 12m), json.RootElement.GetProperty("Message").GetString());
+                Assert.False(json.RootElement.TryGetProperty("LocalizationArguments", out _));
+                Assert.Equal(status, http.Response.StatusCode);
+            }
         });
     }
 

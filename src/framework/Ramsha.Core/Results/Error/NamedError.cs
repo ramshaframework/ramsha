@@ -7,14 +7,25 @@ namespace Ramsha;
 /// Represents an error associated with a specific name or key (e.g., a property or field).
 /// </summary>
 /// <param name="Key">The key or field name that the error relates to.</param>
-/// <param name="Details">Zero or more detailed error entries for the key.</param>
-/// <param name="Data">Optional extra data related to the error.</param>
+/// <param name="Message">Explicit message; blank messages are localized using Code.</param>
+/// <param name="Code">Localization key and machine-readable code.</param>
+[method: JsonConstructor]
 public record NamedError(
     string Key,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     string? Message = null,
     string? Code = null
-);
+)
+{
+    [JsonIgnore]
+    public object?[]? LocalizationArguments { get; init; }
+
+    public NamedError(string Key, string? Message = null, string? Code = null, params object?[] arguments)
+        : this(Key, Message, Code)
+    {
+        LocalizationArguments = arguments;
+    }
+}
 
 /// <summary>
 /// Provides detailed information about a key-specific error.

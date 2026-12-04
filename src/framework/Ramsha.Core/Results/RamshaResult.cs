@@ -31,7 +31,7 @@ public record RamshaResult<T>(RamshaResultStatus Status) : RamshaResult(Status)
 
     public static implicit operator RamshaResult<T>(RamshaErrorResult? error)
     =>
-     error is not null ? new RamshaErrorResult<T>(error.Status, error.Code, error.Message, error.Errors, error.Context)
+     error is not null ? new RamshaErrorResult<T>(error.Status, error.Code, error.Message, error.Errors, error.Context) { LocalizationArguments = error.LocalizationArguments }
     : new RamshaErrorResult<T>(RamshaResultStatus.Unknown);
 
 

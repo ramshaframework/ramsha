@@ -51,6 +51,52 @@ public class RamshaResults
 
 
 
+    // Retain the original overloads/signatures. Calls without arguments select
+    // those normal-form overloads rather than these expanded params overloads.
+    public static RamshaErrorResult Error(
+        RamshaResultStatus status,
+        string? message = null,
+        string code = ERROR,
+        RamshaErrorContext? context = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => Error(status, message, code, context, errors) with { LocalizationArguments = arguments };
+
+    public static InvalidError Invalid(
+        string code = INVALID,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static UnauthenticatedError Unauthenticated(
+        string code = UNAUTHENTICATED,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static ForbiddenError Forbidden(
+        string code = FORBIDDEN,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static NotFoundError NotFound(
+        string code = NOT_FOUND,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
+    public static InternalError InternalError(
+        string code = INTERNAL_ERROR,
+        string? message = null,
+        IEnumerable<NamedError>? errors = null,
+        params object?[] arguments)
+        => new(code, message, errors) { LocalizationArguments = arguments };
+
 }
 
 

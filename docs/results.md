@@ -106,6 +106,86 @@ No global result filter is added that would change custom controller envelopes.
 of exposing .NET's synthetic exception-type message, allowing response localization
 using the existing `Status.ToString()` code. Explicit exception messages still win.
 
+## Deferred localization parameters
+
+Pass composite-format arguments alongside the code; no localizer is needed in
+application services, and formatting happens in the response culture:
+
+```csharp
+return RamshaResults.Invalid(
+    code: "Inventory.Stock.Insufficient",
+    arguments: [productName, availableQuantity]);
+
+throw new RamshaErrorException(
+    RamshaResultStatus.Invalid,
+    code: "Inventory.Stock.Insufficient",
+    arguments: [productName, availableQuantity]);
+```
+
+For example, the application JSON can contain:
+
+```json
+{
+  "Inventory.Stock.Insufficient": "Available quantity for {0} is {1:N2}."
+}
+```
+
+Arabic JSON uses the same key with its translated template. These are **positional
+.NET composite-format arguments** (`{0}`, `{1}`, etc.), not named placeholders.
+`CurrentUICulture` selects the template; `CurrentCulture` formats numbers/dates
+through `IStringLocalizer`. Pass numbers and dates as values, not preformatted text.
+Use `{{`/`}}` for literal braces. Each field error has its own independent arguments:
+
+```csharp
+var field = new NamedError("quantity", Code: "Validation.Minimum", arguments: [minimum]);
+return RamshaResults.Invalid(code: "Invalid", errors: [field]);
+
+var concrete = new RamshaErrorResult<int>(RamshaResultStatus.Invalid,
+    Code: "Inventory.Stock.Insufficient", arguments: [productName, availableQuantity]);
+```
+
+All existing error factories and concrete error-record types support the named
+`arguments` parameter. The non-positional `LocalizationArguments` init property is
+also available for record initializers / `with` expressions. Generic conversion
+and `.Error` navigation preserve it. `NamedError` supports it too.
+
+`RamshaException` also supports opt-in code-based localization (HTTP 500):
+
+```csharp
+throw new RamshaException(code: "Orders.ProcessingFailed", arguments: [orderNumber]);
+```
+
+`RamshaErrorException` preserves its selected status and defaults its Code to
+`Status.ToString()` when no custom code is given. `ToResult()` on either exception
+transfers the code/arguments without formatting or resolving services. Legacy
+uncoded base exceptions still follow the existing sanitized handler behavior.
+`Exception.Message` itself is not localized; response formatting is deferred.
+
+Compatibility and safety:
+
+- The original constructor/factory signatures, positional record parameters,
+  `Deconstruct` methods, and null/optional calls remain available. New `params`
+  overloads add functionality without replacing the original members. Prefer
+  **named `arguments:`**, rather than guessing positional argument order.
+- Existing third-party `IRamshaErrorResult` implementations need not implement
+  the new property: its default interface implementation returns null.
+- Explicit nonblank Message values are never translated or formatted, even if
+  arguments exist. Set Message to null/blank for deferred localization.
+- Localization arguments are server-only metadata, **excluded from JSON**, both
+  on concrete records and interface contracts. Only the resulting formatted
+  Message is returned. Do not pass sensitive values that must not appear in it.
+- A missing resource/key or a formatting failure (such as an invalid template or
+  an out-of-range placeholder) falls back to Code, not a new error response.
+  The DI localizer logs localization/format failures without explicitly logging
+  the argument array. Supply the arguments required by each template.
+- The existing `WithLocalizedMessages(code => template)` helper also formats
+  `LocalizationArguments` using `CurrentCulture`; supply a raw template, not
+  preformatted text. It falls back to Code on `FormatException`.
+- No global culture/static localizer is introduced; source errors/field errors
+  remain unmodified. Arguments should be immutable, acyclic scalar values even
+  though their JSON metadata is ignored. They are not a persistence/transport
+  contract and are not restored by JSON deserialization.
+
 ## Serialization and status fixes
 
 - `.Error` remains a navigation property for callers, but is excluded from JSON,
@@ -146,3 +226,9 @@ dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release --fil
 loader, factory, and error localizer: all constant keys in both embedded languages,
 regional-culture fallback, application inheritance/overrides, default/custom resource
 selection order, and physical overrides of embedded defaults.
+
+`ResultLocalizationArgumentsTests` checks argument-bearing and legacy overloads,
+constructor/deconstruction/JSON compatibility, implicit conversions, field errors,
+explicit/blank messages, formatting fallback, exception conversion, and server-only
+metadata. `BuiltInLocalizationTests` also exercises parameterized Arabic/English
+messages through the real localization pipeline, MVC envelope, and exception handler.
