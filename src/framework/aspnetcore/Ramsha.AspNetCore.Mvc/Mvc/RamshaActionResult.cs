@@ -1,10 +1,9 @@
-
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Http;
-using Microsoft.AspNetCore.Http.Headers;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Ramsha.AspNetCore;
 
 namespace Ramsha.AspNetCore.Mvc;
 
@@ -14,63 +13,54 @@ public class RamshaActionResult : ObjectResult
         [ActionResultObjectValue] IRamshaResult result,
         HttpContext httpContext
     ) : base(
-            result is IRamshaValueSuccessResult valueSuccessResult ? valueSuccessResult.Value : result is not RamshaErrorResult error ? result : new RamshaActionResultError(error, httpContext)
-        )
+            result is IRamshaErrorResult error ? new RamshaActionResultError(error, httpContext)
+            : result is IRamshaValueSuccessResult valueSuccessResult ? valueSuccessResult.Value : result)
     {
-        MapResult(result,httpContext);
+        MapResult(result, httpContext);
     }
 
-    protected virtual void MapResult(IRamshaResult result,HttpContext httpContext)
+    protected virtual void MapResult(IRamshaResult result, HttpContext httpContext)
     {
-        if(result is IRamshaPagedResult pagedResult)
+        if (result is IRamshaPagedResult pagedResult)
         {
-                  var options = new JsonSerializerOptions
-        {
-            PropertyNamingPolicy = JsonNamingPolicy.CamelCase
-        };
-
-        httpContext.Response.Headers.Append("PagedInfo", JsonSerializer.Serialize(pagedResult.PagedInfo, options));
-        httpContext.Response.Headers.Append("Access-Control-Expose-Headers", "PagedInfo");
-            
+            var options = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+            httpContext.Response.Headers.Append("PagedInfo", JsonSerializer.Serialize(pagedResult.PagedInfo, options));
+            httpContext.Response.Headers.Append("Access-Control-Expose-Headers", "PagedInfo");
         }
-        
-        StatusCode = (int)result.Status;
+        StatusCode = result.GetHttpStatusCode();
     }
-
 }
 
-
-public class RamshaActionResultError(RamshaErrorResult error, HttpContext context)
+public class RamshaActionResultError
 {
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? ConnectionId { get; } =
-        ((ushort)error.Status) is < 500 ? null
-            : context.Connection.Id;
+    // Preserve the existing public constructor, including its binary signature.
+    public RamshaActionResultError(RamshaErrorResult error, HttpContext context)
+        : this((IRamshaErrorResult)error, context) { }
 
-    // TODO: this throws error if no session is created.
-    //[JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    //public string? SessionId { get; } = ((ushort)error.Status) is < 500 ? null 
-    //    : context.Session.Id;
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? TraceId { get; } =
-        ((ushort)error.Status) is < 500 ? null : context.TraceIdentifier;
-
-    public string? Code { get; } = error.Code;
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public string? Message { get; } = error.Message;
-
-    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public IEnumerable<NamedError>? Errors { get; } = error.Errors;
+    public RamshaActionResultError(IRamshaErrorResult error, HttpContext context)
+    {
+        var localized = error.LocalizeForResponse(context);
+        var serverError = error.GetHttpStatusCode() >= 500;
+        ConnectionId = serverError ? context.Connection.Id : null;
+        TraceId = serverError ? context.TraceIdentifier : null;
+        Code = localized.Code;
+        Message = localized.Message;
+        Errors = localized.Errors;
+        Context = localized.Context is null ? null : new(
+            CorrelationId: localized.Context.CorrelationId,
+            ExceptionMeta: localized.Context.ExceptionMeta,
+            SourceName: localized.Context.SourceName);
+    }
 
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public RamshaErrorContext? Context { get; } =
-        error.Context is null
-            ? null
-            : new(
-                CorrelationId: error.Context.CorrelationId,
-                ExceptionMeta: error.Context.ExceptionMeta,
-                SourceName: error.Context.SourceName
-            );
+    public string? ConnectionId { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? TraceId { get; }
+    public string? Code { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public string? Message { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public IEnumerable<NamedError>? Errors { get; }
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
+    public RamshaErrorContext? Context { get; }
 }

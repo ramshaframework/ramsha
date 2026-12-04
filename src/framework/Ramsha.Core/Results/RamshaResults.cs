@@ -20,9 +20,9 @@ public class RamshaResults
         RamshaErrorContext? context = null,
         IEnumerable<NamedError>? errors = null
     ) =>
-        ((ushort)status) is < 400 or >= 2000
-            ? throw new ArgumentOutOfRangeException(nameof(status))
-            : new(Status: status, Message: message, Code: code, Context: context, Errors: errors);
+        ((ushort)status) is 0 or 1 or (>= 400 and < 2000)
+            ? new(Status: status, Message: message, Code: code, Context: context, Errors: errors)
+            : throw new ArgumentOutOfRangeException(nameof(status));
 
     public static InvalidError Invalid(
         string code = INVALID,

@@ -1,5 +1,6 @@
 
 
+using System.Text;
 using System.Text.Json.Serialization;
 using static Ramsha.RamshaErrorsCodes;
 
@@ -21,7 +22,16 @@ public record RamshaErrorResult(
 {
     public static implicit operator Task<IRamshaResult>(RamshaErrorResult error)
     => Task.FromResult<IRamshaResult>(error);
+    [JsonIgnore]
     public override RamshaErrorResult? Error => this;
+    public override bool Succeeded => false;
+
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", Code = ").Append(Code).Append(", Message = ").Append(Message);
+        return true;
+    }
 
 }
 
@@ -37,7 +47,16 @@ public record RamshaErrorResult<T>(
     RamshaErrorContext? Context = null
 ) : RamshaResult<T>(Status), IRamshaErrorResult
 {
+    [JsonIgnore]
     public override RamshaErrorResult? Error => new(Status, Code, Message, Errors, Context);
+    public override bool Succeeded => false;
+
+    protected override bool PrintMembers(StringBuilder builder)
+    {
+        base.PrintMembers(builder);
+        builder.Append(", Code = ").Append(Code).Append(", Message = ").Append(Message);
+        return true;
+    }
 
 }
 

@@ -13,10 +13,13 @@ public class RamshaErrorException : RamshaException
         : base(message, innerException)
     {
 
+        _providedMessage = message;
         Status = status;
         Errors = errors;
         Context = context;
     }
+
+    private readonly string? _providedMessage;
 
     public IEnumerable<NamedError>? Errors { get; }
     public RamshaErrorContext? Context { get; }
@@ -30,7 +33,7 @@ public class RamshaErrorException : RamshaException
     public RamshaErrorResult ToResult() =>
         new(
             Status: Status,
-            Message: Message,
+            Message: _providedMessage,
             Code: Status.ToString(),
             Errors: Errors,
             Context: Context is null

@@ -1,14 +1,25 @@
+using System.Text;
+using System.Text.Json.Serialization;
+
 namespace Ramsha;
 
 public record RamshaResult(RamshaResultStatus Status)
 : IRamshaResult
 {
+    [JsonIgnore]
     public virtual RamshaErrorResult? Error
     => null;
 
     public virtual bool Succeeded
-     => (int)Status < 400 || (int)Status >= 2000;
+     => (int)Status is >= 200 and < 400 or >= 2000;
 
+    // Error is a navigation/convenience property, not part of the payload.
+    // The synthesized record printer would otherwise follow Error => this.
+    protected virtual bool PrintMembers(StringBuilder builder)
+    {
+        builder.Append("Status = ").Append(Status).Append(", Succeeded = ").Append(Succeeded);
+        return true;
+    }
 }
 
 public record RamshaResult<T>(RamshaResultStatus Status) : RamshaResult(Status)

@@ -10,7 +10,7 @@ public record ForbiddenError(
     IEnumerable<NamedError>? Errors = null,
     RamshaErrorContext? Context = null
 ) : RamshaErrorResult(
-    RamshaResultStatus.NotFound,
+    RamshaResultStatus.Forbidden,
     Code,
     Message,
     Errors,

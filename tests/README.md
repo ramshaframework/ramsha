@@ -43,3 +43,11 @@ Security compatibility note: `OldAccessToken` is retained in the JWT request DTO
 but is no longer read to construct identity or roles. A valid refresh token is
 sufficient; an expired one now requires signing in again. This patch does not
 introduce refresh-token rotation or atomic replay detection.
+
+### Result serialization and error localization
+
+`RamshaResultTests` covers self-reference-free JSON (including generic and
+interface contracts), record formatting, error HTTP statuses, Code-based message
+localization, explicit-message preservation, resource/culture selection, fallback
+when the translation store fails, MVC error projection, success/paging compatibility,
+and the exception handler. See [result configuration](../docs/results.md).
