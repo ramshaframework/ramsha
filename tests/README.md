@@ -61,3 +61,10 @@ factories, records, field errors, generic conversions and exceptions, preserving
 legacy overloads/deconstruction/deserialization and excluding arguments from JSON.
 The real-pipeline tests in `BuiltInLocalizationTests` cover formatted Arabic/English
 MVC and exception responses, culture-aware numbers, and malformed-template fallback.
+
+### Read-only localization HTTP endpoints
+
+`LocalizationEndpointTests` covers opt-in MVC localization endpoints with JSON-only
+resources, raw i18next dictionaries, inherited/regional values, authentication and
+named policies, missing/unlisted resources, live provider changes and existing
+translation-store overrides. See [localization API](../docs/localization-api.md).

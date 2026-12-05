@@ -115,3 +115,12 @@ and covers all `RamshaErrorsCodes`. Use
 and select `typeof(AppResource)` in `RamshaErrorLocalizationOptions.ResourceType`
 to inherit those defaults and override individual keys. This is resource-definition
 inheritance, not C# class inheritance. See [results](results.md) for full setup.
+
+## Browser-facing localization reads
+
+Read-only `/api/localization/config` and
+`/api/localization/resources/{culture}/{resourceName}` are opt-in features of
+`Ramsha.AspNetCore.Mvc`, not the Translations API. They work with JSON-only
+localization and automatically use the registered database language provider/store
+when Translations is enabled. Resource exposure is explicitly allowlisted and
+access-controlled. See [configuration and i18next usage](localization-api.md).

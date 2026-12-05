@@ -1,0 +1,33 @@
+using Ramsha.Localization.Abstractions;
+
+namespace Ramsha.AspNetCore.Mvc;
+
+/// <summary>Opt-in HTTP exposure of localization data. Resources are denied unless listed.</summary>
+public class RamshaLocalizationEndpointOptions
+{
+    public bool Enabled { get; set; }
+
+    /// <summary>Configuration requires authentication by default, independently of resource access.</summary>
+    public RamshaLocalizationEndpointAccess Configuration { get; } = new();
+
+    public Dictionary<string, RamshaLocalizationEndpointAccess> Resources { get; } = new(StringComparer.Ordinal);
+
+    public RamshaLocalizationEndpointOptions ExposeResource<TResource>(bool allowAnonymous = false, string? policyName = null)
+    {
+        Resources[ResourceNameAttribute.GetName(typeof(TResource))] = new()
+        {
+            AllowAnonymous = allowAnonymous,
+            PolicyName = policyName
+        };
+        return this;
+    }
+}
+
+public class RamshaLocalizationEndpointAccess
+{
+    /// <summary>When false, an authenticated identity is required.</summary>
+    public bool AllowAnonymous { get; set; }
+
+    /// <summary>An additional authorization policy, evaluated even when AllowAnonymous is true.</summary>
+    public string? PolicyName { get; set; }
+}

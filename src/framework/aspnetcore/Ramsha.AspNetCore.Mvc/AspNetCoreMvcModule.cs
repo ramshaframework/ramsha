@@ -35,7 +35,10 @@ public class AspNetCoreMvcModule : RamshaModule
     {
         base.BuildServices(context);
 
-        var mvcBuilder = context.Services.AddMvc();
+        context.Services.AddOptions<RamshaLocalizationEndpointOptions>();
+
+        var mvcBuilder = context.Services.AddMvc()
+            .AddApplicationPart(typeof(LocalizationController).Assembly);
 
         context.Services.ExecutePreparedOptions(mvcBuilder);
 

@@ -44,6 +44,7 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddSingleton<IRamshaResourcesLoader, RamshaResourcesLoader>();
+        services.TryAddTransient<IRamshaLocalizationReader, RamshaLocalizationReader>();
         services.AddTransient<ILocalizationLanguagesProvider, ConfigurationLocalizationLanguagesProvider>();
         services.AddTransient<IResourcesDefinitionsProvider, ConfigurationLocalizationResourcesProvider>();
 
