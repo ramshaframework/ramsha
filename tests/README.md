@@ -64,7 +64,7 @@ MVC and exception responses, culture-aware numbers, and malformed-template fallb
 
 ### Read-only localization HTTP endpoints
 
-`LocalizationEndpointTests` covers opt-in MVC localization endpoints with JSON-only
+`LocalizationEndpointTests` covers MVC localization endpoint access and enable/disable settings with JSON-only
 resources, raw i18next dictionaries, inherited/regional values, authentication and
 named policies, missing/unlisted resources, live provider changes and existing
 translation-store overrides. See [localization API](../docs/localization-api.md).

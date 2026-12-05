@@ -236,11 +236,11 @@ inheritance, not C# class inheritance. See [results](results.md) for full setup.
 ## Browser-facing localization reads
 
 Read-only `/api/localization/config` and
-`/api/localization/resources/{culture}/{resourceName}` are opt-in features of
+`/api/localization/resources/{culture}/{resourceName}` are features of
 `Ramsha.AspNetCore.Mvc`, not the Translations API. They work with JSON-only
 localization and automatically use the registered database language provider/store
-when Translations is enabled. Resource exposure is explicitly allowlisted and
-access-controlled. See [configuration and i18next usage](localization-api.md).
+when Translations is enabled. Resource reads are authenticated by default;
+an explicit resource map restricts automatic discovery when needed. See [configuration and i18next usage](localization-api.md).
 
 Browser bootstrap settings are served by the separate
 `/api/app-config` controller under a `localization` section. Clients
