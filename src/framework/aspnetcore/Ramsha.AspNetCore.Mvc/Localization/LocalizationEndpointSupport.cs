@@ -34,7 +34,7 @@ internal static class LocalizationEndpointSupport
         var definitions = context.RequestServices.GetService<IOptions<RamshaLocalizationOptions>>()?.Value.Resources;
         if (definitions is null) return (503, null);
         var result = new Dictionary<string, ResourceDefinition>(StringComparer.Ordinal);
-        foreach (var (name, access) in options.ResourceAccess)
+        foreach (var (name, access) in options.Resources)
         {
             if (!definitions.TryGetValue(name, out var definition)) continue;
             var status = await CheckAccess(context, access);
@@ -60,8 +60,8 @@ internal static class LocalizationEndpointSupport
         Dictionary<string, Dictionary<string, string>>? texts = null;
         if (includeTexts && definitions.Count > 0)
         {
-            if (options.MaxResourcesPerRequest < 1) return (503, null);
-            if (definitions.Count > options.MaxResourcesPerRequest) return (400, null);
+            if (options.MaxResources < 1) return (503, null);
+            if (definitions.Count > options.MaxResources) return (400, null);
             texts = await reader.GetResourcesAsync(definitions.Keys.ToArray(), selected.Culture);
             if (texts is null) return (404, null);
         }

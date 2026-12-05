@@ -25,19 +25,19 @@ using Ramsha.AspNetCore.Mvc;
 
 context.Services.Configure<RamshaApplicationConfigurationOptions>(options =>
 {
-    options.IsEnabled = true;
-    options.EndpointAccess.AllowAnonymous = true; // Bootstrap before login.
-    // options.EndpointAccess.PolicyName = "Application.Read";
+    options.Enabled = true;
+    options.Access.AllowAnonymous = true; // Bootstrap before login.
+    // options.Access.PolicyName = "Application.Read";
 });
 
 context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 {
-    options.IsEnabled = true;
-    options.ConfigurationAccess.AllowAnonymous = true;
+    options.Enabled = true;
+    options.Config.AllowAnonymous = true;
     options.ExposeResource<AppUiResource>(allowAnonymous: true);
     options.ExposeResource<InventoryUiResource>(); // Authenticated users only.
     options.ExposeResource<PayrollUiResource>(policyName: "Payroll.Read");
-    options.MaxResourcesPerRequest = 64;
+    options.MaxResources = 64;
 });
 ```
 
@@ -45,7 +45,7 @@ context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 name). String-based configuration is also supported:
 
 ```csharp
-options.ResourceAccess["InventoryUi"] = new RamshaLocalizationEndpointAccess
+options.Resources["InventoryUi"] = new RamshaLocalizationEndpointAccess
 {
     AllowAnonymous = false,
     PolicyName = "Inventory.Read"
@@ -171,7 +171,7 @@ Use repeated `resourceNames` query parameters (not a comma-separated string).
   Names are validated/authorized before loading texts.
 - Blank names return 400. Duplicate names are loaded once. The raw submitted name
   count (before deduplication), an automatically selected batch, and inline bootstrap
-  text loads are bounded by `MaxResourcesPerRequest` (default 64). Too many returns
+  text loads are bounded by `MaxResources` (default 64). Too many returns
   400; an invalid configured limit fails closed with 503 when loading is requested.
 - Reads are serial to support scoped DbContexts. “No partial response” is **not**
   a promise of a database transaction or a snapshot across concurrent admin writes.
@@ -285,7 +285,6 @@ conversion or special i18next metadata is introduced.
 ### Naming compatibility
 
 `/api/application-configuration` remains an alias for `/api/app-config`.
-Prefer `IsEnabled`, `EndpointAccess` (application configuration), and
-`ConfigurationAccess` / `ResourceAccess` (localization options). The previous
-`Enabled`, `Access`, `Configuration`, and `Resources` properties remain aliases
-sharing the same values, so existing configuration continues to work.
+Use `Enabled` and `Access` for application configuration; use `Enabled`,
+`Config`, `Resources`, and `MaxResources` for localization options.
+Previous property names remain compatibility aliases sharing the same values.

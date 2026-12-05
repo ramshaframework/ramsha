@@ -58,7 +58,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     [Fact]
     public async Task Enabled_endpoint_without_localization_returns_503_not_an_activation_failure()
     {
-        using var client = Server(o => { o.Enabled = true; o.Configuration.AllowAnonymous = true; }, localization: false).CreateClient();
+        using var client = Server(o => { o.Enabled = true; o.Config.AllowAnonymous = true; }, localization: false).CreateClient();
         using var response = await client.GetAsync("/api/localization/config");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -116,7 +116,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         using var client = Server(o =>
         {
             o.Enabled = true;
-            o.Configuration.PolicyName = "read-localization";
+            o.Config.PolicyName = "read-localization";
             o.Resources["Ui"] = new() { PolicyName = "read-localization" };
         }).CreateClient();
         foreach (var path in new[] { "/api/localization/config", "/api/localization/resources/en/Ui" })
@@ -152,7 +152,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         using var client = Server(o =>
         {
             Public(o);
-            o.Configuration.PolicyName = "read-localization";
+            o.Config.PolicyName = "read-localization";
         }).CreateClient();
         using var resources = await client.GetAsync("/api/localization/resources/en/Ui");
         Assert.Equal(HttpStatusCode.OK, resources.StatusCode);
@@ -373,7 +373,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         using var protectedClient = Server(Public, services => services.Configure<RamshaApplicationConfigurationOptions>(o =>
         {
-            o.IsEnabled = true;
+            o.Enabled = true;
             o.Access.PolicyName = "read-localization";
         })).CreateClient();
         foreach (var (user, status) in new[] { ("", HttpStatusCode.Unauthorized), ("user", HttpStatusCode.Forbidden), ("reader", HttpStatusCode.OK) })
@@ -383,7 +383,7 @@ public sealed class LocalizationEndpointTests : IDisposable
             using var response = await protectedClient.SendAsync(request);
             Assert.Equal(status, response.StatusCode);
         }
-        using var publicClient = Server(o => { Public(o); o.Configuration.PolicyName = "read-localization"; },
+        using var publicClient = Server(o => { Public(o); o.Config.PolicyName = "read-localization"; },
             EnableApplicationConfiguration).CreateClient();
         using var result = await publicClient.GetAsync("/api/app-config?includeLocalizationResources=true");
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
@@ -432,7 +432,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         {
             Public(o);
             o.Resources["Backend"] = new();
-            o.MaxResourcesPerRequest = 1;
+            o.MaxResources = 1;
         }).CreateClient();
         using (var response = await client.GetAsync("/api/localization/resources?culture=en"))
         {
@@ -446,7 +446,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         {
             Public(o);
             o.Resources["Common"] = new() { AllowAnonymous = true };
-            o.MaxResourcesPerRequest = 1;
+            o.MaxResources = 1;
         }, EnableApplicationConfiguration).CreateClient();
         using (var metadata = await bootstrap.GetAsync("/api/app-config?culture=en"))
             Assert.Equal(HttpStatusCode.OK, metadata.StatusCode);
@@ -514,29 +514,33 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public void Descriptive_option_properties_share_state_with_compatibility_aliases()
+    public void Short_option_names_share_state_with_compatibility_aliases()
     {
-        var application = new RamshaApplicationConfigurationOptions { IsEnabled = true };
-        Assert.True(application.Enabled);
-        application.Enabled = false;
-        Assert.False(application.IsEnabled);
-        Assert.Same(application.EndpointAccess, application.Access);
+        var application = new RamshaApplicationConfigurationOptions { Enabled = true };
+        Assert.True(application.IsEnabled);
+        application.IsEnabled = false;
+        Assert.False(application.Enabled);
+        Assert.Same(application.Access, application.EndpointAccess);
 
-        var localization = new RamshaLocalizationEndpointOptions { IsEnabled = true };
-        Assert.True(localization.Enabled);
-        localization.Enabled = false;
-        Assert.False(localization.IsEnabled);
-        Assert.Same(localization.ConfigurationAccess, localization.Configuration);
-        Assert.Same(localization.ResourceAccess, localization.Resources);
+        var localization = new RamshaLocalizationEndpointOptions { Enabled = true, MaxResources = 12 };
+        Assert.True(localization.IsEnabled);
+        localization.IsEnabled = false;
+        Assert.False(localization.Enabled);
+        Assert.Equal(12, localization.MaxResourcesPerRequest);
+        localization.MaxResourcesPerRequest = 7;
+        Assert.Equal(7, localization.MaxResources);
+        Assert.Same(localization.Config, localization.Configuration);
+        Assert.Same(localization.Config, localization.ConfigurationAccess);
+        Assert.Same(localization.Resources, localization.ResourceAccess);
         localization.ExposeResource<ExampleUi>();
-        Assert.True(localization.ResourceAccess.ContainsKey("ExampleUi"));
+        Assert.True(localization.Resources.ContainsKey("ExampleUi"));
     }
 
     private static void EnableApplicationConfiguration(IServiceCollection services)
         => services.Configure<RamshaApplicationConfigurationOptions>(o =>
         {
-            o.IsEnabled = true;
-            o.EndpointAccess.AllowAnonymous = true;
+            o.Enabled = true;
+            o.Access.AllowAnonymous = true;
         });
 
     private TestServer Server(Action<RamshaLocalizationEndpointOptions> configure,
@@ -597,9 +601,9 @@ public sealed class LocalizationEndpointTests : IDisposable
 
     private static void Public(RamshaLocalizationEndpointOptions options)
     {
-        options.IsEnabled = true;
-        options.ConfigurationAccess.AllowAnonymous = true;
-        options.ResourceAccess["Ui"] = new() { AllowAnonymous = true };
+        options.Enabled = true;
+        options.Config.AllowAnonymous = true;
+        options.Resources["Ui"] = new() { AllowAnonymous = true };
     }
 
     private void Write(string resource, string culture, Dictionary<string, string> data)
