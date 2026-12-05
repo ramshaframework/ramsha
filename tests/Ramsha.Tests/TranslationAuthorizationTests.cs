@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -29,9 +30,22 @@ public sealed class TranslationAuthorizationTests : IDisposable
         var translations = new Mock<ITranslationsService>();
         translations.Setup(s => s.SetAsync("hello", "Hello", "App", "en"))
             .ReturnsAsync(new SuccessResult<TranslationDto?>(new("hello", "Hello", "App", "en")));
+        translations.Setup(s => s.SetAsync("empty", "", "App", "en"))
+            .ReturnsAsync(new SuccessResult<TranslationDto?>(new("empty", "", "App", "en")));
+        translations.Setup(s => s.GetAll(It.IsAny<PaginationParams>()))
+            .ReturnsAsync(new PagedResult<TranslationDto>([], new(0, 10, 1)));
+        translations.Setup(s => s.GetAllResources())
+            .ReturnsAsync(new SuccessResult<IReadOnlyList<LocalizationResourceDto>>([]));
+        languages.Setup(s => s.GetPaged(It.IsAny<PaginationParams>()))
+            .ReturnsAsync(new PagedResult<LanguageDto>([], new(0, 10, 1)));
+        languages.Setup(s => s.FindByCulture("en"))
+            .ReturnsAsync(new SuccessResult<LanguageDto?>(new(1, "en", "English")));
+        var editor = new Mock<ITranslationEditorService>();
+        editor.Setup(s => s.GetAsync("App", "en", It.IsAny<PaginationParams>(), null))
+            .ReturnsAsync(new PagedResult<TranslationEntryDto>([], new(0, 10, 1)));
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            services.AddSingleton(languages.Object).AddSingleton(translations.Object);
+            services.AddSingleton(languages.Object).AddSingleton(translations.Object).AddSingleton(editor.Object);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
             services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
             services.AddControllers().AddApplicationPart(typeof(TranslationsController).Assembly);
@@ -61,6 +75,59 @@ public sealed class TranslationAuthorizationTests : IDisposable
             using var response = await client.SendAsync(request);
             Assert.Equal(expected, response.StatusCode);
         }
+    }
+
+    [Theory]
+    [InlineData("/api/translations")]
+    [InlineData("/api/translations/resources")]
+    [InlineData("/api/translations/editor?resourceName=App&culture=en")]
+    [InlineData("/api/languages")]
+    [InlineData("/api/languages/by-culture/en")]
+    public async Task Administration_reads_require_the_same_policy(string url)
+    {
+        foreach (var (user, expected) in new[] { ("", HttpStatusCode.Unauthorized), ("ordinary", HttpStatusCode.Forbidden), ("manager", HttpStatusCode.OK) })
+        {
+            using var client = _server.CreateClient();
+            if (user.Length > 0) client.DefaultRequestHeaders.Add("X-Test-User", user);
+            using var response = await client.GetAsync(url);
+            Assert.Equal(expected, response.StatusCode);
+        }
+    }
+
+    [Theory]
+    [InlineData("", HttpStatusCode.Unauthorized)]
+    [InlineData("ordinary", HttpStatusCode.Forbidden)]
+    [InlineData("manager", HttpStatusCode.OK)]
+    public async Task Json_body_save_uses_existing_service_and_management_policy(string user, HttpStatusCode expected)
+    {
+        using var client = _server.CreateClient();
+        if (user.Length > 0) client.DefaultRequestHeaders.Add("X-Test-User", user);
+        using var response = await client.PutAsJsonAsync("/api/translations/entry", new
+        {
+            resourceName = "App", culture = "en", key = "hello", value = "Hello"
+        });
+        Assert.Equal(expected, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Json_save_allows_an_explicit_empty_override()
+    {
+        using var client = _server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-User", "manager");
+        using var response = await client.PutAsJsonAsync("/api/translations/entry", new
+        {
+            resourceName = "App", culture = "en", key = "empty", value = ""
+        });
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Json_save_rejects_missing_value()
+    {
+        using var client = _server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-User", "manager");
+        using var response = await client.PutAsJsonAsync("/api/translations/entry", new { resourceName = "App", culture = "en", key = "hello" });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     public sealed class TestAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,

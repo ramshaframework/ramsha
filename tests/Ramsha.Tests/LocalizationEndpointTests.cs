@@ -1,3 +1,4 @@
+using Ramsha.Translations.Api;
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 using Microsoft.Data.Sqlite;
@@ -529,6 +530,56 @@ public sealed class LocalizationEndpointTests : IDisposable
         Assert.False(localization.ConfigAccess.AllowAnonymous);
         Assert.Equal(64, localization.MaxResources);
         Assert.Empty(localization.Resources);
+    }
+
+    [Fact]
+    public async Task Translations_module_enables_bootstrap_and_registered_resources_without_host_options()
+    {
+        using var client = Server(_ => { }, services =>
+            new TranslationsApiModule().BuildServices(new(services))).CreateClient();
+        using (var anonymous = await client.GetAsync("/api/app-config"))
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
+        using (var anonymousResource = await client.GetAsync("/api/localization/resources/en/Ui"))
+            Assert.Equal(HttpStatusCode.Unauthorized, anonymousResource.StatusCode);
+        client.DefaultRequestHeaders.Add("X-Test-User", "user");
+        using var response = await client.GetAsync("/api/app-config?culture=en&includeLocalizationResources=true");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var resources = json.RootElement.GetProperty("localization").GetProperty("resources");
+        Assert.Equal("Hello {{name}}", resources.GetProperty("Ui").GetProperty("texts").GetProperty("Greeting").GetString());
+        Assert.True(resources.TryGetProperty("Common", out _));
+        using var single = await client.GetAsync("/api/localization/resources/en/Ui");
+        Assert.Equal(HttpStatusCode.OK, single.StatusCode);
+        using var batch = await client.GetAsync("/api/localization/resources?culture=en&resourceNames=Ui&resourceNames=Common");
+        Assert.Equal(HttpStatusCode.OK, batch.StatusCode);
+    }
+
+    [Fact]
+    public async Task Translations_defaults_respect_explicit_resource_map_and_host_disable()
+    {
+        using var client = Server(o => o.Resources["Ui"] = new() { AllowAnonymous = true }, services =>
+        {
+            new TranslationsApiModule().BuildServices(new(services));
+            services.Configure<RamshaApplicationConfigurationOptions>(o => o.Access.AllowAnonymous = true);
+            services.Configure<RamshaLocalizationEndpointOptions>(o => o.ConfigAccess.AllowAnonymous = true);
+        }).CreateClient();
+        using var response = await client.GetAsync("/api/app-config?culture=en");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Single(json.RootElement.GetProperty("localization").GetProperty("resources").EnumerateObject());
+        using var hidden = await client.GetAsync("/api/localization/resources/en/Common");
+        Assert.Equal(HttpStatusCode.NotFound, hidden.StatusCode);
+
+        using var disabled = Server(_ => { }, services =>
+        {
+            new TranslationsApiModule().BuildServices(new(services));
+            services.Configure<RamshaLocalizationEndpointOptions>(o => o.Enabled = false);
+            services.Configure<RamshaApplicationConfigurationOptions>(o => o.Enabled = false);
+        }).CreateClient();
+        using var disabledResponse = await disabled.GetAsync("/api/app-config");
+        Assert.Equal(HttpStatusCode.NotFound, disabledResponse.StatusCode);
+        using var disabledResource = await disabled.GetAsync("/api/localization/resources/en/Ui");
+        Assert.Equal(HttpStatusCode.NotFound, disabledResource.StatusCode);
     }
 
     private static void EnableApplicationConfiguration(IServiceCollection services)

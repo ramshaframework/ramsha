@@ -1,4 +1,5 @@
 using System.Net;
+using Microsoft.AspNetCore.Authentication;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -59,11 +60,13 @@ public sealed class TranslationPagingTests : IDisposable
             services.AddSingleton<LanguageManager>(sp => new LanguageManager(sp.GetRequiredService<ILanguageRepository>()) { ServiceProvider = sp });
             services.AddSingleton<ITranslationsService, TranslationsService>();
             services.AddSingleton<ILanguagesService, LanguagesService>();
+            services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TranslationAuthorizationTests.TestAuthentication>("test", _ => { });
             services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
             services.AddControllers().AddApplicationPart(typeof(TranslationsController).Assembly);
         }).Configure(app =>
         {
             app.UseRouting();
+            app.UseAuthentication();
             app.UseAuthorization();
             app.UseEndpoints(endpoints => endpoints.MapControllers());
         }));
@@ -77,6 +80,7 @@ public sealed class TranslationPagingTests : IDisposable
     public async Task Translation_paged_endpoint_returns_dtos_and_total_header(int page, int expectedCount)
     {
         using var client = _server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-User", "manager");
         using var response = await client.GetAsync($"/api/translations?PageSize=2&PageNumber={page}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         var items = (await response.Content.ReadFromJsonAsync<List<TranslationDto>>())!;
@@ -98,6 +102,7 @@ public sealed class TranslationPagingTests : IDisposable
     public async Task Languages_paged_endpoint_uses_the_same_query_path()
     {
         using var client = _server.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-User", "manager");
         var languages = (await client.GetFromJsonAsync<List<LanguageDto>>("/api/languages?PageSize=10&PageNumber=1"))!;
         var language = Assert.Single(languages);
         Assert.Equal("ar", language.Culture);

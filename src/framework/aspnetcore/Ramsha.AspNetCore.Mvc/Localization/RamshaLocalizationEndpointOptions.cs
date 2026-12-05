@@ -2,7 +2,8 @@ using Ramsha.Localization.Abstractions;
 
 namespace Ramsha.AspNetCore.Mvc;
 
-/// <summary>Opt-in HTTP exposure of localization data. Resources are denied unless listed.</summary>
+/// <summary>HTTP exposure of localization data. Plain MVC hosts opt in explicitly;
+/// TranslationsModule enables reads and discovers authenticated resources when the map is empty.</summary>
 public class RamshaLocalizationEndpointOptions
 {
     /// <summary>Enables localization resource endpoints and the application configuration localization section.</summary>

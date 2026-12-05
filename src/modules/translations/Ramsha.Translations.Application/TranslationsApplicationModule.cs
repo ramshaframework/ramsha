@@ -33,5 +33,6 @@ public class TranslationsApplicationModule : RamshaModule
 
         context.Services.AddRamshaService<ITranslationsService, TranslationsService>();
         context.Services.AddRamshaService<ILanguagesService, LanguagesService>();
+        context.Services.AddRamshaService<ITranslationEditorService, TranslationEditorService>();
     }
 }

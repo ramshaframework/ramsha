@@ -12,8 +12,15 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
 - **`Ramsha.Translations`**, when enabled, supplies database languages/overrides
   and management writes. There is no Translations dependency in the read feature.
 
-JSON-only and database-backed configurations use the same frontend URLs. Both
-features are **disabled by default**, with explicit resource exposure/access.
+JSON-only and database-backed configurations use the same frontend URLs.
+With `TranslationsModule`, bootstrap and localization reads are enabled automatically:
+all registered resources require authentication by default, unless an explicit
+resource map replaces discovery. Administration uses a separate management policy.
+See [minimal Translations integration](translations.md#minimal-application-integration).
+
+Without Translations, these MVC features are **disabled by default** and require
+explicit resource exposure/access. The options below are optional customizations
+for Translations applications, not mandatory wrapper-module boilerplate.
 
 ## Enable the document and resources
 
@@ -64,10 +71,11 @@ required policies in these options rather than relying on a fallback policy.
 Missing authorization services fail closed with 503 for a configured policy;
 a missing named policy is an application configuration error.
 
-Resource names use a case-sensitive allowlist. Exposing a resource exposes its
+Explicit resource names use a case-sensitive allowlist. Exposing a resource exposes its
 **merged inherited content** too. Only expose UI hierarchies safe for the chosen
 audience; do not inherit confidential resources in a public UI resource. Nothing
-automatically exposes every registered resource.
+exposes resources anonymously by default. With Translations and no explicit map,
+registered resources are automatically available to authenticated users.
 
 ## GET /api/app-config
 

@@ -1,5 +1,119 @@
 # Translations and localization reliability
 
+## Minimal application integration
+
+An application wrapper needs only a dependency and its DbContext registration:
+
+```csharp
+using Microsoft.Extensions.DependencyInjection;
+using Ramsha;
+using Ramsha.Translations;
+using Ramsha.Translations.Persistence;
+
+public class AppTranslationsModule : RamshaModule
+{
+    public override void Register(RegisterContext context)
+        => context.DependsOn<TranslationsModule>();
+
+    public override void BuildServices(BuildServicesContext context)
+        => context.Services.AddRamshaDbContext<AppTranslationsDbContext>(
+            options => options.ReplaceDbContext<ITranslationsDbContext>());
+}
+```
+
+`AppTranslationsDbContext` implements `ITranslationsDbContext` and calls
+`builder.ConfigureTranslations()` in `OnModelCreating`. Configure the database
+provider/connection and apply migrations through the application's normal database
+setup. Resources are still defined once by their owning modules; the wrapper does
+not re-register them. Keep the wrapper projects `Translations` and
+`Translations.Contracts` with `AppTranslationsModule` and
+`AppTranslationsContractsModule` as usual.
+
+The dependency supplies language/provider/store registration, API discovery,
+bootstrap and resource reads, editor data, writes, and post-commit invalidation.
+No host `TryAddTransient`, `AddApplicationPart`, duplicate UI resource controller,
+merged-editor controller, or endpoint-options configuration is required.
+
+### Default access
+
+- `/api/app-config` and localization configuration require authentication.
+- With no explicit resource map, all registered resources are exposed to
+  **authenticated users**, not anonymous callers. Resources must contain UI-safe
+  content for that audience; localization is not a secret store.
+- A nonempty `RamshaLocalizationEndpointOptions.Resources` map replaces automatic
+  discovery entirely. Use it when resources need separate policies or only a subset
+  should be exposed. Inherited values are part of the exposed resource too.
+- Every Translations/Languages administration action, including reads and editor
+  data, requires `Ramsha.Translations.Manage`. The secure default requires the
+  trusted `ramsha:translations:manage=true` claim. An ordinary signed-in user can
+  read UI resources but cannot read/write administration data.
+- The module does not create an administrator, grant the management claim, or
+  configure login for the application. Those remain normal identity concerns.
+
+Hosts can optionally override options/policies after registering Ramsha, or disable
+`RamshaApplicationConfigurationOptions.Enabled` and/or
+`RamshaLocalizationEndpointOptions.Enabled`. Plain MVC/JSON-only hosts without
+Translations retain explicit opt-in; resource reading has no database dependency.
+
+## Built-in frontend/editor endpoints
+
+| Purpose | Endpoint |
+| --- | --- |
+| Bootstrap, optionally with texts | `GET /api/app-config?culture=ar&includeLocalizationResources=true` |
+| Raw i18next namespace | `GET /api/localization/resources/ar/App` |
+| Resource batch | `GET /api/localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
+| Registered resources for administration | `GET /api/translations/resources` |
+| Translation database rows | `GET /api/translations` |
+| Merged editor entries | `GET /api/translations/editor?resourceName=App&culture=ar&PageSize=50&PageNumber=1` |
+| Save using a JSON body | `PUT /api/translations/entry` |
+
+Use the application's actual resource names. Editor data is a paged array using
+Ramsha's normal `PagedInfo` response header. `search` filters keys (case-insensitive),
+`PageNumber` must be positive and `PageSize` is between 1 and 200. Each entry has:
+
+```json
+{
+  "key": "common.save",
+  "value": "حفظ",
+  "jsonValue": "حفظ من JSON",
+  "overrideValue": "حفظ",
+  "hasOverride": true
+}
+```
+
+`value` is the effective value with normal store ordering, inheritance and culture
+fallback. `jsonValue` is the JSON-only baseline, including inherited/parent-culture
+JSON and embedded defaults. `overrideValue` is a DB row belonging to exactly the
+selected resource and culture: an inherited DB value is **not** mislabeled as a
+local override. Empty overrides are valid (`hasOverride=true`); absent values are
+null. These fields do not attempt full provenance across arbitrary custom stores.
+Inactive but registered languages can be edited in preparation for activation.
+Paging bounds the response, not loading of the merged dictionary in memory.
+
+Save body:
+
+```json
+{
+  "resourceName": "App",
+  "culture": "ar",
+  "key": "common.save",
+  "value": "حفظ"
+}
+```
+
+This calls the existing translation service/manager: it does not bypass validation,
+transactions or post-commit cache invalidation. The original query-based
+`PUT /api/translations` remains available. Saving an inherited key creates an
+override on the selected resource; edit its owning resource unless that override
+is intended. Aggregating resources such as AppHost should not be the default
+editing target in the frontend.
+
+The framework provides backend editor data, not a React administration screen.
+Connect the existing editor to these APIs; refresh i18next resources after saves.
+Raw templates/flat keys are preserved. No strict template validator, i18next shape
+metadata, shortened cache TTL, browser push-sync, or request-culture-priority
+change is required by this integration.
+
 ## Initialization and language lifecycle
 
 On an empty database, initialization retains the neutral-culture catalog and
@@ -63,10 +177,11 @@ an appropriate distributed cache and deployment strategy for multiple nodes.
 
 ## Protecting administration endpoints
 
-All translation/language write actions require the named policy
+All translation/language administration actions (reads and writes) require the named policy
 `Ramsha.Translations.Manage`. The module supplies a secure default requiring an
 authenticated principal with trusted claim `ramsha:translations:manage = true`.
-It does not assume an administrator role name. Read actions remain unchanged.
+It does not assume an administrator role name. Public/frontend reads use the
+separate localization endpoints rather than administration controllers.
 Only issue the claim through trusted server-side identity administration.
 
 Hosts may replace the policy, for example after registering Ramsha:

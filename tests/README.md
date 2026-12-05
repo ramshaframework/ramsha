@@ -73,3 +73,11 @@ The localization HTTP coverage also includes the separate application-configurat
 bootstrap document, optional inline texts, authorized resource/base discovery,
 batched loading without partial denial responses, resource count limits, current
 request-culture selection, and preservation of the original config/single routes.
+
+
+Translations module integration coverage checks that a consumer module needs only
+its dependency and DbContext replacement: default bootstrap/resource exposure,
+controller discovery, language/store and editor-service registration. Editor tests
+cover JSON/DB/inherited/regional merging, local override provenance, empty values,
+key filtering and bounded paging. Administration reads and JSON-body writes share
+the management policy; anonymous and ordinary users cannot access them.
