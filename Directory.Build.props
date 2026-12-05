@@ -1,6 +1,10 @@
 <Project>
   <PropertyGroup>
+<<<<<<< Updated upstream
      <RamshaVersion>26.11.19</RamshaVersion>
+=======
+     <RamshaVersion>26.11.21</RamshaVersion>
+>>>>>>> Stashed changes
   </PropertyGroup>
 </Project>
 
@@ -21,3 +25,8 @@
 
 
 
+<<<<<<< Updated upstream
+=======
+
+
+>>>>>>> Stashed changes
