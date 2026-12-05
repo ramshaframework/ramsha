@@ -58,7 +58,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     [Fact]
     public async Task Enabled_endpoint_without_localization_returns_503_not_an_activation_failure()
     {
-        using var client = Server(o => { o.Enabled = true; o.Config.AllowAnonymous = true; }, localization: false).CreateClient();
+        using var client = Server(o => { o.Enabled = true; o.ConfigAccess.AllowAnonymous = true; }, localization: false).CreateClient();
         using var response = await client.GetAsync("/api/localization/config");
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
     }
@@ -116,7 +116,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         using var client = Server(o =>
         {
             o.Enabled = true;
-            o.Config.PolicyName = "read-localization";
+            o.ConfigAccess.PolicyName = "read-localization";
             o.Resources["Ui"] = new() { PolicyName = "read-localization" };
         }).CreateClient();
         foreach (var path in new[] { "/api/localization/config", "/api/localization/resources/en/Ui" })
@@ -152,7 +152,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         using var client = Server(o =>
         {
             Public(o);
-            o.Config.PolicyName = "read-localization";
+            o.ConfigAccess.PolicyName = "read-localization";
         }).CreateClient();
         using var resources = await client.GetAsync("/api/localization/resources/en/Ui");
         Assert.Equal(HttpStatusCode.OK, resources.StatusCode);
@@ -287,7 +287,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         var options = new RamshaLocalizationEndpointOptions();
         Assert.False(options.Enabled);
-        Assert.False(options.Config.AllowAnonymous);
+        Assert.False(options.ConfigAccess.AllowAnonymous);
         Assert.Same(options, options.ExposeResource<ExampleUi>());
         Assert.False(options.Resources["ExampleUi"].AllowAnonymous);
         options.ExposeResource<ExampleUi>(allowAnonymous: true, policyName: "extra-policy");
@@ -383,7 +383,7 @@ public sealed class LocalizationEndpointTests : IDisposable
             using var response = await protectedClient.SendAsync(request);
             Assert.Equal(status, response.StatusCode);
         }
-        using var publicClient = Server(o => { Public(o); o.Config.PolicyName = "read-localization"; },
+        using var publicClient = Server(o => { Public(o); o.ConfigAccess.PolicyName = "read-localization"; },
             EnableApplicationConfiguration).CreateClient();
         using var result = await publicClient.GetAsync("/api/app-config?includeLocalizationResources=true");
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
@@ -518,7 +518,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         Assert.Equal(new[] { "Access", "Enabled" },
             typeof(RamshaApplicationConfigurationOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
-        Assert.Equal(new[] { "Config", "Enabled", "MaxResources", "Resources" },
+        Assert.Equal(new[] { "ConfigAccess", "Enabled", "MaxResources", "Resources" },
             typeof(RamshaLocalizationEndpointOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
 
         var application = new RamshaApplicationConfigurationOptions();
@@ -526,7 +526,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         Assert.False(application.Access.AllowAnonymous);
         var localization = new RamshaLocalizationEndpointOptions();
         Assert.False(localization.Enabled);
-        Assert.False(localization.Config.AllowAnonymous);
+        Assert.False(localization.ConfigAccess.AllowAnonymous);
         Assert.Equal(64, localization.MaxResources);
         Assert.Empty(localization.Resources);
     }
@@ -597,7 +597,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     private static void Public(RamshaLocalizationEndpointOptions options)
     {
         options.Enabled = true;
-        options.Config.AllowAnonymous = true;
+        options.ConfigAccess.AllowAnonymous = true;
         options.Resources["Ui"] = new() { AllowAnonymous = true };
     }
 

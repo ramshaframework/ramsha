@@ -30,7 +30,7 @@ public class ApplicationConfigurationController(
         RamshaClientLocalizationConfiguration? section = null;
         if (localization.Value.Enabled)
         {
-            status = await LocalizationEndpointSupport.CheckAccess(HttpContext, localization.Value.Config);
+            status = await LocalizationEndpointSupport.CheckAccess(HttpContext, localization.Value.ConfigAccess);
             // The document may be public while this section requires a policy.
             if (status is not (401 or 403))
             {
@@ -50,7 +50,7 @@ public class ApplicationConfigurationController(
     {
         Response.Headers.CacheControl = "no-store";
         if (!localization.Value.Enabled) return NotFound();
-        var denied = await LocalizationEndpointSupport.CheckAccess(HttpContext, localization.Value.Config);
+        var denied = await LocalizationEndpointSupport.CheckAccess(HttpContext, localization.Value.ConfigAccess);
         if (denied != 200) return StatusCode(denied);
         var reader = HttpContext.RequestServices.GetService<IRamshaLocalizationReader>();
         if (reader is null) return StatusCode(503);

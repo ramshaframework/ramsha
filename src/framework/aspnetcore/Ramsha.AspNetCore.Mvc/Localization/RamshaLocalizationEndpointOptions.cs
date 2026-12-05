@@ -12,7 +12,7 @@ public class RamshaLocalizationEndpointOptions
     public int MaxResources { get; set; } = 64;
 
     /// <summary>Configuration requires authentication by default, independently of resource access.</summary>
-    public RamshaLocalizationEndpointAccess Config { get; } = new();
+    public RamshaLocalizationEndpointAccess ConfigAccess { get; } = new();
 
     /// <summary>Case-sensitive resource allowlist and access requirements for each exposed resource.</summary>
     public Dictionary<string, RamshaLocalizationEndpointAccess> Resources { get; } = new(StringComparer.Ordinal);

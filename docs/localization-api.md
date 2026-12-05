@@ -33,7 +33,7 @@ context.Services.Configure<RamshaApplicationConfigurationOptions>(options =>
 context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 {
     options.Enabled = true;
-    options.Config.AllowAnonymous = true;
+    options.ConfigAccess.AllowAnonymous = true;
     options.ExposeResource<AppUiResource>(allowAnonymous: true);
     options.ExposeResource<InventoryUiResource>(); // Authenticated users only.
     options.ExposeResource<PayrollUiResource>(policyName: "Payroll.Read");
@@ -286,5 +286,5 @@ conversion or special i18next metadata is introduced.
 
 `/api/application-configuration` remains an alias for `/api/app-config`.
 Use `Enabled` and `Access` for application configuration; use `Enabled`,
-`Config`, `Resources`, and `MaxResources` for localization options.
+`ConfigAccess`, `Resources`, and `MaxResources` for localization options.
 These are the only option property names; the previous longer names have been removed.
