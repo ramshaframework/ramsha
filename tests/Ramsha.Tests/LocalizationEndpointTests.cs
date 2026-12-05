@@ -133,10 +133,20 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Authentication_is_required_by_default_even_without_a_named_policy()
+    public async Task Authentication_can_be_required_explicitly_without_a_named_policy()
     {
-        using var client = Server(o => { o.Enabled = true; o.Resources["Ui"] = new(); }).CreateClient();
-        foreach (var path in new[] { "/api/localization/config", "/api/localization/resources/en/Ui" })
+        using var client = Server(o =>
+        {
+            o.Enabled = true;
+            o.ConfigAccess.AllowAnonymous = false;
+            o.Resources["Ui"] = new() { AllowAnonymous = false };
+        }, services => services.Configure<RamshaApplicationConfigurationOptions>(o =>
+        {
+            o.Enabled = true;
+            o.Access.AllowAnonymous = false;
+        })).CreateClient();
+        foreach (var path in new[] { "/api/app-config", "/api/app-localization?cultureName=en", "/api/localization/config",
+            "/api/localization/resources/en/Ui", "/api/localization/resources?culture=en&resourceNames=Ui" })
         {
             using var anonymous = await client.GetAsync(path);
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
@@ -284,16 +294,16 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public void Typed_exposure_uses_resource_name_and_keeps_authentication_as_default()
+    public void Typed_exposure_is_public_by_default_and_can_require_authentication()
     {
         var options = new RamshaLocalizationEndpointOptions();
         Assert.False(options.Enabled);
-        Assert.False(options.ConfigAccess.AllowAnonymous);
+        Assert.True(options.ConfigAccess.AllowAnonymous);
         Assert.Same(options, options.ExposeResource<ExampleUi>());
-        Assert.False(options.Resources["ExampleUi"].AllowAnonymous);
-        options.ExposeResource<ExampleUi>(allowAnonymous: true, policyName: "extra-policy");
-        Assert.Single(options.Resources);
         Assert.True(options.Resources["ExampleUi"].AllowAnonymous);
+        options.ExposeResource<ExampleUi>(allowAnonymous: false, policyName: "extra-policy");
+        Assert.Single(options.Resources);
+        Assert.False(options.Resources["ExampleUi"].AllowAnonymous);
         Assert.Equal("extra-policy", options.Resources["ExampleUi"].PolicyName);
     }
 
@@ -418,7 +428,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     public async Task Explicit_batch_failures_do_not_return_partial_data(string query, HttpStatusCode status)
     {
         var loader = new Mock<IRamshaResourcesLoader>(MockBehavior.Strict);
-        using var client = Server(o => { Public(o); o.Resources["Backend"] = new(); },
+        using var client = Server(o => { Public(o); o.Resources["Backend"] = new() { AllowAnonymous = false }; },
             services => services.AddSingleton(loader.Object)).CreateClient();
         using var response = await client.GetAsync("/api/localization/resources?" + query);
         Assert.Equal(status, response.StatusCode);
@@ -432,7 +442,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         using var client = Server(o =>
         {
             Public(o);
-            o.Resources["Backend"] = new();
+            o.Resources["Backend"] = new() { AllowAnonymous = false };
             o.MaxResources = 1;
         }).CreateClient();
         using (var response = await client.GetAsync("/api/localization/resources?culture=en"))
@@ -524,10 +534,10 @@ public sealed class LocalizationEndpointTests : IDisposable
 
         var application = new RamshaApplicationConfigurationOptions();
         Assert.False(application.Enabled);
-        Assert.False(application.Access.AllowAnonymous);
+        Assert.True(application.Access.AllowAnonymous);
         var localization = new RamshaLocalizationEndpointOptions();
         Assert.False(localization.Enabled);
-        Assert.False(localization.ConfigAccess.AllowAnonymous);
+        Assert.True(localization.ConfigAccess.AllowAnonymous);
         Assert.Equal(64, localization.MaxResources);
         Assert.Empty(localization.Resources);
     }
@@ -537,11 +547,13 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         using var client = Server(_ => { }, services =>
             new AspNetCoreMvcModule().BuildServices(new(services))).CreateClient();
-        using (var anonymous = await client.GetAsync("/api/app-config"))
-            Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
-        using (var anonymousResource = await client.GetAsync("/api/localization/resources/en/Ui"))
-            Assert.Equal(HttpStatusCode.Unauthorized, anonymousResource.StatusCode);
-        client.DefaultRequestHeaders.Add("X-Test-User", "user");
+        // No authentication header or endpoint-option customization: login can bootstrap.
+        foreach (var path in new[] { "/api/app-config", "/api/localization/config", "/api/app-localization?cultureName=en",
+            "/api/localization/resources/en/Ui", "/api/localization/resources?culture=en&resourceNames=Ui&resourceNames=Common" })
+        {
+            using var anonymous = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, anonymous.StatusCode);
+        }
         using var response = await client.GetAsync("/api/app-config?culture=en&includeLocalizationResources=true");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

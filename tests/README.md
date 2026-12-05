@@ -89,3 +89,9 @@ static/dynamic differences (including empty overrides), hidden-base filtering,
 base/target editor comparisons and transactional restore with post-commit
 invalidation/rollback. See docs/abp-localization-design.md for source references
 and intentional contract differences.
+
+
+Pre-login coverage verifies anonymous bootstrap, language configuration,
+application-localization, single and batch resource reads without ERP option
+configuration, even with a host fallback policy. Explicit sign-in/named-policy
+restrictions and protected administration reads/writes remain covered.

@@ -37,17 +37,18 @@ merged-editor controller, or endpoint-options configuration is required.
 
 ### Default access
 
-- `/api/app-config` and localization configuration require authentication.
-- With no explicit resource map, all registered resources are exposed to
-  **authenticated users**, not anonymous callers. Resources must contain UI-safe
-  content for that audience; localization is not a secret store.
+- `/api/app-config` and localization configuration are public by default so login
+  pages can bootstrap languages before sign-in.
+- With no explicit resource map, all registered UI resources are exposed to
+  **anonymous and authenticated users**. Resources must contain only client-safe
+  text, never secrets. No ERP options are needed to translate login pages.
 - A nonempty `RamshaLocalizationEndpointOptions.Resources` map replaces automatic
   discovery entirely. Use it when resources need separate policies or only a subset
   should be exposed. Inherited values are part of the exposed resource too.
 - Every Translations/Languages administration action, including reads and editor
   data, requires `Ramsha.Translations.Manage`. The secure default requires the
-  trusted `ramsha:translations:manage=true` claim. An ordinary signed-in user can
-  read UI resources but cannot read/write administration data.
+  trusted `ramsha:translations:manage=true` claim. Public UI reads do not grant
+  anonymous or ordinary signed-in users access to administration data.
 - The module does not create an administrator, grant the management claim, or
   configure login for the application. Those remain normal identity concerns.
 
@@ -239,8 +240,9 @@ Read-only `/api/localization/config` and
 `/api/localization/resources/{culture}/{resourceName}` are features of
 `Ramsha.AspNetCore.Mvc`, not the Translations API. They work with JSON-only
 localization and automatically use the registered database language provider/store
-when Translations is enabled. Resource reads are authenticated by default;
-an explicit resource map restricts automatic discovery when needed. See [configuration and i18next usage](localization-api.md).
+when Translations is enabled. UI resource reads are public by default;
+an explicit resource map and `AllowAnonymous=false` or a named policy can restrict
+access when needed. Management reads/writes remain protected. See [configuration and i18next usage](localization-api.md).
 
 Browser bootstrap settings are served by the separate
 `/api/app-config` controller under a `localization` section. Clients

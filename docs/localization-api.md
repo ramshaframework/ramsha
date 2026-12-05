@@ -14,9 +14,10 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
 
 JSON-only and database-backed configurations use the same frontend URLs.
 With `AspNetCoreMvcModule`, bootstrap and localization reads are enabled automatically,
-including JSON-only hosts:
-all registered resources require authentication by default, unless an explicit
-resource map replaces discovery. Administration uses a separate management policy.
+including JSON-only hosts. Language configuration and registered UI resources are
+**public by default**, so login pages can translate before authentication. An
+explicit resource map can restrict discovery/access. Administration remains under
+a separate management policy.
 See [minimal Translations integration](translations.md#minimal-application-integration).
 
 Translations is not needed to enable client reads. The options below are optional
@@ -24,10 +25,11 @@ customizations, not mandatory wrapper-module boilerplate. Standalone manual MVC
 registrations outside the module pipeline must register the client services and
 choose their endpoint options explicitly.
 
-## Enable the document and resources
+## Optional access customization
 
 Enable Localization/caching and MVC through normal module dependencies, register
-resources normally, then configure:
+resources normally. No endpoint options are needed for login-page translations.
+For optional access customization:
 
 ```csharp
 using Ramsha.AspNetCore.Mvc;
@@ -35,7 +37,7 @@ using Ramsha.AspNetCore.Mvc;
 context.Services.Configure<RamshaApplicationConfigurationOptions>(options =>
 {
     options.Enabled = true;
-    options.Access.AllowAnonymous = true; // Bootstrap before login.
+    options.Access.AllowAnonymous = true; // Already the default for pre-login bootstrap.
     // options.Access.PolicyName = "Application.Read";
 });
 
@@ -44,7 +46,7 @@ context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
     options.Enabled = true;
     options.ConfigAccess.AllowAnonymous = true;
     options.ExposeResource<AppUiResource>(allowAnonymous: true);
-    options.ExposeResource<InventoryUiResource>(); // Authenticated users only.
+    options.ExposeResource<InventoryUiResource>(allowAnonymous: false); // Explicitly restricted.
     options.ExposeResource<PayrollUiResource>(policyName: "Payroll.Read");
     options.MaxResources = 64;
 });
@@ -62,8 +64,8 @@ options.Resources["InventoryUi"] = new RamshaLocalizationEndpointAccess
 ```
 
 The bootstrap document's access, localization section access, and each resource's
-access are independent. All require authentication by default. `PolicyName` is an
-additional check, **even when `AllowAnonymous` is true**. Register named policies
+access are independent and public by default. Set `AllowAnonymous=false` to require
+sign-in for a document, section or resource. `PolicyName` is an additional check, **even when `AllowAnonymous` is true**. Register named policies
 and authentication normally; middleware must populate the user before endpoints.
 These APIs return 401/403 instead of login redirects.
 
@@ -75,9 +77,14 @@ a missing named policy is an application configuration error.
 
 Explicit resource names use a case-sensitive allowlist. Exposing a resource exposes its
 **merged inherited content** too. Only expose UI hierarchies safe for the chosen
-audience; do not inherit confidential resources in a public UI resource. Nothing
-exposes resources anonymously by default. With the MVC module and no explicit map,
-registered resources are automatically available to authenticated users.
+audience; do not inherit confidential resources in a public UI resource. With the
+MVC module and no explicit map, all registered resources are available anonymously.
+Never put secrets in UI localization resources.
+
+The bootstrap document is also public by default. Contributors must return only
+client-safe data; if a host adds private configuration, protect the document via
+`RamshaApplicationConfigurationOptions.Access` or enforce access inside its contributor.
+This does not make Translations/Languages administration endpoints public.
 
 ## GET /api/app-config
 

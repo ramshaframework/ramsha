@@ -27,7 +27,7 @@ internal sealed class LocalizationReadDefaults(IOptions<RamshaLocalizationOption
     public void PostConfigure(string? name, RamshaLocalizationEndpointOptions options)
     {
         if (name != Options.DefaultName || options.Resources.Count != 0) return;
-        // Registered resources are authenticated by default. A nonempty explicit
+        // Registered UI resources are public by default, including pre-login reads. A nonempty explicit
         // map replaces automatic discovery, including its per-resource policies.
         foreach (var resource in localization.Value.Resources.Keys)
             options.Resources[resource] = new();
