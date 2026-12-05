@@ -64,8 +64,12 @@ Translations retain explicit opt-in; resource reading has no database dependency
 | Resource batch | `GET /api/localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
 | Registered resources for administration | `GET /api/translations/resources` |
 | Translation database rows | `GET /api/translations` |
-| Merged editor entries | `GET /api/translations/editor?resourceName=App&culture=ar&PageSize=50&PageNumber=1` |
-| Save using a JSON body | `PUT /api/translations/entry` |
+| Merged editor entries | `GET /api/translations?resourceName=App&culture=ar&PageSize=50&PageNumber=1` |
+| Save using a JSON body | `PUT /api/translations` |
+
+`GET /api/translations` without `resourceName`, `culture` or `search` keeps its
+original DB-row paging behavior. Supply both `resourceName` and `culture` for merged
+editor entries; `search` is optional in that mode. Incomplete selectors return 400.
 
 Use the application's actual resource names. Editor data is a paged array using
 Ramsha's normal `PagedInfo` response header. `search` filters keys (case-insensitive),
@@ -102,8 +106,10 @@ Save body:
 ```
 
 This calls the existing translation service/manager: it does not bypass validation,
-transactions or post-commit cache invalidation. The original query-based
-`PUT /api/translations` remains available. Saving an inherited key creates an
+transactions or post-commit cache invalidation. The same `PUT /api/translations`
+also accepts the original query parameters when no body is sent. A JSON object takes precedence over query parameters; missing
+JSON fields are not filled from the query. Null/malformed bodies are rejected.
+There are no separate `/editor` or `/entry` endpoints. Saving an inherited key creates an
 override on the selected resource; edit its owning resource unless that override
 is intended. Aggregating resources such as AppHost should not be the default
 editing target in the frontend.
