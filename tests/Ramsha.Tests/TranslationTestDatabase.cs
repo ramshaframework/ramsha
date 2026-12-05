@@ -48,7 +48,7 @@ internal sealed class TranslationTestDatabase : IDisposable
         definitions.Add("App");
         var provider = new Mock<IResourcesDefinitionsProvider>();
         provider.Setup(p => p.GetAllResourcesAsync()).ReturnsAsync(definitions.Values.ToList());
-        _services = new ServiceCollection().AddSingleton(WorkManager.Object)
+        _services = new ServiceCollection().AddSingleton(WorkManager.Object).AddSingleton(Cache.Object)
             .AddSingleton<LanguageManager>(sp => new LanguageManager(Languages.Object) { ServiceProvider = sp })
             .AddSingleton<TranslationsManager>(sp => new TranslationsManager(Translations.Object, Languages.Object, provider.Object) { ServiceProvider = sp })
             .AddSingleton<IUnitOfWorkLocalEventBus>(new Bus(new TranslationValueUpdatedDomainEventHandler(Cache.Object, WorkManager.Object)))

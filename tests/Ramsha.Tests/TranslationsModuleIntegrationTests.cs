@@ -40,6 +40,9 @@ public sealed class TranslationsModuleIntegrationTests
             .ActionDescriptors.Items.OfType<ControllerActionDescriptor>().Select(a => a.ControllerTypeInfo.AsType()).ToArray();
         Assert.Contains(typeof(ApplicationConfigurationController), controllers);
         Assert.Contains(typeof(LocalizationController), controllers);
+        Assert.Contains(typeof(ApplicationLocalizationController), controllers);
+        Assert.NotNull(services.GetRequiredService<IApplicationLocalizationService>());
+        Assert.NotNull(services.GetRequiredService<IApplicationConfigurationService>());
         Assert.Contains(typeof(TranslationsController), controllers);
         Assert.Contains(typeof(LanguagesController), controllers);
     }

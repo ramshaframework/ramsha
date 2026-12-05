@@ -12,6 +12,12 @@ public interface IRamshaResourcesLoader
         ResourceDefinition resource,
         CultureInfo culture,
         bool includeParents);
+
+    /// <summary>Custom loaders must implement selective reads before supporting static/dynamic bundles.</summary>
+    Task<Dictionary<string, string>> LoadAsync(ResourceDefinition resource, CultureInfo culture, LocalizationResourceReadOptions options)
+        => options.IncludeBases && options.IncludeDynamics
+            ? LoadAsync(resource, culture, options.IncludeParents)
+            : throw new NotSupportedException("This resource loader does not support selective reads.");
 }
 
 public class RamshaResourcesLoader : IRamshaResourcesLoader
@@ -33,37 +39,28 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
         _scopeFactory = scopeFactory;
     }
 
+    public Task<Dictionary<string, string>> LoadAsync(ResourceDefinition resource, CultureInfo culture, bool includeParents)
+        => LoadAsync(resource, culture, new LocalizationResourceReadOptions(IncludeParents: includeParents));
+
     public async Task<Dictionary<string, string>> LoadAsync(
-        ResourceDefinition resource,
-       CultureInfo culture,
-       bool includeParents)
+        ResourceDefinition resource, CultureInfo culture, LocalizationResourceReadOptions read)
     {
-        var cultureName = string.IsNullOrEmpty(culture.Name)
-            ? _options.DefaultLanguage.Culture
-            : culture.Name;
-
+        var cultureName = string.IsNullOrEmpty(culture.Name) ? _options.DefaultLanguage.Culture : culture.Name;
         culture = CultureInfo.GetCultureInfo(cultureName);
-        var resources = ResolveResourceHierarchy(resource);
-
-        var cacheKey = $"{resource.Name}-{cultureName}-{includeParents}";
-
-        return await _cache.GetOrCreateAsync(
-            cacheKey,
-            async (cancellationToken) =>
-             await LoadFromStoresAsync(resource, resources, culture, includeParents)
-            ,
+        IReadOnlyList<ResourceDefinition> resources = read.IncludeBases ? ResolveResourceHierarchy(resource) : [resource];
+        // Keep the existing default cache key, isolating non-default projections.
+        var cacheKey = $"{resource.Name}-{cultureName}-{read.IncludeParents}";
+        if (!read.IncludeBases || !read.IncludeDynamics)
+            cacheKey += $"-bases:{read.IncludeBases}-dynamic:{read.IncludeDynamics}";
+        return await _cache.GetOrCreateAsync(cacheKey,
+            async _ => await LoadFromStoresAsync(resource, resources, culture, read.IncludeParents, read.IncludeDynamics),
             new RamshaCacheEntryOptions
             {
                 Expiration = _options.ResourcesCacheExpiration,
                 LocalCacheExpiration = _options.ResourcesLocalCacheExpiration
             },
-            [
-            LocalizationResourcesCacheTag,
-             ResourceTagPrefix+resource.Name,
-             CultureTagPrefix+cultureName,
-             ..resources.Select(x=> ResourceTagPrefix+x.Name)
-             ]
-        );
+            [LocalizationResourcesCacheTag, ResourceTagPrefix + resource.Name, CultureTagPrefix + cultureName,
+                ..resources.Select(x => ResourceTagPrefix + x.Name)]);
     }
 
     public async Task<Dictionary<string, string>> LoadFromStoresAsync(
@@ -71,11 +68,16 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
         IReadOnlyList<ResourceDefinition> resources,
         CultureInfo culture,
         bool includeParents)
+        => await LoadFromStoresAsync(resource, resources, culture, includeParents, includeDynamics: true);
+
+    private async Task<Dictionary<string, string>> LoadFromStoresAsync(
+        ResourceDefinition resource, IReadOnlyList<ResourceDefinition> resources,
+        CultureInfo culture, bool includeParents, bool includeDynamics)
     {
         var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         await using var scope = _scopeFactory.CreateAsyncScope();
-        var stores = GetStores(scope.ServiceProvider);
+        var stores = GetStores(scope.ServiceProvider).Where(store => includeDynamics || !store.IsDynamic).ToList();
         var cultures = new Stack<CultureInfo>();
         var currentCulture = culture == CultureInfo.InvariantCulture
             ? CultureInfo.GetCultureInfo(_options.DefaultLanguage.Culture)

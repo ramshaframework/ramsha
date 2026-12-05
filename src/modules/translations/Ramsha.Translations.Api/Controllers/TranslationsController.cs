@@ -28,9 +28,14 @@ namespace Ramsha.Translations.Api
             [FromQuery] string resourceName,
             [FromQuery] string culture,
             [FromQuery] PaginationParams pagination,
-            [FromQuery] string? search = null)
+            [FromQuery] string? search = null,
+            [FromQuery] string? baseCulture = null,
+            [FromQuery] bool onlyEmpty = false)
         {
             Response.Headers.CacheControl = "no-store";
+            if (baseCulture is not null)
+                return RamshaResult(await editor.GetListAsync(new(resourceName, baseCulture, culture, pagination, search, onlyEmpty)));
+            if (onlyEmpty) return BadRequest("baseCulture is required for onlyEmpty filtering.");
             return RamshaResult(await editor.GetAsync(resourceName, culture, pagination, search));
         }
 
@@ -38,6 +43,13 @@ namespace Ramsha.Translations.Api
         [HttpPut("entry")]
         public async Task<ActionResult<TranslationDto?>> SetEntry([FromBody] SetTranslationRequest input)
             => RamshaResult(await service.SetAsync(input.Key, input.Value, input.ResourceName, input.Culture));
+
+        /// <summary>Restore normal static/inherited localization by deleting the selected DB override.</summary>
+        [HttpDelete("entry")]
+        public async Task<IActionResult> RestoreEntry(
+            [FromServices] ITranslationEditorService editor,
+            [FromQuery] string resourceName, [FromQuery] string culture, [FromQuery] string key)
+            => RamshaResult(await editor.RestoreAsync(resourceName, culture, key));
 
         [HttpPut]
         public async Task<ActionResult<TranslationDto?>> SetAsync(string key, string value, string resourceName, string culture)

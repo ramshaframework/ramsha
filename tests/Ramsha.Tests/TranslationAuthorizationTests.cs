@@ -41,6 +41,9 @@ public sealed class TranslationAuthorizationTests : IDisposable
         languages.Setup(s => s.FindByCulture("en"))
             .ReturnsAsync(new SuccessResult<LanguageDto?>(new(1, "en", "English")));
         var editor = new Mock<ITranslationEditorService>();
+        editor.Setup(s => s.RestoreAsync("App", "en", "hello")).ReturnsAsync(RamshaResults.Success());
+        editor.Setup(s => s.GetListAsync(It.IsAny<TranslationTextQuery>()))
+            .ReturnsAsync(new PagedResult<TranslationTextDto>([], new(0, 10, 1)));
         editor.Setup(s => s.GetAsync("App", "en", It.IsAny<PaginationParams>(), null))
             .ReturnsAsync(new PagedResult<TranslationEntryDto>([], new(0, 10, 1)));
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
@@ -65,6 +68,7 @@ public sealed class TranslationAuthorizationTests : IDisposable
     [InlineData("POST", "/api/languages/deactivate-by-culture/en")]
     [InlineData("PUT", "/api/languages/default-by-culture/en")]
     [InlineData("PUT", "/api/translations?key=hello&value=Hello&resourceName=App&culture=en")]
+    [InlineData("DELETE", "/api/translations/entry?key=hello&resourceName=App&culture=en")]
     public async Task Every_mutation_requires_explicit_management_authorization(string method, string url)
     {
         foreach (var (user, expected) in new[] { ("", HttpStatusCode.Unauthorized), ("ordinary", HttpStatusCode.Forbidden), ("manager", HttpStatusCode.OK) })
@@ -81,6 +85,7 @@ public sealed class TranslationAuthorizationTests : IDisposable
     [InlineData("/api/translations")]
     [InlineData("/api/translations/resources")]
     [InlineData("/api/translations/editor?resourceName=App&culture=en")]
+    [InlineData("/api/translations/editor?resourceName=App&culture=en&baseCulture=ar&onlyEmpty=true")]
     [InlineData("/api/languages")]
     [InlineData("/api/languages/by-culture/en")]
     public async Task Administration_reads_require_the_same_policy(string url)

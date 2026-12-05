@@ -5,6 +5,8 @@ namespace Ramsha.Translations.Domain;
 public class TranslationsResourcesStore(ITranslationRepository repository)
 : LocalizationResourceStore("T")
 {
+    public override bool IsDynamic => true;
+
     public override async Task FillAsync(
         Dictionary<string, string> result,
         ResourceDefinition rootResource,

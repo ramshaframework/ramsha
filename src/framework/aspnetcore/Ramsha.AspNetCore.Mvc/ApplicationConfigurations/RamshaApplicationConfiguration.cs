@@ -7,7 +7,9 @@ namespace Ramsha.AspNetCore.Mvc;
 public class RamshaApplicationConfiguration
 {
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
-    public RamshaClientLocalizationConfiguration? Localization { get; init; }
+    public RamshaClientLocalizationConfiguration? Localization { get; set; }
+
+    public Dictionary<string, object?> ExtraProperties { get; } = new(StringComparer.Ordinal);
 }
 
 public record RamshaClientLocalizationConfiguration(

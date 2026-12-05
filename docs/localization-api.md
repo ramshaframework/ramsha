@@ -13,14 +13,16 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
   and management writes. There is no Translations dependency in the read feature.
 
 JSON-only and database-backed configurations use the same frontend URLs.
-With `TranslationsModule`, bootstrap and localization reads are enabled automatically:
+With `AspNetCoreMvcModule`, bootstrap and localization reads are enabled automatically,
+including JSON-only hosts:
 all registered resources require authentication by default, unless an explicit
 resource map replaces discovery. Administration uses a separate management policy.
 See [minimal Translations integration](translations.md#minimal-application-integration).
 
-Without Translations, these MVC features are **disabled by default** and require
-explicit resource exposure/access. The options below are optional customizations
-for Translations applications, not mandatory wrapper-module boilerplate.
+Translations is not needed to enable client reads. The options below are optional
+customizations, not mandatory wrapper-module boilerplate. Standalone manual MVC
+registrations outside the module pipeline must register the client services and
+choose their endpoint options explicitly.
 
 ## Enable the document and resources
 
@@ -74,7 +76,7 @@ a missing named policy is an application configuration error.
 Explicit resource names use a case-sensitive allowlist. Exposing a resource exposes its
 **merged inherited content** too. Only expose UI hierarchies safe for the chosen
 audience; do not inherit confidential resources in a public UI resource. Nothing
-exposes resources anonymously by default. With Translations and no explicit map,
+exposes resources anonymously by default. With the MVC module and no explicit map,
 registered resources are automatically available to authenticated users.
 
 ## GET /api/app-config
@@ -113,7 +115,7 @@ GET /api/app-config?culture=ar&includeLocalizationResources=false
   exposed and authorized. Hidden ancestor names are not disclosed. Values are
   already merged by the loader, so the frontend need not implement inheritance.
 - If localization is disabled or the caller cannot access its configuration,
-  the section is omitted. The document can return `{}` independently of localization;
+  the section is omitted. The document can return a document with only `extraProperties` independently of localization;
   future settings can be added as sibling sections without changing resource APIs.
 - An accessible but unavailable localization reader/language configuration returns
   503 rather than pretending the section loaded successfully.
@@ -296,3 +298,45 @@ conversion or special i18next metadata is introduced.
 Use `Enabled` and `Access` for application configuration; use `Enabled`,
 `ConfigAccess`, `Resources`, and `MaxResources` for localization options.
 These are the only option property names; the previous longer names have been removed.
+
+## ABP-style application localization service
+
+The bootstrap controller delegates to `IApplicationConfigurationService`.
+The separate `IApplicationLocalizationService` serves:
+
+```http
+GET /api/app-localization?cultureName=en&onlyDynamics=false
+```
+
+It returns `{ currentCulture, resources: { Name: { texts, baseResources } } }`.
+Normally, `texts` contains only that resource's own text (with parent-culture
+fallback); clients resolve inheritance using `baseResources`. If an ancestor is
+hidden by exposure/access rules, inherited values are flattened instead, without
+disclosing its name. Existing raw/single/batch endpoints stay fully merged and
+remain the simplest option for i18next clients without inheritance handling.
+
+`onlyDynamics=true` returns only values that differ from the static contributors.
+JSON is static; the Translations store is dynamic. This is a delta for a client
+with matching static resources, not a complete translation dictionary. Missing or
+unsupported `cultureName` returns 400. Existing per-resource/configuration access
+and count limits apply. No ambient culture is changed.
+
+Bootstrap contributors can extend the document without editing the controller:
+
+```csharp
+public sealed class ClientSettingsContributor : IApplicationConfigurationContributor
+{
+    public Task ContributeAsync(ApplicationConfigurationContributorContext context)
+    {
+        context.Configuration.ExtraProperties["clientTheme"] = "system";
+        return Task.CompletedTask;
+    }
+}
+
+// Optional; normal localization requires no contributor configuration.
+services.Configure<RamshaApplicationConfigurationOptions>(o =>
+    o.Contributors.Add(new ClientSettingsContributor()));
+```
+
+Each contribution can resolve scoped services from `context.Services`.
+See [ABP source review and intentional differences](abp-localization-design.md).

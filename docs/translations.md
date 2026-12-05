@@ -30,7 +30,8 @@ not re-register them. Keep the wrapper projects `Translations` and
 `AppTranslationsContractsModule` as usual.
 
 The dependency supplies language/provider/store registration, API discovery,
-bootstrap and resource reads, editor data, writes, and post-commit invalidation.
+editor data, writes, and post-commit invalidation. Bootstrap and resource reads
+are registered by the MVC dependency independently of Translations.
 No host `TryAddTransient`, `AddApplicationPart`, duplicate UI resource controller,
 merged-editor controller, or endpoint-options configuration is required.
 
@@ -52,8 +53,9 @@ merged-editor controller, or endpoint-options configuration is required.
 
 Hosts can optionally override options/policies after registering Ramsha, or disable
 `RamshaApplicationConfigurationOptions.Enabled` and/or
-`RamshaLocalizationEndpointOptions.Enabled`. Plain MVC/JSON-only hosts without
-Translations retain explicit opt-in; resource reading has no database dependency.
+`RamshaLocalizationEndpointOptions.Enabled`. The MVC module enables client reads even without Translations; resource reading
+has no database dependency. Translations is responsible only for database-backed
+languages/overrides and management.
 
 ## Built-in frontend/editor endpoints
 
@@ -245,3 +247,32 @@ Browser bootstrap settings are served by the separate
 can discover authorized resources, include texts, or load several resources through
 `GET /api/localization/resources`. The original config/single-resource URLs remain
 available. See [bootstrap and batch configuration](localization-api.md).
+
+## ABP-style language text comparison and restore
+
+The management implementation follows ABP's published Language Management behavior,
+not its private Pro source. See [source review and differences](abp-localization-design.md).
+
+```http
+GET /api/translations/editor?resourceName=App&baseCulture=en&culture=ar&onlyEmpty=true&search=save&PageSize=50&PageNumber=1
+```
+
+With `baseCulture`, entries contain `key`, `baseValue`, `value`, and `hasOverride`.
+The base value uses normal resource/culture fallback. The target `value` is strictly
+for the selected resource/culture, so inherited/parent text does not incorrectly
+mark a translation as finished. `search` matches keys or base/target values;
+`onlyEmpty` includes null and empty target values. Both cultures must exist, but
+can be inactive. Omitting `baseCulture` preserves the original merged/JSON/override
+editor response. `onlyEmpty` requires comparison mode.
+
+Restore the selected DB override using:
+
+```http
+DELETE /api/translations/entry?resourceName=App&culture=ar&key=common.save
+```
+
+Restore is idempotent, transactional, and invalidates resource caches after commit.
+It does not edit JSON or delete a base resource's translation. The normal loader
+then supplies the default/inherited value. The browser must reload the full affected
+resource after a restore; a dynamic-only delta cannot erase stale client values.
+The same management policy protects comparison, save, and restore.

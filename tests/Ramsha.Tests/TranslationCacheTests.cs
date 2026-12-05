@@ -26,6 +26,39 @@ public class TranslationCacheTests
         Assert.Equal("second", (await db.Set<Translation>().SingleAsync()).Value);
     }
 
+    [Fact]
+    public async Task Restore_deletes_only_the_local_override_and_invalidates_after_commit()
+    {
+        using var test = new TranslationTestDatabase();
+        await test.Manager.Create("ar");
+        await test.Manager.Create("en");
+        await test.TextManager.SetAsync("Hello", "Arabic override", "App", "ar");
+        await test.TextManager.SetAsync("Hello", "English override", "App", "en");
+        test.Order.Clear();
+        Assert.True((await test.TextManager.RestoreAsync("App", "ar", "Hello")).Succeeded);
+        Assert.Equal(new[] { "commit", "invalidate" }, test.Order);
+        await using var db = test.OpenContext();
+        Assert.Equal("en", (await db.Set<Translation>().SingleAsync()).Culture);
+        Assert.True((await test.TextManager.RestoreAsync("App", "ar", "Hello")).Succeeded);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Failed_restore_rolls_back_and_does_not_invalidate(bool failCommit)
+    {
+        using var test = new TranslationTestDatabase();
+        await test.Manager.Create("ar");
+        await test.TextManager.SetAsync("Hello", "override", "App", "ar");
+        test.Order.Clear();
+        test.FailAfterSave = !failCommit;
+        test.FailCommit = failCommit;
+        await Assert.ThrowsAsync<InvalidOperationException>(() => test.TextManager.RestoreAsync("App", "ar", "Hello"));
+        Assert.Empty(test.Order);
+        await using var db = test.OpenContext();
+        Assert.Single(await db.Set<Translation>().ToListAsync());
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

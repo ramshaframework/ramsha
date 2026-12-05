@@ -517,7 +517,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     [Fact]
     public void Endpoint_options_expose_only_compact_property_names()
     {
-        Assert.Equal(new[] { "Access", "Enabled" },
+        Assert.Equal(new[] { "Access", "Contributors", "Enabled" },
             typeof(RamshaApplicationConfigurationOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
         Assert.Equal(new[] { "ConfigAccess", "Enabled", "MaxResources", "Resources" },
             typeof(RamshaLocalizationEndpointOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
@@ -533,10 +533,10 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Translations_module_enables_bootstrap_and_registered_resources_without_host_options()
+    public async Task Mvc_module_enables_bootstrap_and_registered_resources_without_translations()
     {
         using var client = Server(_ => { }, services =>
-            new TranslationsApiModule().BuildServices(new(services))).CreateClient();
+            new AspNetCoreMvcModule().BuildServices(new(services))).CreateClient();
         using (var anonymous = await client.GetAsync("/api/app-config"))
             Assert.Equal(HttpStatusCode.Unauthorized, anonymous.StatusCode);
         using (var anonymousResource = await client.GetAsync("/api/localization/resources/en/Ui"))
@@ -555,11 +555,11 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public async Task Translations_defaults_respect_explicit_resource_map_and_host_disable()
+    public async Task Mvc_defaults_respect_explicit_resource_map_and_host_disable()
     {
         using var client = Server(o => o.Resources["Ui"] = new() { AllowAnonymous = true }, services =>
         {
-            new TranslationsApiModule().BuildServices(new(services));
+            new AspNetCoreMvcModule().BuildServices(new(services));
             services.Configure<RamshaApplicationConfigurationOptions>(o => o.Access.AllowAnonymous = true);
             services.Configure<RamshaLocalizationEndpointOptions>(o => o.ConfigAccess.AllowAnonymous = true);
         }).CreateClient();
@@ -572,7 +572,7 @@ public sealed class LocalizationEndpointTests : IDisposable
 
         using var disabled = Server(_ => { }, services =>
         {
-            new TranslationsApiModule().BuildServices(new(services));
+            new AspNetCoreMvcModule().BuildServices(new(services));
             services.Configure<RamshaLocalizationEndpointOptions>(o => o.Enabled = false);
             services.Configure<RamshaApplicationConfigurationOptions>(o => o.Enabled = false);
         }).CreateClient();
@@ -580,6 +580,101 @@ public sealed class LocalizationEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.NotFound, disabledResponse.StatusCode);
         using var disabledResource = await disabled.GetAsync("/api/localization/resources/en/Ui");
         Assert.Equal(HttpStatusCode.NotFound, disabledResource.StatusCode);
+    }
+
+    [Fact]
+    public async Task Application_localization_returns_own_texts_bases_and_dynamic_differences()
+    {
+        Write("Ui", "en", new() { ["Greeting"] = "Hello {{name}}", ["Stable"] = "same", ["JsonOnly"] = "static" });
+        using var client = Server(o =>
+        {
+            Public(o);
+            o.Resources["Common"] = new() { AllowAnonymous = true };
+        }, services =>
+        {
+            services.AddSingleton<TestDynamicStore>();
+            services.Configure<RamshaLocalizationOptions>(o => o.ResourcesStores.Add<TestDynamicStore>());
+        }).CreateClient();
+        foreach (var onlyDynamics in new[] { false, true })
+        {
+            using var response = await client.GetAsync($"/api/app-localization?cultureName=en&onlyDynamics={onlyDynamics}");
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl!.NoStore);
+            using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            var resources = json.RootElement.GetProperty("resources");
+            var ui = resources.GetProperty("Ui");
+            Assert.Equal("Common", Assert.Single(ui.GetProperty("baseResources").EnumerateArray()).GetString());
+            var texts = ui.GetProperty("texts");
+            Assert.Equal("Dynamic {{name}}", texts.GetProperty("Greeting").GetString());
+            Assert.Equal("", texts.GetProperty("Empty").GetString());
+            Assert.False(texts.TryGetProperty("Inherited", out _));
+            Assert.Equal(!onlyDynamics, texts.TryGetProperty("Stable", out _));
+            Assert.Equal(!onlyDynamics, texts.TryGetProperty("JsonOnly", out _));
+            if (onlyDynamics) Assert.Empty(resources.GetProperty("Common").GetProperty("texts").EnumerateObject());
+        }
+    }
+
+    [Fact]
+    public async Task Application_localization_preserves_hidden_base_values_without_disclosing_names()
+    {
+        using var client = Server(Public).CreateClient();
+        using var response = await client.GetAsync("/api/app-localization?cultureName=en");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        var ui = json.RootElement.GetProperty("resources").GetProperty("Ui");
+        Assert.Empty(ui.GetProperty("baseResources").EnumerateArray());
+        Assert.Equal("common", ui.GetProperty("texts").GetProperty("Inherited").GetString());
+    }
+
+    [Theory]
+    [InlineData("/api/app-localization", HttpStatusCode.BadRequest)]
+    [InlineData("/api/app-localization?cultureName=fr", HttpStatusCode.BadRequest)]
+    [InlineData("/api/app-localization?cultureName=not_a_culture!", HttpStatusCode.BadRequest)]
+    public async Task Application_localization_validates_culture(string url, HttpStatusCode status)
+    {
+        using var client = Server(Public).CreateClient();
+        using var response = await client.GetAsync(url);
+        Assert.Equal(status, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Application_configuration_service_runs_contributors_without_controller_changes()
+    {
+        using var client = Server(Public, services =>
+        {
+            EnableApplicationConfiguration(services);
+            services.Configure<RamshaApplicationConfigurationOptions>(o => o.Contributors.Add(new TestConfigurationContributor()));
+        }).CreateClient();
+        using var response = await client.GetAsync("/api/app-config");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("ready", json.RootElement.GetProperty("extraProperties").GetProperty("Sample.Flag").GetString());
+    }
+
+    private sealed class TestConfigurationContributor : IApplicationConfigurationContributor
+    {
+        public Task ContributeAsync(ApplicationConfigurationContributorContext context)
+        {
+            Assert.NotNull(context.Services.GetRequiredService<IRamshaLocalizationReader>());
+            context.Configuration.ExtraProperties["Sample.Flag"] = "ready";
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class TestDynamicStore() : LocalizationResourceStore("D")
+    {
+        public override bool IsDynamic => true;
+        public override Task FillAsync(Dictionary<string, string> result, ResourceDefinition rootResource,
+            IReadOnlyList<ResourceDefinition> hierarchy, string culture, CancellationToken cancellationToken = default)
+        {
+            if (culture == "en" && hierarchy.Any(r => r.Name == "Ui"))
+            {
+                result["Greeting"] = "Dynamic {{name}}";
+                result["Stable"] = "same";
+                result["Empty"] = "";
+            }
+            return Task.CompletedTask;
+        }
     }
 
     private static void EnableApplicationConfiguration(IServiceCollection services)
@@ -594,6 +689,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
+            services.AddRamshaClientConfigurationServices();
             services.AddOptions<RamshaLocalizationEndpointOptions>().Configure(configure);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
             services.AddAuthorization(o =>

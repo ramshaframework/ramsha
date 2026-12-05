@@ -19,6 +19,7 @@ public sealed class TranslationEditorTests : IDisposable
     public async Task Editor_combines_json_database_and_inherited_values_without_mislabeling_inherited_overrides()
     {
         using var database = new TranslationTestDatabase();
+        Assert.True((await database.Manager.Create("ar")).Succeeded);
         Assert.True((await database.Manager.Create("ar-YE")).Succeeded); // Inactive languages are editable.
         await using var db = database.OpenContext();
         foreach (var (key, resource, culture, value) in new[]
@@ -90,6 +91,19 @@ public sealed class TranslationEditorTests : IDisposable
         Assert.Single(page.Value);
         Assert.Equal(2, page.PagedInfo.Total);
         Assert.Equal("OnlyJson", page.Value[0].Key);
+        var comparison = Assert.IsType<PagedResult<TranslationTextDto>>(
+            await editor.GetListAsync(new("App", "ar", "ar-YE", new(100, 1))));
+        var inherited = Assert.Single(comparison.Value, e => e.Key == "Inherited");
+        Assert.Equal("base DB", inherited.BaseValue);
+        Assert.Null(inherited.Value); // Target cannot borrow from its parent culture or base resource.
+        Assert.False(inherited.HasOverride);
+        var untranslated = Assert.IsType<PagedResult<TranslationTextDto>>(
+            await editor.GetListAsync(new("App", "ar", "ar-YE", new(100, 1), OnlyEmpty: true)));
+        Assert.Contains(untranslated.Value, e => e.Key == "Inherited");
+        Assert.DoesNotContain(untranslated.Value, e => e.Key == "Greeting");
+        var valueSearch = Assert.IsType<PagedResult<TranslationTextDto>>(
+            await editor.GetListAsync(new("App", "ar", "ar-YE", new(100, 1), "base DB")));
+        Assert.Equal("Inherited", Assert.Single(valueSearch.Value).Key);
         Assert.False((await editor.GetAsync("Missing", "ar-YE", new())).Succeeded);
         Assert.False((await editor.GetAsync("App", "not_a_culture!", new())).Succeeded);
         Assert.False((await editor.GetAsync("App", "ar-YE", new(201, 1))).Succeeded);

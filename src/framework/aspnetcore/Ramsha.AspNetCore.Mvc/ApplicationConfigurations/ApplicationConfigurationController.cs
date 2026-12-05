@@ -11,7 +11,7 @@ namespace Ramsha.AspNetCore.Mvc;
 // The opt-in options and per-section/resource policies are evaluated explicitly.
 [AllowAnonymous]
 public class ApplicationConfigurationController(
-    IOptions<RamshaApplicationConfigurationOptions> options,
+    IApplicationConfigurationService configuration,
     IOptions<RamshaLocalizationEndpointOptions> localization) : ControllerBase
 {
     [HttpGet]
@@ -21,27 +21,8 @@ public class ApplicationConfigurationController(
         [FromQuery] bool includeLocalizationResources = false)
     {
         Response.Headers.CacheControl = "no-store";
-        if (!options.Value.Enabled) return NotFound();
-        var status = await LocalizationEndpointSupport.CheckAccess(HttpContext, options.Value.Access);
-        if (status != 200) return StatusCode(status);
-
-        // Application settings remain a separate document/controller, rather
-        // than growing unrelated sections inside LocalizationController.
-        RamshaClientLocalizationConfiguration? section = null;
-        if (localization.Value.Enabled)
-        {
-            status = await LocalizationEndpointSupport.CheckAccess(HttpContext, localization.Value.ConfigAccess);
-            // The document may be public while this section requires a policy.
-            if (status is not (401 or 403))
-            {
-                if (status != 200) return StatusCode(status);
-                var result = await LocalizationEndpointSupport.ReadConfiguration(
-                    HttpContext, localization.Value, culture, includeLocalizationResources);
-                if (result.Status != 200) return StatusCode(result.Status);
-                section = result.Value;
-            }
-        }
-        return LocalizationEndpointSupport.Json(new RamshaApplicationConfiguration { Localization = section });
+        var result = await configuration.GetAsync(culture, includeLocalizationResources);
+        return result.Succeeded ? LocalizationEndpointSupport.Json(result.Value!) : StatusCode(result.GetHttpStatusCode());
     }
 
     // Compatibility alias: settings routes still belong to this controller.

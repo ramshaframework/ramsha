@@ -81,3 +81,11 @@ controller discovery, language/store and editor-service registration. Editor tes
 cover JSON/DB/inherited/regional merging, local override provenance, empty values,
 key filtering and bounded paging. Administration reads and JSON-body writes share
 the management policy; anonymous and ordinary users cannot access them.
+
+
+ABP-style localization coverage includes database-independent MVC defaults,
+configuration service contributors, dedicated own-text/base-resource bundles,
+static/dynamic differences (including empty overrides), hidden-base filtering,
+base/target editor comparisons and transactional restore with post-commit
+invalidation/rollback. See docs/abp-localization-design.md for source references
+and intentional contract differences.
