@@ -51,6 +51,7 @@ public sealed class TranslationEditorTests : IDisposable
         var services = new ServiceCollection().AddLogging();
         services.AddRamshaLocalizationServices();
         services.AddSingleton(languages.Object).AddSingleton(translations.Object);
+        services.AddSingleton(database.TextManager);
         services.AddTransient<TranslationsResourcesStore>();
         services.Configure<RamshaLocalizationOptions>(o =>
         {
