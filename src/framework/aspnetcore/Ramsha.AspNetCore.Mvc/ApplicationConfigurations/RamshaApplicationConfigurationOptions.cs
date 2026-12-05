@@ -8,10 +8,4 @@ public class RamshaApplicationConfigurationOptions
 
     /// <summary>Authentication and policy required to read the application configuration document.</summary>
     public RamshaLocalizationEndpointAccess Access { get; } = new();
-
-    /// <summary>Compatibility alias for Enabled.</summary>
-    public bool IsEnabled { get => Enabled; set => Enabled = value; }
-
-    /// <summary>Compatibility alias for Access.</summary>
-    public RamshaLocalizationEndpointAccess EndpointAccess => Access;
 }

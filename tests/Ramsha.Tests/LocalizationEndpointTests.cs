@@ -287,7 +287,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         var options = new RamshaLocalizationEndpointOptions();
         Assert.False(options.Enabled);
-        Assert.False(options.Configuration.AllowAnonymous);
+        Assert.False(options.Config.AllowAnonymous);
         Assert.Same(options, options.ExposeResource<ExampleUi>());
         Assert.False(options.Resources["ExampleUi"].AllowAnonymous);
         options.ExposeResource<ExampleUi>(allowAnonymous: true, policyName: "extra-policy");
@@ -514,26 +514,21 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
-    public void Short_option_names_share_state_with_compatibility_aliases()
+    public void Endpoint_options_expose_only_compact_property_names()
     {
-        var application = new RamshaApplicationConfigurationOptions { Enabled = true };
-        Assert.True(application.IsEnabled);
-        application.IsEnabled = false;
-        Assert.False(application.Enabled);
-        Assert.Same(application.Access, application.EndpointAccess);
+        Assert.Equal(new[] { "Access", "Enabled" },
+            typeof(RamshaApplicationConfigurationOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
+        Assert.Equal(new[] { "Config", "Enabled", "MaxResources", "Resources" },
+            typeof(RamshaLocalizationEndpointOptions).GetProperties().Select(p => p.Name).OrderBy(n => n).ToArray());
 
-        var localization = new RamshaLocalizationEndpointOptions { Enabled = true, MaxResources = 12 };
-        Assert.True(localization.IsEnabled);
-        localization.IsEnabled = false;
+        var application = new RamshaApplicationConfigurationOptions();
+        Assert.False(application.Enabled);
+        Assert.False(application.Access.AllowAnonymous);
+        var localization = new RamshaLocalizationEndpointOptions();
         Assert.False(localization.Enabled);
-        Assert.Equal(12, localization.MaxResourcesPerRequest);
-        localization.MaxResourcesPerRequest = 7;
-        Assert.Equal(7, localization.MaxResources);
-        Assert.Same(localization.Config, localization.Configuration);
-        Assert.Same(localization.Config, localization.ConfigurationAccess);
-        Assert.Same(localization.Resources, localization.ResourceAccess);
-        localization.ExposeResource<ExampleUi>();
-        Assert.True(localization.Resources.ContainsKey("ExampleUi"));
+        Assert.False(localization.Config.AllowAnonymous);
+        Assert.Equal(64, localization.MaxResources);
+        Assert.Empty(localization.Resources);
     }
 
     private static void EnableApplicationConfiguration(IServiceCollection services)

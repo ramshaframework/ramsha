@@ -287,4 +287,4 @@ conversion or special i18next metadata is introduced.
 `/api/application-configuration` remains an alias for `/api/app-config`.
 Use `Enabled` and `Access` for application configuration; use `Enabled`,
 `Config`, `Resources`, and `MaxResources` for localization options.
-Previous property names remain compatibility aliases sharing the same values.
+These are the only option property names; the previous longer names have been removed.
