@@ -18,7 +18,7 @@ public class LocalizationController(IOptions<RamshaLocalizationEndpointOptions> 
     public async Task<IActionResult> GetResource(string culture, string resourceName)
     {
         NoStore();
-        if (!options.Value.Enabled || !options.Value.Resources.TryGetValue(resourceName, out var access))
+        if (!options.Value.IsEnabled || !options.Value.ResourceAccess.TryGetValue(resourceName, out var access))
             return NotFound();
         var denied = await LocalizationEndpointSupport.CheckAccess(HttpContext, access);
         if (denied != 200) return StatusCode(denied);
@@ -35,7 +35,7 @@ public class LocalizationController(IOptions<RamshaLocalizationEndpointOptions> 
         [FromQuery] string[]? resourceNames = null)
     {
         NoStore();
-        if (!options.Value.Enabled) return NotFound();
+        if (!options.Value.IsEnabled) return NotFound();
         if (options.Value.MaxResourcesPerRequest < 1) return StatusCode(503);
         if (resourceNames is { Length: > 0 } &&
             (resourceNames.Length > options.Value.MaxResourcesPerRequest || resourceNames.Any(string.IsNullOrWhiteSpace)))
@@ -54,7 +54,7 @@ public class LocalizationController(IOptions<RamshaLocalizationEndpointOptions> 
             // return a partial response silently omitting an explicit denial.
             foreach (var name in names)
             {
-                if (!options.Value.Resources.TryGetValue(name, out var access)) return NotFound();
+                if (!options.Value.ResourceAccess.TryGetValue(name, out var access)) return NotFound();
                 var denied = await LocalizationEndpointSupport.CheckAccess(HttpContext, access);
                 if (denied != 200) return StatusCode(denied);
             }

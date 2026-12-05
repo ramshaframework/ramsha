@@ -45,7 +45,7 @@ public sealed class LocalizationEndpointTests : IDisposable
     [Theory]
     [InlineData("/api/localization/config")]
     [InlineData("/api/localization/resources/en/Ui")]
-    [InlineData("/api/application-configuration")]
+    [InlineData("/api/app-config")]
     [InlineData("/api/localization/resources?culture=en")]
     public async Task Disabled_endpoints_return_404_even_without_localization_services(string path)
     {
@@ -243,7 +243,7 @@ public sealed class LocalizationEndpointTests : IDisposable
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             Assert.Equal("قاعدة البيانات {{name}}", json.RootElement.GetProperty("Greeting").GetString());
         }
-        using (var bootstrap = await client.GetAsync("/api/application-configuration?culture=ar&includeLocalizationResources=true"))
+        using (var bootstrap = await client.GetAsync("/api/app-config?culture=ar&includeLocalizationResources=true"))
         {
             Assert.Equal(HttpStatusCode.OK, bootstrap.StatusCode);
             using var json = JsonDocument.Parse(await bootstrap.Content.ReadAsStringAsync());
@@ -303,19 +303,19 @@ public sealed class LocalizationEndpointTests : IDisposable
     public async Task Application_configuration_has_its_own_opt_in_and_optional_localization_section()
     {
         using var disabled = Server(Public).CreateClient();
-        using (var response = await disabled.GetAsync("/api/application-configuration"))
+        using (var response = await disabled.GetAsync("/api/app-config"))
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         using var client = Server(_ => { }, EnableApplicationConfiguration, localization: false).CreateClient();
-        using var empty = await client.GetAsync("/api/application-configuration");
+        using var empty = await client.GetAsync("/api/app-config");
         Assert.Equal(HttpStatusCode.OK, empty.StatusCode);
         using var json = JsonDocument.Parse(await empty.Content.ReadAsStringAsync());
         Assert.False(json.RootElement.TryGetProperty("localization", out _));
     }
 
     [Theory]
-    [InlineData("/api/application-configuration?culture=fr", true, HttpStatusCode.NotFound)]
-    [InlineData("/api/application-configuration?culture=not_a_culture!", true, HttpStatusCode.NotFound)]
-    [InlineData("/api/application-configuration", false, HttpStatusCode.ServiceUnavailable)]
+    [InlineData("/api/app-config?culture=fr", true, HttpStatusCode.NotFound)]
+    [InlineData("/api/app-config?culture=not_a_culture!", true, HttpStatusCode.NotFound)]
+    [InlineData("/api/app-config", false, HttpStatusCode.ServiceUnavailable)]
     public async Task Bootstrap_reports_invalid_cultures_and_missing_localization(
         string path, bool localization, HttpStatusCode expected)
     {
@@ -335,7 +335,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         }, EnableApplicationConfiguration).CreateClient();
         foreach (var include in new[] { false, true })
         {
-            using var response = await client.GetAsync($"/api/application-configuration?culture=en&includeLocalizationResources={include}");
+            using var response = await client.GetAsync($"/api/app-config?culture=en&includeLocalizationResources={include}");
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
             Assert.True(response.Headers.CacheControl!.NoStore);
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
@@ -359,7 +359,7 @@ public sealed class LocalizationEndpointTests : IDisposable
             Public(o);
             o.Resources["Common"] = new() { AllowAnonymous = true };
         }, EnableApplicationConfiguration).CreateClient();
-        using var response = await client.GetAsync("/api/application-configuration?culture=ar-YE&includeLocalizationResources=true");
+        using var response = await client.GetAsync("/api/app-config?culture=ar-YE&includeLocalizationResources=true");
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         var section = json.RootElement.GetProperty("localization");
         Assert.Equal("rtl", section.GetProperty("currentCulture").GetProperty("direction").GetString());
@@ -373,19 +373,19 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         using var protectedClient = Server(Public, services => services.Configure<RamshaApplicationConfigurationOptions>(o =>
         {
-            o.Enabled = true;
+            o.IsEnabled = true;
             o.Access.PolicyName = "read-localization";
         })).CreateClient();
         foreach (var (user, status) in new[] { ("", HttpStatusCode.Unauthorized), ("user", HttpStatusCode.Forbidden), ("reader", HttpStatusCode.OK) })
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application-configuration");
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app-config");
             if (user.Length > 0) request.Headers.Add("X-Test-User", user);
             using var response = await protectedClient.SendAsync(request);
             Assert.Equal(status, response.StatusCode);
         }
         using var publicClient = Server(o => { Public(o); o.Configuration.PolicyName = "read-localization"; },
             EnableApplicationConfiguration).CreateClient();
-        using var result = await publicClient.GetAsync("/api/application-configuration?includeLocalizationResources=true");
+        using var result = await publicClient.GetAsync("/api/app-config?includeLocalizationResources=true");
         Assert.Equal(HttpStatusCode.OK, result.StatusCode);
         using var json = JsonDocument.Parse(await result.Content.ReadAsStringAsync());
         Assert.False(json.RootElement.TryGetProperty("localization", out _));
@@ -448,9 +448,9 @@ public sealed class LocalizationEndpointTests : IDisposable
             o.Resources["Common"] = new() { AllowAnonymous = true };
             o.MaxResourcesPerRequest = 1;
         }, EnableApplicationConfiguration).CreateClient();
-        using (var metadata = await bootstrap.GetAsync("/api/application-configuration?culture=en"))
+        using (var metadata = await bootstrap.GetAsync("/api/app-config?culture=en"))
             Assert.Equal(HttpStatusCode.OK, metadata.StatusCode);
-        using var inline = await bootstrap.GetAsync("/api/application-configuration?culture=en&includeLocalizationResources=true");
+        using var inline = await bootstrap.GetAsync("/api/app-config?culture=en&includeLocalizationResources=true");
         Assert.Equal(HttpStatusCode.BadRequest, inline.StatusCode);
     }
 
@@ -465,7 +465,7 @@ public sealed class LocalizationEndpointTests : IDisposable
         }).CreateClient();
         foreach (var (query, expected) in new[] { ("", "en"), ("?ui-culture=ar-YE", "ar-YE"), ("?culture=ar", "ar") })
         {
-            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/application-configuration" + query);
+            using var request = new HttpRequestMessage(HttpMethod.Get, "/api/app-config" + query);
             request.Headers.AcceptLanguage.ParseAdd("en");
             using var response = await client.SendAsync(request);
             Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -501,11 +501,42 @@ public sealed class LocalizationEndpointTests : IDisposable
         loader.VerifyNoOtherCalls();
     }
 
+    [Theory]
+    [InlineData("/api/app-config")]
+    [InlineData("/api/application-configuration")]
+    public async Task Short_and_legacy_configuration_routes_return_the_same_document(string route)
+    {
+        using var client = Server(Public, EnableApplicationConfiguration).CreateClient();
+        using var response = await client.GetAsync(route + "?culture=en");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        Assert.Equal("en", json.RootElement.GetProperty("localization").GetProperty("currentCulture").GetProperty("culture").GetString());
+    }
+
+    [Fact]
+    public void Descriptive_option_properties_share_state_with_compatibility_aliases()
+    {
+        var application = new RamshaApplicationConfigurationOptions { IsEnabled = true };
+        Assert.True(application.Enabled);
+        application.Enabled = false;
+        Assert.False(application.IsEnabled);
+        Assert.Same(application.EndpointAccess, application.Access);
+
+        var localization = new RamshaLocalizationEndpointOptions { IsEnabled = true };
+        Assert.True(localization.Enabled);
+        localization.Enabled = false;
+        Assert.False(localization.IsEnabled);
+        Assert.Same(localization.ConfigurationAccess, localization.Configuration);
+        Assert.Same(localization.ResourceAccess, localization.Resources);
+        localization.ExposeResource<ExampleUi>();
+        Assert.True(localization.ResourceAccess.ContainsKey("ExampleUi"));
+    }
+
     private static void EnableApplicationConfiguration(IServiceCollection services)
         => services.Configure<RamshaApplicationConfigurationOptions>(o =>
         {
-            o.Enabled = true;
-            o.Access.AllowAnonymous = true;
+            o.IsEnabled = true;
+            o.EndpointAccess.AllowAnonymous = true;
         });
 
     private TestServer Server(Action<RamshaLocalizationEndpointOptions> configure,
@@ -566,9 +597,9 @@ public sealed class LocalizationEndpointTests : IDisposable
 
     private static void Public(RamshaLocalizationEndpointOptions options)
     {
-        options.Enabled = true;
-        options.Configuration.AllowAnonymous = true;
-        options.Resources["Ui"] = new() { AllowAnonymous = true };
+        options.IsEnabled = true;
+        options.ConfigurationAccess.AllowAnonymous = true;
+        options.ResourceAccess["Ui"] = new() { AllowAnonymous = true };
     }
 
     private void Write(string resource, string culture, Dictionary<string, string> data)

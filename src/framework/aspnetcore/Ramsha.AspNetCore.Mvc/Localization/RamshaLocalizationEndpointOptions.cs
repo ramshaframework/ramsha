@@ -5,19 +5,30 @@ namespace Ramsha.AspNetCore.Mvc;
 /// <summary>Opt-in HTTP exposure of localization data. Resources are denied unless listed.</summary>
 public class RamshaLocalizationEndpointOptions
 {
-    public bool Enabled { get; set; }
+    /// <summary>Enables localization resource endpoints and the application configuration localization section.</summary>
+    public bool IsEnabled { get; set; }
+
+    /// <summary>Compatibility alias for IsEnabled.</summary>
+    public bool Enabled { get => IsEnabled; set => IsEnabled = value; }
 
     /// <summary>Maximum resource count in a batch or inline-text bootstrap request.</summary>
     public int MaxResourcesPerRequest { get; set; } = 64;
 
     /// <summary>Configuration requires authentication by default, independently of resource access.</summary>
-    public RamshaLocalizationEndpointAccess Configuration { get; } = new();
+    public RamshaLocalizationEndpointAccess ConfigurationAccess { get; } = new();
 
-    public Dictionary<string, RamshaLocalizationEndpointAccess> Resources { get; } = new(StringComparer.Ordinal);
+    /// <summary>Compatibility alias for ConfigurationAccess.</summary>
+    public RamshaLocalizationEndpointAccess Configuration => ConfigurationAccess;
+
+    /// <summary>Case-sensitive resource allowlist and access requirements for each exposed resource.</summary>
+    public Dictionary<string, RamshaLocalizationEndpointAccess> ResourceAccess { get; } = new(StringComparer.Ordinal);
+
+    /// <summary>Compatibility alias for ResourceAccess.</summary>
+    public Dictionary<string, RamshaLocalizationEndpointAccess> Resources => ResourceAccess;
 
     public RamshaLocalizationEndpointOptions ExposeResource<TResource>(bool allowAnonymous = false, string? policyName = null)
     {
-        Resources[ResourceNameAttribute.GetName(typeof(TResource))] = new()
+        ResourceAccess[ResourceNameAttribute.GetName(typeof(TResource))] = new()
         {
             AllowAnonymous = allowAnonymous,
             PolicyName = policyName

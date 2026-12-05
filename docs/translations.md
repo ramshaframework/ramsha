@@ -126,7 +126,7 @@ when Translations is enabled. Resource exposure is explicitly allowlisted and
 access-controlled. See [configuration and i18next usage](localization-api.md).
 
 Browser bootstrap settings are served by the separate
-`/api/application-configuration` controller under a `localization` section. Clients
+`/api/app-config` controller under a `localization` section. Clients
 can discover authorized resources, include texts, or load several resources through
 `GET /api/localization/resources`. The original config/single-resource URLs remain
 available. See [bootstrap and batch configuration](localization-api.md).

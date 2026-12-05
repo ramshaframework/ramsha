@@ -34,7 +34,7 @@ internal static class LocalizationEndpointSupport
         var definitions = context.RequestServices.GetService<IOptions<RamshaLocalizationOptions>>()?.Value.Resources;
         if (definitions is null) return (503, null);
         var result = new Dictionary<string, ResourceDefinition>(StringComparer.Ordinal);
-        foreach (var (name, access) in options.Resources)
+        foreach (var (name, access) in options.ResourceAccess)
         {
             if (!definitions.TryGetValue(name, out var definition)) continue;
             var status = await CheckAccess(context, access);

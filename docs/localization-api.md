@@ -25,15 +25,15 @@ using Ramsha.AspNetCore.Mvc;
 
 context.Services.Configure<RamshaApplicationConfigurationOptions>(options =>
 {
-    options.Enabled = true;
-    options.Access.AllowAnonymous = true; // Bootstrap before login.
-    // options.Access.PolicyName = "Application.Read";
+    options.IsEnabled = true;
+    options.EndpointAccess.AllowAnonymous = true; // Bootstrap before login.
+    // options.EndpointAccess.PolicyName = "Application.Read";
 });
 
 context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 {
-    options.Enabled = true;
-    options.Configuration.AllowAnonymous = true;
+    options.IsEnabled = true;
+    options.ConfigurationAccess.AllowAnonymous = true;
     options.ExposeResource<AppUiResource>(allowAnonymous: true);
     options.ExposeResource<InventoryUiResource>(); // Authenticated users only.
     options.ExposeResource<PayrollUiResource>(policyName: "Payroll.Read");
@@ -45,7 +45,7 @@ context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 name). String-based configuration is also supported:
 
 ```csharp
-options.Resources["InventoryUi"] = new RamshaLocalizationEndpointAccess
+options.ResourceAccess["InventoryUi"] = new RamshaLocalizationEndpointAccess
 {
     AllowAnonymous = false,
     PolicyName = "Inventory.Read"
@@ -69,12 +69,12 @@ Resource names use a case-sensitive allowlist. Exposing a resource exposes its
 audience; do not inherit confidential resources in a public UI resource. Nothing
 automatically exposes every registered resource.
 
-## GET /api/application-configuration
+## GET /api/app-config
 
 The settings endpoint is separate from the localization resource controller:
 
 ```http
-GET /api/application-configuration?culture=ar&includeLocalizationResources=false
+GET /api/app-config?culture=ar&includeLocalizationResources=false
 ```
 
 ```json
@@ -202,7 +202,7 @@ The previous `GET /api/localization/config` remains a compatibility route for th
 original `{ defaultCulture, languages }` response. Its action now belongs to
 **ApplicationConfigurationController**, not LocalizationController. It uses the
 existing localization configuration access settings, and does not require enabling
-the new bootstrap document. Prefer `/api/application-configuration` for new clients.
+the new bootstrap document. Prefer `/api/app-config` for new clients.
 
 ## Raw templates, providers and caching
 
@@ -225,7 +225,7 @@ storage or database management API is added by this read feature.
 A client can bootstrap resources with one request:
 
 ```javascript
-const response = await fetch('/api/application-configuration?includeLocalizationResources=true');
+const response = await fetch('/api/app-config?includeLocalizationResources=true');
 if (!response.ok) throw new Error('Could not load application configuration');
 const { localization } = await response.json();
 if (localization) {
@@ -281,3 +281,11 @@ It validates registration/supported cultures, not HTTP exposure or policies.
 Existing custom readers need not implement the batch method; its default interface
 implementation delegates to their single-resource method. No nested JSON/array
 conversion or special i18next metadata is introduced.
+
+### Naming compatibility
+
+`/api/application-configuration` remains an alias for `/api/app-config`.
+Prefer `IsEnabled`, `EndpointAccess` (application configuration), and
+`ConfigurationAccess` / `ResourceAccess` (localization options). The previous
+`Enabled`, `Access`, `Configuration`, and `Resources` properties remain aliases
+sharing the same values, so existing configuration continues to work.
