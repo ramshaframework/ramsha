@@ -38,8 +38,9 @@ public class ApplicationLocalizationService(
         foreach (var (name, definition) in definitions)
         {
             // Normal bundles contain each resource's own texts; the client follows
-            // baseResources. Flatten hidden bases so existing exposure policies
-            // neither reveal ancestor names nor cause missing inherited values.
+            // baseResources. Access checks already rejected server-only or denied
+            // ancestors. Flatten only client-safe bases omitted from the endpoint map,
+            // without publishing their names as independently available resources.
             var flatten = all.GetHierarchy(definition).Any(r => !definitions.ContainsKey(r.Name));
             var read = new LocalizationResourceReadOptions(IncludeBases: flatten);
             var texts = await loader.LoadAsync(definition, selected, read);

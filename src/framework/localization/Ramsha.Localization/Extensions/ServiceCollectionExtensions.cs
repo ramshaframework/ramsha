@@ -35,6 +35,7 @@ public static class ServiceCollectionExtensions
             options.ResourcesStores.Add<JsonLocalizationResourcesStore>();
             if (!options.Resources.ContainsKey("Ramsha"))
                 options.Resources.Add<RamshaResource>()
+                    .ExposeToClient()
                     .SetEmbeddedJson<RamshaResource>("Ramsha.Localization.Resources.Ramsha");
         });
 

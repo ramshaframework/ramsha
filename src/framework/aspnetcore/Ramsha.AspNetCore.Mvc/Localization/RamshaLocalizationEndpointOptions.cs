@@ -3,7 +3,7 @@ using Ramsha.Localization.Abstractions;
 namespace Ramsha.AspNetCore.Mvc;
 
 /// <summary>HTTP exposure of localization data. AspNetCoreMvcModule enables reads
-/// and discovers public UI resources when the map is empty, without a database dependency.</summary>
+/// and discovers resources classified with ExposeToClient when the map is empty, without a database dependency.</summary>
 public class RamshaLocalizationEndpointOptions
 {
     /// <summary>Enables localization resource endpoints and the application configuration localization section.</summary>
@@ -15,9 +15,10 @@ public class RamshaLocalizationEndpointOptions
     /// <summary>Access to language configuration; public by default for login/bootstrap.</summary>
     public RamshaLocalizationEndpointAccess ConfigAccess { get; } = new();
 
-    /// <summary>Case-sensitive resource allowlist and access requirements for each exposed resource.</summary>
+    /// <summary>Case-sensitive client resource allowlist and access requirements. Cannot expose server-only definitions.</summary>
     public Dictionary<string, RamshaLocalizationEndpointAccess> Resources { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Restrict client resource discovery/access. The definition must already opt in via ExposeToClient.</summary>
     public RamshaLocalizationEndpointOptions ExposeResource<TResource>(bool allowAnonymous = true, string? policyName = null)
     {
         Resources[ResourceNameAttribute.GetName(typeof(TResource))] = new()

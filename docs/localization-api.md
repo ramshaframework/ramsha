@@ -14,9 +14,10 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
 
 JSON-only and database-backed configurations use the same frontend URLs.
 With `AspNetCoreMvcModule`, bootstrap and localization reads are enabled automatically,
-including JSON-only hosts. Language configuration and registered UI resources are
-**public by default**, so login pages can translate before authentication. An
-explicit resource map can restrict discovery/access. Administration remains under
+including JSON-only hosts. Language configuration and **explicitly client-classified**
+resources are public by default, so login pages can translate before authentication.
+Merely registering a resource does not publish it. An explicit resource map can
+restrict discovery/access but cannot opt in a server-only definition. Administration remains under
 a separate management policy.
 See [minimal Translations integration](translations.md#minimal-application-integration).
 
@@ -28,7 +29,23 @@ choose their endpoint options explicitly.
 ## Optional access customization
 
 Enable Localization/caching and MVC through normal module dependencies, register
-resources normally. No endpoint options are needed for login-page translations.
+each client resource once in its owning module:
+
+```csharp
+context.Services.Configure<RamshaLocalizationOptions>(options =>
+{
+    options.Resources.Add<AppResource>().ExposeToClient()
+        .SetEmbeddedJson<AppResource>("Shared.Resources.App");
+    options.Resources.Add<InventoryUiResource>().ExposeToClient().Extend<AppResource>();
+    options.Resources.Add<BackendResource>(); // Server localization only; never delivered to clients.
+});
+```
+
+`ResourceDefinition.IsClient` defaults to false. `ExposeToClient()` opts in only
+that definition, not its bases; `ExposeToClient(false)` removes eligibility.
+Each module owns this classification; ERP does not repeat the resource list.
+Ramsha's built-in common error resource is client-classified by its own module.
+No endpoint options are needed for login-page translations.
 For optional access customization:
 
 ```csharp
@@ -75,11 +92,20 @@ required policies in these options rather than relying on a fallback policy.
 Missing authorization services fail closed with 503 for a configured policy;
 a missing named policy is an application configuration error.
 
-Explicit resource names use a case-sensitive allowlist. Exposing a resource exposes its
-**merged inherited content** too. Only expose UI hierarchies safe for the chosen
-audience; do not inherit confidential resources in a public UI resource. With the
-MVC module and no explicit map, all registered resources are available anonymously.
-Never put secrets in UI localization resources.
+Explicit resource names use a case-sensitive allowlist. With the MVC module and
+no explicit map, only definitions marked `ExposeToClient()` are discovered, with
+anonymous access by default. A nonempty map replaces discovery; it can restrict
+these resources, never override `IsClient=false`.
+
+Reads fail closed for a client resource with any unclassified ancestor, including
+transitive ancestors: explicit single/batch reads return 404, discovery/bootstrap
+omit the resource, and its texts are not loaded. Classify a common base separately
+only when **all** its texts are client-safe. Access policies on listed client bases
+also apply to children, preventing inherited reads from bypassing a base policy.
+A client-safe base omitted from an explicit map can still contribute inherited
+values, but is not independently listed/readable. Server localization and protected
+translation management still work for unclassified resources.
+Never put secrets in client-classified resources.
 
 The bootstrap document is also public by default. Contributors must return only
 client-safe data; if a host adds private configuration, protect the document via
@@ -318,8 +344,9 @@ GET /api/app-localization?cultureName=en&onlyDynamics=false
 It returns `{ currentCulture, resources: { Name: { texts, baseResources } } }`.
 Normally, `texts` contains only that resource's own text (with parent-culture
 fallback); clients resolve inheritance using `baseResources`. If an ancestor is
-hidden by exposure/access rules, inherited values are flattened instead, without
-disclosing its name. Existing raw/single/batch endpoints stay fully merged and
+client-classified but omitted from an explicit endpoint map, inherited values are
+flattened instead, without disclosing its name. A server-only or unauthorized
+ancestor blocks the child entirely; it is never flattened into public text. Existing raw/single/batch endpoints stay fully merged and
 remain the simplest option for i18next clients without inheritance handling.
 
 `onlyDynamics=true` returns only values that differ from the static contributors.

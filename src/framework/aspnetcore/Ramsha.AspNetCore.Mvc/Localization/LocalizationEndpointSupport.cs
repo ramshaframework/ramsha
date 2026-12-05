@@ -32,6 +32,29 @@ internal static class LocalizationEndpointSupport
         return 200;
     }
 
+    internal static async Task<int> CheckResource(
+        IServiceProvider services, ClaimsPrincipal user, RamshaLocalizationEndpointOptions options, string resourceName)
+    {
+        if (!options.Resources.ContainsKey(resourceName)) return 404;
+        var definitions = services.GetService<IOptions<RamshaLocalizationOptions>>()?.Value.Resources;
+        if (definitions is null) return 503;
+        if (!definitions.TryGetValue(resourceName, out var root) || !root.IsClient) return 404;
+        IReadOnlyList<ResourceDefinition> hierarchy;
+        try { hierarchy = definitions.GetHierarchy(root); }
+        catch (InvalidOperationException) { return 503; }
+        // A public child must never export a server-only ancestor's merged text.
+        if (hierarchy.Any(resource => !resource.IsClient)) return 404;
+        foreach (var resource in hierarchy)
+        {
+            // Client-safe bases omitted from an endpoint map may still be inherited.
+            // But an explicitly protected base cannot be bypassed through a child.
+            if (!options.Resources.TryGetValue(resource.Name, out var access)) continue;
+            var status = await CheckAccess(services, user, access);
+            if (status != 200) return status;
+        }
+        return 200;
+    }
+
     internal static async Task<(int Status, Dictionary<string, ResourceDefinition>? Resources)> AccessibleResources(
         HttpContext context, RamshaLocalizationEndpointOptions options)
         => await AccessibleResources(context.RequestServices, context.User, options);
@@ -42,11 +65,11 @@ internal static class LocalizationEndpointSupport
         var definitions = services.GetService<IOptions<RamshaLocalizationOptions>>()?.Value.Resources;
         if (definitions is null) return (503, null);
         var result = new Dictionary<string, ResourceDefinition>(StringComparer.Ordinal);
-        foreach (var (name, access) in options.Resources)
+        foreach (var name in options.Resources.Keys)
         {
             if (!definitions.TryGetValue(name, out var definition)) continue;
-            var status = await CheckAccess(services, user, access);
-            if (status is 401 or 403) continue;
+            var status = await CheckResource(services, user, options, name);
+            if (status is 401 or 403 or 404) continue;
             if (status != 200) return (status, null);
             result[name] = definition;
         }

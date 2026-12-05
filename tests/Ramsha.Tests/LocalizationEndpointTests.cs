@@ -429,7 +429,11 @@ public sealed class LocalizationEndpointTests : IDisposable
     {
         var loader = new Mock<IRamshaResourcesLoader>(MockBehavior.Strict);
         using var client = Server(o => { Public(o); o.Resources["Backend"] = new() { AllowAnonymous = false }; },
-            services => services.AddSingleton(loader.Object)).CreateClient();
+            services =>
+            {
+                services.AddSingleton(loader.Object);
+                services.Configure<RamshaLocalizationOptions>(o => o.Resources.Get("Backend").ExposeToClient());
+            }).CreateClient();
         using var response = await client.GetAsync("/api/localization/resources?" + query);
         Assert.Equal(status, response.StatusCode);
         Assert.DoesNotContain("Hello {{name}}", await response.Content.ReadAsStringAsync());
@@ -689,6 +693,120 @@ public sealed class LocalizationEndpointTests : IDisposable
         }
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Private_definitions_are_never_exposed_even_when_listed_in_endpoint_options(bool explicitMap)
+    {
+        using var server = Server(o =>
+        {
+            if (explicitMap)
+            {
+                o.Resources["Ui"] = new();
+                o.Resources["Backend"] = new(); // Endpoint access cannot classify a server resource.
+            }
+        }, services => new AspNetCoreMvcModule().BuildServices(new(services)));
+        using var client = server.CreateClient();
+        foreach (var user in new[] { "", "reader" })
+        {
+            client.DefaultRequestHeaders.Remove("X-Test-User");
+            if (user.Length > 0) client.DefaultRequestHeaders.Add("X-Test-User", user);
+            foreach (var path in new[] { "/api/localization/resources/en/Backend", "/api/localization/resources?culture=en&resourceNames=Ui&resourceNames=Backend" })
+            {
+                using var response = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+                Assert.DoesNotContain("not for the browser", await response.Content.ReadAsStringAsync());
+            }
+            foreach (var path in new[] { "/api/app-config?culture=en&includeLocalizationResources=true", "/api/app-localization?cultureName=en",
+                "/api/app-localization?cultureName=en&onlyDynamics=true", "/api/localization/resources?culture=en" })
+            {
+                using var response = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var body = await response.Content.ReadAsStringAsync();
+                Assert.DoesNotContain("Backend", body);
+                Assert.DoesNotContain("not for the browser", body);
+                Assert.Contains("Ui", body);
+            }
+        }
+        using var scope = server.Services.CreateScope();
+        var internalRead = await scope.ServiceProvider.GetRequiredService<IRamshaLocalizationReader>().GetResourceAsync("Backend", "en");
+        Assert.Equal("not for the browser", internalRead!["Secret"]); // Server reads still work.
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Public_children_cannot_export_private_ancestors_or_load_their_texts(bool transitive)
+    {
+        var loader = new Mock<IRamshaResourcesLoader>(MockBehavior.Strict);
+        using var client = Server(Public, services =>
+        {
+            EnableApplicationConfiguration(services);
+            services.AddSingleton(loader.Object);
+            services.Configure<RamshaLocalizationOptions>(o =>
+            {
+                if (transitive) o.Resources.Add("Middle").ExposeToClient().Extend("Backend");
+                o.Resources.Get("Ui").Extend(transitive ? "Middle" : "Backend");
+            });
+        }).CreateClient();
+        foreach (var path in new[] { "/api/localization/resources/en/Ui", "/api/localization/resources?culture=en&resourceNames=Ui" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        }
+        foreach (var path in new[] { "/api/app-config?culture=en&includeLocalizationResources=true", "/api/app-localization?cultureName=en",
+            "/api/app-localization?cultureName=en&onlyDynamics=true", "/api/localization/resources?culture=en" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            var body = await response.Content.ReadAsStringAsync();
+            Assert.DoesNotContain("Ui", body);
+            Assert.DoesNotContain("Backend", body);
+            Assert.DoesNotContain("Middle", body);
+        }
+        loader.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task A_public_child_cannot_bypass_its_client_bases_access_policy()
+    {
+        using var client = Server(o =>
+        {
+            Public(o);
+            o.Resources["Common"] = new() { PolicyName = "read-localization" };
+        }, EnableApplicationConfiguration).CreateClient();
+        foreach (var (user, status) in new[] { ("", HttpStatusCode.Unauthorized), ("user", HttpStatusCode.Forbidden), ("reader", HttpStatusCode.OK) })
+        {
+            client.DefaultRequestHeaders.Remove("X-Test-User");
+            if (user.Length > 0) client.DefaultRequestHeaders.Add("X-Test-User", user);
+            foreach (var path in new[] { "/api/localization/resources/en/Ui", "/api/localization/resources?culture=en&resourceNames=Ui" })
+            {
+                using var response = await client.GetAsync(path);
+                Assert.Equal(status, response.StatusCode);
+            }
+            foreach (var path in new[] { "/api/app-config?culture=en&includeLocalizationResources=true", "/api/app-localization?cultureName=en" })
+            {
+                using var response = await client.GetAsync(path);
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                var body = await response.Content.ReadAsStringAsync();
+                if (user == "reader") Assert.Contains("Ui", body);
+                else Assert.DoesNotContain("Ui", body);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task Classification_is_rechecked_even_after_endpoint_options_have_been_resolved()
+    {
+        using var server = Server(_ => { }, services => new AspNetCoreMvcModule().BuildServices(new(services)));
+        using var client = server.CreateClient();
+        using (var before = await client.GetAsync("/api/localization/resources/en/Ui"))
+            Assert.Equal(HttpStatusCode.OK, before.StatusCode);
+        server.Services.GetRequiredService<IOptions<RamshaLocalizationOptions>>().Value.Resources.Get("Common").ExposeToClient(false);
+        using var after = await client.GetAsync("/api/localization/resources/en/Ui");
+        Assert.Equal(HttpStatusCode.NotFound, after.StatusCode);
+    }
+
     private static void EnableApplicationConfiguration(IServiceCollection services)
         => services.Configure<RamshaApplicationConfigurationOptions>(o =>
         {
@@ -723,8 +841,8 @@ public sealed class LocalizationEndpointTests : IDisposable
                     o.ResourcesPath = _root;
                     o.SupportedLanguages = [new("ar", "العربية"), new("en", "English"), new("ar-YE", "اليمن")];
                     o.DefaultLanguage = new("ar", "العربية");
-                    o.Resources.Add("Common");
-                    o.Resources.Add("Ui").Extend("Common");
+                    o.Resources.Add("Common").ExposeToClient();
+                    o.Resources.Add("Ui").ExposeToClient().Extend("Common");
                     o.Resources.Add("Backend");
                 });
                 var cache = new Mock<IRamshaCache>();

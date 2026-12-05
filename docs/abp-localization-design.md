@@ -29,7 +29,7 @@ from the published documentation.
 | Base/target editor comparison | `/api/translations/editor` with `baseCulture` and `culture` |
 | Restore an override | `DELETE /api/translations/entry` |
 
-Client services, their controllers, and automatic public UI resource discovery
+Client services, their controllers, and discovery of explicitly client-classified resources
 belong to MVC, not Translations. They work with JSON-only resources. Translations
 supplies database language/store behavior and administration. A consuming wrapper
 still needs only its Translations dependency and DbContext replacement.
@@ -45,10 +45,12 @@ still needs only its Translations dependency and DbContext replacement.
   `onlyDynamics=true` returns full-minus-static differences, not a complete resource
   set. Apply it over matching static resources. Reload a full bundle after restoring
   an override so an absent delta does not leave a stale browser value.
-- Client configuration and UI reads are public by default for login pages; retain
-  explicit access policies and protected management endpoints. When an exposed child
-  has a hidden ancestor, flatten its inherited values without disclosing hidden
-  names. A resource's inherited content must still be safe for its audience.
+- Client configuration is public by default for login pages. Resource registration
+  alone does not expose text: the owning module opts in via `ExposeToClient()`.
+  Unclassified ancestors block child exposure, including transitive inheritance;
+  base access policies cannot be bypassed through children. Only a client-safe base
+  omitted from an explicit endpoint map may be flattened without publishing its name.
+  Keep explicit access policies and protected management endpoints.
 - A custom dynamic store opts in with `IsDynamic=true`; default interface behavior
   keeps existing static stores compatible. Existing custom loaders must implement
   selective reads to serve own/static/dynamic projections; they fail explicitly

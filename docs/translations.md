@@ -39,12 +39,17 @@ merged-editor controller, or endpoint-options configuration is required.
 
 - `/api/app-config` and localization configuration are public by default so login
   pages can bootstrap languages before sign-in.
-- With no explicit resource map, all registered UI resources are exposed to
-  **anonymous and authenticated users**. Resources must contain only client-safe
-  text, never secrets. No ERP options are needed to translate login pages.
+- Each owning module marks its client-safe resource definition once with
+  `options.Resources.Add<MyResource>().ExposeToClient()`. Registration alone stays
+  server-only. With no endpoint map, only these opted-in resources are discovered,
+  for **anonymous and authenticated users**. No duplicate ERP list is needed.
+  Client resources must contain only client-safe text, never secrets.
 - A nonempty `RamshaLocalizationEndpointOptions.Resources` map replaces automatic
   discovery entirely. Use it when resources need separate policies or only a subset
-  should be exposed. Inherited values are part of the exposed resource too.
+  should be exposed; it cannot expose an unclassified definition. A child with any
+  unclassified ancestor is also hidden (explicit reads return 404). Policies on
+  listed client bases apply to children. A client-safe base omitted from the map
+  may still contribute inherited values without being independently exposed.
 - Every Translations/Languages administration action, including reads and editor
   data, requires `Ramsha.Translations.Manage`. The secure default requires the
   trusted `ramsha:translations:manage=true` claim. Public UI reads do not grant

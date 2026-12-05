@@ -29,6 +29,7 @@ public sealed class TranslationsModuleIntegrationTests
         var options = services.GetRequiredService<IOptions<RamshaLocalizationEndpointOptions>>().Value;
         Assert.True(options.Enabled);
         Assert.True(options.Resources.ContainsKey("Ramsha"));
+        Assert.True(services.GetRequiredService<IOptions<RamshaLocalizationOptions>>().Value.Resources.Get("Ramsha").IsClient);
         Assert.All(options.Resources.Values, access => Assert.True(access.AllowAnonymous));
         Assert.True(options.ConfigAccess.AllowAnonymous);
         Assert.True(services.GetRequiredService<IOptions<RamshaApplicationConfigurationOptions>>().Value.Access.AllowAnonymous);
