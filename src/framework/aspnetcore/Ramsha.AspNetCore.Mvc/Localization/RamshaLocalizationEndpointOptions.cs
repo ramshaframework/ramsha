@@ -7,6 +7,9 @@ public class RamshaLocalizationEndpointOptions
 {
     public bool Enabled { get; set; }
 
+    /// <summary>Maximum resource count in a batch or inline-text bootstrap request.</summary>
+    public int MaxResourcesPerRequest { get; set; } = 64;
+
     /// <summary>Configuration requires authentication by default, independently of resource access.</summary>
     public RamshaLocalizationEndpointAccess Configuration { get; } = new();
 

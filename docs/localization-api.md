@@ -1,40 +1,48 @@
-# Localization HTTP endpoints
+# Application configuration and localization reads
 
-`Ramsha.AspNetCore.Mvc` includes read-only localization endpoints. They work with
-`Ramsha.Localization` alone (JSON/embedded resources and configured languages),
-and use database resources/languages when `Ramsha.Translations` is added later.
-The MVC feature has **no dependency on the Translations module**.
+Ramsha provides a bootstrap document for browser clients and separate localization
+resource reads in `Ramsha.AspNetCore.Mvc`. This follows a bootstrap/lazy-loading
+pattern; it is **not** a wire-compatible implementation of ABP APIs.
 
-Both endpoints are **disabled by default**. Merely adding MVC or registering a
-resource does not expose translations over HTTP. Translation/language management
-and database writes remain the responsibility of `Ramsha.Translations`.
+- **`ApplicationConfigurationController`** owns application settings. Its
+  localization section can include authorized resource metadata and texts. Future
+  application settings belong alongside that section, not in LocalizationController.
+- **`LocalizationController`** serves individual raw dictionaries and batches.
+- **`Ramsha.Localization`** provides transport-independent reading and merging.
+- **`Ramsha.Translations`**, when enabled, supplies database languages/overrides
+  and management writes. There is no Translations dependency in the read feature.
 
-## Enable and select resources
+JSON-only and database-backed configurations use the same frontend URLs. Both
+features are **disabled by default**, with explicit resource exposure/access.
 
-Enable `LocalizationModule` and caching through your normal module dependencies,
-as well as `AspNetCoreMvcModule`. Register resources normally, then configure:
+## Enable the document and resources
+
+Enable Localization/caching and MVC through normal module dependencies, register
+resources normally, then configure:
 
 ```csharp
 using Ramsha.AspNetCore.Mvc;
 
+context.Services.Configure<RamshaApplicationConfigurationOptions>(options =>
+{
+    options.Enabled = true;
+    options.Access.AllowAnonymous = true; // Bootstrap before login.
+    // options.Access.PolicyName = "Application.Read";
+});
+
 context.Services.Configure<RamshaLocalizationEndpointOptions>(options =>
 {
     options.Enabled = true;
-
-    // Public language selector / login page.
     options.Configuration.AllowAnonymous = true;
     options.ExposeResource<AppUiResource>(allowAnonymous: true);
-
-    // Requires an authenticated identity.
-    options.ExposeResource<InventoryUiResource>();
-
-    // Requires authentication AND the application's named policy.
+    options.ExposeResource<InventoryUiResource>(); // Authenticated users only.
     options.ExposeResource<PayrollUiResource>(policyName: "Payroll.Read");
+    options.MaxResourcesPerRequest = 64;
 });
 ```
 
-`ExposeResource<TResource>` uses `[ResourceName]` (or the type's fully qualified
-name when the attribute is absent). For string-based configuration:
+`ExposeResource<T>` uses `[ResourceName]` (otherwise the type's fully-qualified
+name). String-based configuration is also supported:
 
 ```csharp
 options.Resources["InventoryUi"] = new RamshaLocalizationEndpointAccess
@@ -42,64 +50,141 @@ options.Resources["InventoryUi"] = new RamshaLocalizationEndpointAccess
     AllowAnonymous = false,
     PolicyName = "Inventory.Read"
 };
-options.Configuration.PolicyName = "Localization.Read";
 ```
 
-Configuration and each resource have independent access settings. The defaults
-require authentication; `PolicyName`, when supplied, is an **additional** policy
-check even with `AllowAnonymous = true`. Register named policies in your app and
-run authentication middleware before endpoints. Failed access returns 401/403;
-these endpoints do not redirect to login pages. Missing authorization services for
-a configured policy fail closed with 503; a missing named policy is an application
-configuration error.
+The bootstrap document's access, localization section access, and each resource's
+access are independent. All require authentication by default. `PolicyName` is an
+additional check, **even when `AllowAnonymous` is true**. Register named policies
+and authentication normally; middleware must populate the user before endpoints.
+These APIs return 401/403 instead of login redirects.
 
-The controller deliberately bypasses the host's *fallback* authorization policy
-and applies these explicit per-resource settings itself, allowing public login
-resources. Set the required policies explicitly here; do not rely on a fallback
-policy to add requirements to an exposed resource. Disabled/unlisted resources
-return 404 before reader resolution. The options allowlist is case-sensitive.
+The controllers intentionally bypass the host's fallback authorization policy
+and enforce these explicit checks, to support public login resources. Specify any
+required policies in these options rather than relying on a fallback policy.
+Missing authorization services fail closed with 503 for a configured policy;
+a missing named policy is an application configuration error.
 
-Exposing a resource exposes its **merged inherited content** too. Only expose UI
-resources whose entire hierarchy is safe for the selected audience. Do not expose
-backend/internal resources or make public UI resources inherit confidential ones.
-Nothing automatically exposes all registered resources or guesses UI names.
+Resource names use a case-sensitive allowlist. Exposing a resource exposes its
+**merged inherited content** too. Only expose UI hierarchies safe for the chosen
+audience; do not inherit confidential resources in a public UI resource. Nothing
+automatically exposes every registered resource.
 
-## GET /api/localization/config
+## GET /api/application-configuration
 
-Returns the current provider's supported languages and selected default:
+The settings endpoint is separate from the localization resource controller:
+
+```http
+GET /api/application-configuration?culture=ar&includeLocalizationResources=false
+```
 
 ```json
 {
-  "defaultCulture": "ar",
-  "languages": [
-    { "culture": "ar", "displayName": "العربية", "direction": "rtl" },
-    { "culture": "en", "displayName": "English", "direction": "ltr" }
-  ]
+  "localization": {
+    "defaultCulture": "ar",
+    "languages": [
+      { "culture": "ar", "displayName": "العربية", "direction": "rtl" },
+      { "culture": "en", "displayName": "English", "direction": "ltr" }
+    ],
+    "currentCulture": {
+      "culture": "ar",
+      "displayName": "العربية",
+      "direction": "rtl"
+    },
+    "resources": {
+      "AppUi": { "baseResources": [] }
+    }
+  }
 }
 ```
 
-Display names come from the provider; they are not generated/transformed into the
-request language. Cultures are normalized and deduplicated. Empty/invariant/invalid
-entries are not advertised. If the provider is empty, configured supported/default
-languages are used, matching the existing request-localization fallback. Otherwise
-configured languages are **not** appended to an active provider's list. A default
-outside the supported list falls back to its first valid language. No viable
-language or no localization-reader registration returns 503.
+- `includeLocalizationResources` defaults to **false**: metadata only; no text
+  dictionaries are loaded. Set true to populate each resource's `texts` dictionary.
+- `resources` contains only registered, explicitly exposed resources this caller
+  can access. Unauthorized/unregistered names are omitted from discovery.
+- `baseResources` contains direct base names only when those resources are also
+  exposed and authorized. Hidden ancestor names are not disclosed. Values are
+  already merged by the loader, so the frontend need not implement inheritance.
+- If localization is disabled or the caller cannot access its configuration,
+  the section is omitted. The document can return `{}` independently of localization;
+  future settings can be added as sibling sections without changing resource APIs.
+- An accessible but unavailable localization reader/language configuration returns
+  503 rather than pretending the section loaded successfully.
 
-No controller-level language/default cache is introduced: changing the registered
-provider to the Translations provider needs no frontend URL change, and subsequent
-requests observe provider updates (subject to that provider's own behavior).
-Changing the user's language is not the same as editing the global default.
+With inline texts enabled:
+
+```json
+{
+  "localization": {
+    "defaultCulture": "ar",
+    "languages": [
+      { "culture": "ar", "displayName": "العربية", "direction": "rtl" }
+    ],
+    "currentCulture": { "culture": "ar", "displayName": "العربية", "direction": "rtl" },
+    "resources": {
+      "AppUi": {
+        "baseResources": [],
+        "texts": { "actions.save": "حفظ", "greeting": "مرحبًا {{name}}" }
+      }
+    }
+  }
+}
+```
+
+Display names come from the language provider, not from a new translation of
+language names. The provider's supported/default cultures are normalized and
+deduplicated. Invalid/invariant entries are not advertised. An empty provider
+uses configured supported/default languages, matching existing request-localization
+fallback. A nonempty provider is not supplemented with configured inactive
+languages. An unsupported default selects the first valid supported language.
+No viable language results in 503.
+
+### Culture selection
+
+Explicit `culture` must be valid and supported; otherwise 404. Without it, the API
+uses `CurrentUICulture` as selected by request localization, then its supported
+parent, then the provider default. It does not re-read Accept-Language or override
+cookie/query/header priority, nor mutate ambient culture. The returned
+`currentCulture` describes the language of these resources, not a saved user setting.
+
+## GET /api/localization/resources — batch reads
+
+```http
+GET /api/localization/resources?culture=en&resourceNames=AppUi&resourceNames=InventoryUi
+```
+
+Use repeated `resourceNames` query parameters (not a comma-separated string).
+
+```json
+{
+  "culture": "en",
+  "resources": {
+    "AppUi": { "actions.save": "Save" },
+    "InventoryUi": { "page.title": "Inventory", "greeting": "Hello {{name}}" }
+  }
+}
+```
+
+- Omit `resourceNames` to load all resources the caller may access; denied resources
+  are excluded just as in bootstrap discovery. No exposed resources means an empty map.
+- With explicit names, **every** requested resource must be exposed, registered
+  and authorized. Denied/unknown requests fail with 401/403/404, not a partial map.
+  Names are validated/authorized before loading texts.
+- Blank names return 400. Duplicate names are loaded once. The raw submitted name
+  count (before deduplication), an automatically selected batch, and inline bootstrap
+  text loads are bounded by `MaxResourcesPerRequest` (default 64). Too many returns
+  400; an invalid configured limit fails closed with 503 when loading is requested.
+- Reads are serial to support scoped DbContexts. “No partial response” is **not**
+  a promise of a database transaction or a snapshot across concurrent admin writes.
+- The default localization reader validates all names and takes one language-provider
+  snapshot per batch rather than resolving languages for every resource.
 
 ## GET /api/localization/resources/{culture}/{resourceName}
 
-Example:
+The single-resource endpoint remains available for standard i18next lazy loading:
 
 ```http
 GET /api/localization/resources/ar/InventoryUi
 ```
-
-Returns the raw effective dictionary, **not** a `RamshaResult` envelope:
 
 ```json
 {
@@ -109,91 +194,90 @@ Returns the raw effective dictionary, **not** a `RamshaResult` envelope:
 }
 ```
 
-- The resource must be explicitly allowlisted **and** registered.
-- The route's culture is explicit; `Accept-Language` does not replace it.
-- Only normalized supported cultures are served. Unsupported/inactive/malformed
-  cultures or missing resources return 404. Configure i18next to request allowed
-  cultures (for example `ar` rather than an unsupported `ar-YE`).
-- The existing loader applies resource inheritance, parent-culture fallback and
-  configured store order. JSON-only needs no database. When a database store is
-  enabled after JSON, its overrides participate in the same loader.
-- Raw string values are returned without formatting. `{{name}}`, dotted keys,
-  plural/context suffixes, and .NET templates remain untouched.
-- Dictionary keys are never camel-cased or transformed by host JSON key policies.
-  These endpoints use web-default camelCase DTOs and retain exact dictionary keys,
-  independently of the host's MVC JSON settings.
-- Data comes from definitions/loader, never a client-provided filesystem path.
-- Responses set `Cache-Control: no-store`. Existing **loader-side** cache settings,
-  invalidation behavior and culture-provider priority are not changed. Configure
-  reverse-proxy/output caches not to override this restriction.
+It returns a raw dictionary without an envelope. The route's culture is explicit;
+unsupported/inactive/malformed cultures and unlisted/unregistered resources return
+404. Per-resource authentication/policies apply, independently of bootstrap access.
+
+The previous `GET /api/localization/config` remains a compatibility route for the
+original `{ defaultCulture, languages }` response. Its action now belongs to
+**ApplicationConfigurationController**, not LocalizationController. It uses the
+existing localization configuration access settings, and does not require enabling
+the new bootstrap document. Prefer `/api/application-configuration` for new clients.
+
+## Raw templates, providers and caching
+
+All reads use the existing loader for resource inheritance, parent-culture fallback
+and configured store ordering. Adding Translations changes the registered provider
+and store, not the URLs. Existing JSON-only hosts do not need a database.
+
+String values remain raw: `{{name}}`, dotted keys and plural/context suffixes are
+not formatted or transformed. Resource names, dictionary keys and nested maps are
+not renamed by host dictionary naming policies. DTOs use web-default camelCase.
+The data is never read from a client-supplied filesystem path.
+
+All responses are `Cache-Control: no-store`. Existing loader caching/invalidation
+and request-culture priorities are unchanged; configure proxies/output caches not
+to override no-store. No SignalR, polling, cache TTL reduction, user-preference
+storage or database management API is added by this read feature.
 
 ## React / i18next
 
-For flat string dictionaries, adapt the existing i18next instance:
+A client can bootstrap resources with one request:
 
 ```javascript
-import HttpBackend from 'i18next-http-backend';
-
-// Merge with the application's existing plugins/configuration.
-i18n.use(HttpBackend).init({
-  backend: {
-    loadPath: '/api/localization/resources/{{lng}}/{{ns}}'
-  },
-  ns: ['AppUi', 'InventoryUi'],
-  defaultNS: 'AppUi',
-  supportedLngs: ['ar', 'en'], // Prefer values from /api/localization/config.
-  fallbackLng: 'ar',          // Prefer the server's defaultCulture.
-  keySeparator: false
-});
+const response = await fetch('/api/application-configuration?includeLocalizationResources=true');
+if (!response.ok) throw new Error('Could not load application configuration');
+const { localization } = await response.json();
+if (localization) {
+  for (const [namespace, resource] of Object.entries(localization.resources)) {
+    if (resource.texts) {
+      i18n.addResourceBundle(localization.currentCulture.culture, namespace, resource.texts, true, true);
+    }
+  }
+  await i18n.changeLanguage(localization.currentCulture.culture);
+  document.documentElement.lang = localization.currentCulture.culture;
+  document.documentElement.dir = localization.currentCulture.direction;
+}
 ```
 
-Use the host's API base URL/proxy and authentication setup; configure credentials
-or request headers on HttpBackend for protected resources. An Axios interceptor
-alone does not affect HttpBackend's fetch requests. For authenticated UI resources,
-load their namespaces after login rather than preloading them anonymously.
+Adapt the application's existing initialized i18next instance and language
+preference startup flow; do not create another instance. For a batch, loop over
+`response.resources` and use `response.culture`. Do not feed the whole bundle into
+a normal single-namespace HTTP-backend adapter.
+
+For lazy loading, standard `i18next-http-backend` still works:
 
 ```javascript
-await i18n.changeLanguage(language);
-document.documentElement.lang = language;
-document.documentElement.dir = i18n.dir(language);
+backend: { loadPath: '/api/localization/resources/{{lng}}/{{ns}}' },
+keySeparator: false
 ```
 
-Send `Accept-Language` on normal API requests to localize backend error messages,
-while respecting the host's existing request-culture-provider priority. Display
-already-localized API messages directly, not via `t(message)`.
+Use bootstrap languages/default to configure supported languages/fallback, and
+load protected namespaces after login. Use the deployment's API base URL/proxy,
+credentials and authentication setup. Axios interceptors do not automatically
+apply to HttpBackend's fetch calls.
 
-Database translation writes still invalidate through the Translations module's
-normal committed write path. Existing browsers need `i18n.reloadResources(...)`
-and appropriate react-i18next bindings or the application's notification/refresh
-mechanism. No SignalR dependency, polling, TTL reduction, global culture change,
-or new management endpoints are introduced by this read-only feature.
+Send Accept-Language on normal API requests while respecting the host's culture
+provider priority. Display already-localized API messages directly, not with
+`t(message)`. Persist personal language preference in the application, not by
+changing the server's global default language.
+
+Database writes through the normal Translations path invalidate server resources.
+Existing browsers still need reloadResources or the application's refresh/notification
+mechanism. Remove protected resource bundles on logout/user switch as appropriate;
+server-side filtering does not erase resources already downloaded to a browser.
 
 ## Non-HTTP use
 
-`IRamshaLocalizationReader` and its DTOs live in `Ramsha.Localization` and are
-registered by `AddRamshaLocalizationServices` / `LocalizationModule`:
+`IRamshaLocalizationReader` is transport-independent:
 
 ```csharp
 var configuration = await reader.GetConfigurationAsync();
 var dictionary = await reader.GetResourceAsync("InventoryUi", "ar");
+var dictionaries = await reader.GetResourcesAsync(["AppUi", "InventoryUi"], "ar");
 ```
 
-The reader is transport-independent and does not apply the HTTP allowlist or
-policies. HTTP callers must authorize access separately. It uses the supported
-language provider and existing loader without modifying `CurrentCulture` or
-`CurrentUICulture`. It does not convert nested JSON/array resources into i18next
-shapes; use the localization store's string-dictionary contract.
-
-## Regression coverage
-
-`LocalizationEndpointTests` exercises JSON-only HTTP reads, real resource loading
-and inheritance, regional fallback, exact raw keys/templates, disabled/missing
-registrations, access policies, host fallback authorization, live language-provider
-changes, and database overrides. A SQLite case exercises the actual Translations
-language provider, store and production EF repositories (with a fixed context
-provider and ambient read UoW), including changes in active/default languages.
-No Translations service is required in the JSON-only cases.
-
-```sh
-dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release --filter FullyQualifiedName~LocalizationEndpointTests
-```
+It validates registration/supported cultures, not HTTP exposure or policies.
+Existing custom readers need not implement the batch method; its default interface
+implementation delegates to their single-resource method. No nested JSON/array
+conversion or special i18next metadata is introduced.

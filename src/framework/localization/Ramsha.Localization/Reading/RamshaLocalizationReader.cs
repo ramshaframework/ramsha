@@ -35,15 +35,34 @@ public class RamshaLocalizationReader(
 
     public async Task<Dictionary<string, string>?> GetResourceAsync(string resourceName, string culture)
     {
-        if (string.IsNullOrWhiteSpace(resourceName) ||
-            !options.Value.Resources.TryGetValue(resourceName, out var resource)) return null;
+        var result = await GetResourcesAsync([resourceName], culture);
+        return result is null ? null : result[resourceName];
+    }
+
+    public async Task<Dictionary<string, Dictionary<string, string>>?> GetResourcesAsync(
+        IReadOnlyCollection<string> resourceNames, string culture)
+    {
+        ArgumentNullException.ThrowIfNull(resourceNames);
+        var definitions = new Dictionary<string, ResourceDefinition>(StringComparer.Ordinal);
+        foreach (var name in resourceNames)
+        {
+            if (string.IsNullOrWhiteSpace(name) || !options.Value.Resources.TryGetValue(name, out var resource)) return null;
+            definitions[name] = resource;
+        }
         var selected = ParseCulture(culture);
         if (selected is null) return null;
+        // One provider snapshot per batch, not one query pair per resource.
         var configuration = await GetConfigurationAsync();
         if (!configuration.Languages.Any(item => string.Equals(item.Culture, selected.Name, StringComparison.OrdinalIgnoreCase)))
             return null;
-        // Preserve i18next placeholders, dotted keys and plural/context suffixes.
-        return await loader.LoadAsync(resource, selected, includeParents: true);
+        var result = new Dictionary<string, Dictionary<string, string>>(StringComparer.Ordinal);
+        foreach (var (name, resource) in definitions)
+        {
+            // Serial reads also support providers/stores sharing a scoped DbContext.
+            // Preserve i18next placeholders, dotted keys and plural/context suffixes.
+            result[name] = await loader.LoadAsync(resource, selected, includeParents: true);
+        }
+        return result;
     }
 
     private static CultureInfo? ParseCulture(string? name)

@@ -68,3 +68,8 @@ MVC and exception responses, culture-aware numbers, and malformed-template fallb
 resources, raw i18next dictionaries, inherited/regional values, authentication and
 named policies, missing/unlisted resources, live provider changes and existing
 translation-store overrides. See [localization API](../docs/localization-api.md).
+
+The localization HTTP coverage also includes the separate application-configuration
+bootstrap document, optional inline texts, authorized resource/base discovery,
+batched loading without partial denial responses, resource count limits, current
+request-culture selection, and preservation of the original config/single routes.
