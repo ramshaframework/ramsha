@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace Ramsha.AspNetCore.Mvc;
 
 [ApiController]
-[Route("api/app-config")]
+[Route("api/configuration")]
 // The opt-in options and per-section/resource policies are evaluated explicitly.
 [AllowAnonymous]
 public class ApplicationConfigurationController(

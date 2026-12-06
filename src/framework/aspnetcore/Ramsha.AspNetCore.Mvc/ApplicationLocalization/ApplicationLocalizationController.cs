@@ -8,7 +8,7 @@ namespace Ramsha.AspNetCore.Mvc;
 
 /// <summary>Client localization bundles and merged resource reads, independent of translation administration.</summary>
 [ApiController]
-[Route("api/app-localization")]
+[Route("api/localization")]
 [AllowAnonymous] // The service and raw-read actions enforce configured resource access.
 public class ApplicationLocalizationController(
     IApplicationLocalizationService service,
