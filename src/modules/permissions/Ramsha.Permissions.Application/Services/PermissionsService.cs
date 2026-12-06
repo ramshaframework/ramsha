@@ -12,8 +12,13 @@ public class PermissionsService(
     IPermissionManager permissionManager,
     IPermissionDefinitionManager definitionManager,
     PermissionProviderResolversManager providerResolversManager,
-    IServiceProvider? localizationServices = null) : RamshaService, IPermissionsService
+    IServiceProvider? localizationServices) : RamshaService, IPermissionsService
 {
+    // Retain the original constructor for existing callers and compiled integrations.
+    public PermissionsService(IPermissionManager permissionManager, IPermissionDefinitionManager definitionManager,
+        PermissionProviderResolversManager providerResolversManager)
+        : this(permissionManager, definitionManager, providerResolversManager, null) { }
+
     public async Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey)
     {
         return await permissionManager.AssignAsync(permissionName, providerName, providerKey);
