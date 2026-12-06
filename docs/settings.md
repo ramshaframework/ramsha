@@ -126,7 +126,9 @@ Before deploying:
 3. Add and populate a unique 32-character `ConcurrencyStamp` for existing rows.
 4. Apply the required/max-length properties and unique composite index generated
    from `ConfigureSettingsManagement()`. The nonnullable normalized key avoids
-   database-specific NULL uniqueness behavior.
+   database-specific NULL uniqueness behavior. Use an identity collation consistent
+   with the application's setting names and opaque user IDs (case-sensitive/binary
+   when IDs are case-sensitive); do not let database collation alias two user scopes.
 5. For definitions newly marked encrypted, migrate existing plaintext JSON through
    `ISettingValueProtector.Protect(name, json)` using the deployment's stable key
    ring. Already protected values must not be encrypted twice. Runtime reads fail

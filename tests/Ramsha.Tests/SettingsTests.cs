@@ -37,6 +37,25 @@ namespace Ramsha.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public async Task Legacy_custom_management_resolvers_keep_their_typed_read_path()
+    {
+        var definition = SettingDefinition.Create("Legacy", 3);
+        var definitions = new Mock<ISettingDefinitionStore>();
+        definitions.Setup(d => d.FindAsync("Legacy")).ReturnsAsync(definition);
+        var resolver = new Mock<ISettingManagerResolver>();
+        resolver.Setup(r => r.GetProviderName()).Returns("X");
+        resolver.Setup(r => r.NormalizeProviderKey(It.IsAny<string>())).Returns((string key) => key);
+        resolver.Setup(r => r.GetValueAsync(definition, "key")).ReturnsAsync(System.Text.Json.Nodes.JsonValue.Create(7));
+        resolver.Setup(r => r.GetValueAsync<int>(definition, "key")).ReturnsAsync(7);
+        using var services = new ServiceCollection().AddSingleton(resolver.Object).BuildServiceProvider();
+        var options = new SettingsManagementOptions();
+        options.ManagerResolvers.Add(typeof(ISettingManagerResolver));
+        var manager = new SettingManager(definitions.Object, Mock.Of<ISettingManagerStore>(), Options.Create(options), services);
+        Assert.Equal(7, await manager.GetValueAsync<int>("Legacy", "X", "key"));
+        resolver.Verify(r => r.GetValueAsync<int>(definition, "key"), Times.Once);
+    }
+
+    [Fact]
     public async Task Root_group_definitions_and_value_types_are_supported()
     {
         var services = new ServiceCollection().AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());

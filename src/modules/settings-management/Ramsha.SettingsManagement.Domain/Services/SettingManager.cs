@@ -67,7 +67,10 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
         var definition = await Definition(settingName, providerName);
         SettingValues.CheckType<T>(definition);
         var value = await scope.Resolver.GetValueAsync(definition, scope.Key);
-        return value is null ? (T?)definition.DefaultValue : (T?)value;
+        if (value is null) return (T?)definition.DefaultValue;
+        // Preserve custom resolvers whose untyped path returns JsonNode/another
+        // transport representation while their typed path returns the CLR value.
+        return value is T typed ? typed : await scope.Resolver.GetValueAsync<T>(definition, scope.Key);
     }
 
     public async Task SetAsync(string settingName, string? jsonSettingValue, string providerName, string? providerKey, bool replaceExist = true)

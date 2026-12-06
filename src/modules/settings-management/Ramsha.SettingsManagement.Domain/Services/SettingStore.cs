@@ -12,6 +12,7 @@ public class PersistSettingStore(ISettingManagerStore managerStore) : ISettingSt
     {
         SettingValues.CheckType<T>(def);
         var value = await managerStore.GetValueAsync(def, providerName, providerKey);
-        return value is null ? new(false, default) : new(true, (T)value);
+        if (value is null) return new(false, default);
+        return new(true, value is T typed ? typed : await managerStore.GetValueAsync<T>(def, providerName, providerKey));
     }
 }
