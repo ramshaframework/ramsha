@@ -1,3 +1,16 @@
+using System.Net;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Controllers;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Logging;
+using Ramsha.AspNetCore.Mvc;
+using Ramsha.SettingsManagement;
+using Ramsha.SettingsManagement.Api;
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Authorization;
@@ -225,6 +238,127 @@ public sealed class SettingsTests
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
     }
 
+    [Fact]
+    public async Task Public_bootstrap_exports_only_explicitly_client_safe_settings()
+    {
+        using var database = new Database();
+        await database.Manager.SetAsync<string>("Secret", "private", "G", null);
+        var service = new ApplicationConfigurationService(database.Services,
+            database.Services.GetRequiredService<IPrincipalAccessor>(),
+            Options.Create(new RamshaApplicationConfigurationOptions { Enabled = true }),
+            Options.Create(new RamshaLocalizationEndpointOptions()));
+        var result = await service.GetAsync();
+        Assert.True(result.Succeeded);
+        var json = JsonSerializer.Serialize(result.Value!.ExtraProperties);
+        var values = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(result.Value.ExtraProperties["settings"]);
+        Assert.Equal(new[] { "Language" }, values.Keys.ToArray());
+        Assert.DoesNotContain("private", json);
+        Assert.DoesNotContain("Secret", json);
+    }
+
+    [Theory]
+    [InlineData(true, false, false)]
+    [InlineData(false, true, false)]
+    [InlineData(false, false, true)]
+    public async Task Unsafe_secret_definitions_fail_closed(bool publicValue, bool selfEditable, bool defaultValue)
+    {
+        var definitionProvider = new Mock<ISettingDefinitionProvider>();
+        definitionProvider.Setup(p => p.Define(It.IsAny<ISettingDefinitionContext>())).Callback((ISettingDefinitionContext context) =>
+        {
+            context.Setting<string>("Unsafe", defaultValue ? "plaintext" : null)
+                .Encrypt().ExposeToClient(publicValue).UserEditable(selfEditable);
+        });
+        using var services = new ServiceCollection().AddSingleton(definitionProvider.Object).BuildServiceProvider();
+        var options = new RamshaSettingsOptions();
+        options.DefinitionProviders.Add(typeof(ISettingDefinitionProvider));
+        var definitions = new InMemorySettingDefinitionStore(services, Options.Create(options));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => definitions.GetAllAsync());
+    }
+
+    [Fact]
+    public async Task Settings_http_api_enforces_authentication_and_scope_without_host_fallback_policy()
+    {
+        using var database = new Database();
+        using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
+        {
+            services.AddSingleton(database.Services.GetRequiredService<IPrincipalAccessor>());
+            services.AddSingleton(database.Services.GetRequiredService<ISettingsService>());
+            services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, SettingsAuthentication>("test", _ => { });
+            services.AddAuthorization();
+            services.AddControllers().AddApplicationPart(typeof(SettingsController).Assembly);
+        }).Configure(app =>
+        {
+            app.UseRouting(); app.UseAuthentication(); app.UseAuthorization();
+            app.UseEndpoints(endpoints => endpoints.MapControllers());
+        }));
+        using var client = server.CreateClient();
+        foreach (var path in new[] { "/api/settings?providerName=G", "/api/settings/Language?providerName=U" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+        database.SignIn("alice");
+        using (var denied = await client.GetAsync("/api/settings?providerName=G"))
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        using (var saved = await client.PostAsync("/api/settings/Language", new StringContent(
+            "{\"providerName\":\"U\",\"settingValue\":\"en\"}", Encoding.UTF8, "application/json")))
+            Assert.True(saved.IsSuccessStatusCode, await saved.Content.ReadAsStringAsync());
+        using (var value = await client.GetAsync("/api/settings/Language?providerName=U"))
+        {
+            Assert.Equal(HttpStatusCode.OK, value.StatusCode);
+            Assert.Contains("en", await value.Content.ReadAsStringAsync());
+            Assert.True(value.Headers.CacheControl?.NoStore);
+        }
+        using (var denied = await client.DeleteAsync("/api/settings/Language?providerName=U&providerKey=bob"))
+            Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        database.SignIn("admin", admin: true);
+        using var invalid = await client.PostAsync("/api/settings/Number", new StringContent(
+            "{\"providerName\":\"G\",\"settingValue\":\"not-a-number\"}", Encoding.UTF8, "application/json"));
+        Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
+    }
+
+    public sealed class SettingsAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
+        ILoggerFactory logger, UrlEncoder encoder, IPrincipalAccessor principal)
+        : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
+    {
+        protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+            => Task.FromResult(principal.Principal?.Identity?.IsAuthenticated == true
+                ? AuthenticateResult.Success(new AuthenticationTicket(principal.Principal, Scheme.Name)) : AuthenticateResult.NoResult());
+    }
+
+    [Fact]
+    public async Task Consumer_settings_module_supplies_resolvers_api_and_replaceable_context()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddModule<ConsumerModule>());
+        await using var app = builder.Build();
+        using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.NotNull(services.GetRequiredService<ISettingsService>());
+        Assert.IsType<PersistSettingStore>(services.GetRequiredService<ISettingStore>());
+        Assert.NotNull(services.GetRequiredService<ISettingRepository>());
+        Assert.Equal(typeof(ConsumerContext), services.GetRequiredService<IEfDbContextTypeProvider>().GetDbContextType(typeof(ISettingsManagementDbContext)));
+        var resolvers = services.GetRequiredService<ISettingValueResolverManager>().Resolvers;
+        Assert.Equal(new[] { "U", "G", "C", "M" }, resolvers.Select(r => r.GetProviderName()).ToArray());
+        Assert.NotNull(await services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(SettingsAuthorizationPolicies.Manage));
+        Assert.Contains(services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items.OfType<ControllerActionDescriptor>(),
+            action => action.ControllerTypeInfo.AsType() == typeof(SettingsController));
+    }
+
+    public class ConsumerModule : RamshaModule
+    {
+        public override void Register(RegisterContext context) => context.DependsOn<SettingsManagementModule>();
+        public override void BuildServices(BuildServicesContext context)
+            => context.Services.AddRamshaDbContext<ConsumerContext>(o => o.ReplaceDbContext<ISettingsManagementDbContext>());
+    }
+
+    public class ConsumerContext(DbContextOptions<ConsumerContext> options)
+        : RamshaEFDbContext<ConsumerContext>(options), ISettingsManagementDbContext
+    {
+        public DbSet<Setting> Settings => Set<Setting>();
+        protected override void OnModelCreating(ModelBuilder builder) { base.OnModelCreating(builder); builder.ConfigureSettingsManagement(); }
+    }
+
     private static SetSettingInfo Value(string json, string provider, string? key)
         => new() { SettingValue = JsonDocument.Parse(json).RootElement.Clone(), ProviderName = provider, ProviderKey = key };
     private static async Task Error(int status, Func<Task> action)
@@ -299,8 +433,10 @@ public sealed class SettingsTests
         }
     }
 
-    private sealed class Context(DbContextOptions<Context> options) : RamshaEFDbContext<Context>(options), ISettingsManagementDbContext
+    private sealed class Context(DbContextOptions<Context> options) : DbContext(options), ISettingsManagementDbContext
     {
+        public IServiceProvider ServiceProvider { get; set; } = null!;
+        public void Init(EfDbContextInitContext context) { }
         public DbSet<Setting> Settings => Set<Setting>();
         protected override void OnModelCreating(ModelBuilder builder) { base.OnModelCreating(builder); builder.ConfigureSettingsManagement(); }
     }
