@@ -37,7 +37,7 @@ merged-editor controller, or endpoint-options configuration is required.
 
 ### Default access
 
-- `/api/app-config` and localization configuration are public by default so login
+- `/api/configuration` and localization configuration are public by default so login
   pages can bootstrap languages before sign-in.
 - Each owning module marks its client-safe resource definition once with
   `options.Resources.Add<MyResource>().ExposeToClient()`. Registration alone stays
@@ -67,9 +67,9 @@ languages/overrides and management.
 
 | Purpose | Endpoint |
 | --- | --- |
-| Bootstrap, optionally with texts | `GET /api/app-config?culture=ar&includeLocalizationResources=true` |
-| Raw i18next namespace | `GET /api/app-localization/resources/ar/App` |
-| Resource batch | `GET /api/app-localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
+| Bootstrap, optionally with texts | `GET /api/configuration?culture=ar&includeLocalizationResources=true` |
+| Raw i18next namespace | `GET /api/localization/resources/ar/App` |
+| Resource batch | `GET /api/localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
 | Registered resources for administration | `GET /api/translations/resources` |
 | Translation database rows | `GET /api/translations` |
 | Merged editor entries | `GET /api/translations/editor?resourceName=App&culture=ar&PageSize=50&PageNumber=1` |
@@ -241,7 +241,7 @@ inheritance, not C# class inheritance. See [results](results.md) for full setup.
 
 ## Browser-facing localization reads
 
-Read-only `/api/app-localization` and its `/resources` batch/single endpoints are features of
+Read-only `/api/localization` and its `/resources` batch/single endpoints are features of
 `Ramsha.AspNetCore.Mvc`, not the Translations API. They work with JSON-only
 localization and automatically use the registered database language provider/store
 when Translations is enabled. UI resource reads are public by default;
@@ -249,11 +249,11 @@ an explicit resource map and `AllowAnonymous=false` or a named policy can restri
 access when needed. Management reads/writes remain protected. See [configuration and i18next usage](localization-api.md).
 
 Browser bootstrap settings are served by the separate
-`/api/app-config` controller under a `localization` section. Clients
+`/api/configuration` controller under a `localization` section. Clients
 can discover authorized resources, include texts, or load several resources through
-`GET /api/app-localization/resources`. Language metadata is read from the bootstrap
-`localization` section. Legacy `/api/localization/*` and
-`/api/application-configuration` routes are removed, with no compatibility aliases. See [bootstrap and batch configuration](localization-api.md).
+`GET /api/localization/resources`. Language metadata is read from the bootstrap
+`localization` section. Legacy `/api/app-localization/*`, `/api/app-localization`, `/api/app-config`,
+`/api/localization/config` and `/api/application-configuration` routes are removed, with no compatibility aliases. See [bootstrap and batch configuration](localization-api.md).
 
 ## ABP-style language text comparison and restore
 

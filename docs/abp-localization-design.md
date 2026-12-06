@@ -20,8 +20,8 @@ from the published documentation.
 
 | Responsibility | Ramsha |
 | --- | --- |
-| Bootstrap document | `IApplicationConfigurationService`, `/api/app-config` |
-| Culture-specific client bundle | `IApplicationLocalizationService`, `/api/app-localization` |
+| Bootstrap document | `IApplicationConfigurationService`, `/api/configuration` |
+| Culture-specific client bundle | `IApplicationLocalizationService`, `/api/localization` |
 | Future bootstrap extensions | configuration `Contributors` and `ExtraProperties` |
 | Static/dynamic distinction | `ILocalizationResourceStore.IsDynamic` |
 | Independent fallback controls | `LocalizationResourceReadOptions` |
@@ -30,10 +30,10 @@ from the published documentation.
 | Restore an override | `DELETE /api/translations/entry` |
 
 `ApplicationConfigurationController` owns settings; `ApplicationLocalizationController`
-owns three endpoints: the own/base/dynamic bundle at `/api/app-localization`,
-merged batches at `/api/app-localization/resources`, and single merged resources at
-`/api/app-localization/resources/{culture}/{resourceName}`. Configuration has only
-`GET /api/app-config`; legacy aliases are removed. No separate
+owns three endpoints: the own/base/dynamic bundle at `/api/localization`,
+merged batches at `/api/localization/resources`, and single merged resources at
+`/api/localization/resources/{culture}/{resourceName}`. Configuration has only
+`GET /api/configuration`; legacy aliases are removed. No separate
 `LocalizationController` is registered.
 
 Client services, their controllers, and discovery of explicitly client-classified resources
@@ -43,12 +43,12 @@ still needs only its Translations dependency and DbContext replacement.
 
 ## Deliberate Ramsha contracts and limits
 
-- Keep `/api/app-config` and its localization DTO. Client reads use only the four
+- Keep `/api/configuration` and its localization DTO. Client reads use only the four
   canonical routes above, without legacy aliases; management routes are unchanged.
   Do not pretend they use ABP's exact wire format.
 - Existing `includeLocalizationResources=false` default and culture DTO are kept.
   Existing inline and raw reads remain **merged** for i18next consumers.
-- The dedicated `/api/app-localization?cultureName=en&onlyDynamics=false` endpoint
+- The dedicated `/api/localization?cultureName=en&onlyDynamics=false` endpoint
   normally returns **own** texts plus `baseResources`; clients must resolve bases.
   `onlyDynamics=true` returns full-minus-static differences, not a complete resource
   set. Apply it over matching static resources. Reload a full bundle after restoring
