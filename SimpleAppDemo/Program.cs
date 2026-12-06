@@ -7,9 +7,11 @@ using Ramsha.Identity.Application;
 using Ramsha.Identity.Domain;
 using Ramsha.Localization;
 using Ramsha.LocalMessaging.Abstractions;
+using Ramsha.Settings;
 using SimpleAppDemo;
 using SimpleAppDemo.Identity;
 using SimpleAppDemo.Resources;
+using SimpleAppDemo.SettingsDemo;
 
 
 
@@ -36,6 +38,14 @@ var ramsha = builder.Services.AddRamsha(ramsha =>
         options.ReplaceIdentityEntities<AppUser, RamshaIdentityRole<int>, int>();
         options.ReplaceIdentityUserService<AppUserService>();
     });
+});
+
+// Do not rely on application-assembly discovery for demo definitions.
+builder.Services.AddTransient<SettingDef>();
+builder.Services.Configure<RamshaSettingsOptions>(options =>
+{
+    if (!options.DefinitionProviders.Contains(typeof(SettingDef)))
+        options.DefinitionProviders.Add<SettingDef>();
 });
 
 builder.Services.Configure<RamshaPermissionOptions>(options =>
@@ -69,6 +79,9 @@ builder.Services.Configure<RamshaErrorLocalizationOptions>(options =>
 {
     options.ResourceType = typeof(AppResource);
 });
+
+// Explicitly opt-in, Development only, with a developer-supplied random key.
+builder.Services.AddSettingsDemoAuthentication(builder.Environment, builder.Configuration);
 
 var app = builder.Build();
 

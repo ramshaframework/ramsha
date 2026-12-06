@@ -24,6 +24,10 @@
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
+    <Compile Include="../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>
