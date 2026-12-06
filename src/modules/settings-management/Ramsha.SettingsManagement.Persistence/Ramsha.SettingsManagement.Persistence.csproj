@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <!-- Temporary while NuGet is blocked; replace with the standalone cryptography package when available. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="..\..\..\framework\entity-framework-core\Ramsha.EntityFrameworkCore\Ramsha.EntityFrameworkCore.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Domain\Ramsha.SettingsManagement.Domain.csproj" />
   </ItemGroup>

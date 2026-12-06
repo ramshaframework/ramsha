@@ -1,12 +1,13 @@
 using Microsoft.AspNetCore.DataProtection;
 using Ramsha.SettingsManagement.Domain;
 
-namespace Ramsha.SettingsManagement.Api;
+namespace Ramsha.SettingsManagement.Persistence;
 
-// TODO: Temporary API placement while NuGet access is blocked. Once the standalone
-// cryptography package can be restored, move this adapter and its registration to
-// an appropriate infrastructure layer. Keep ISettingValueProtector in Domain,
-// and preserve the purpose/prefix/key-ring identity so existing secrets remain readable.
+// TODO: Temporary shared-framework dependency while NuGet access is blocked.
+// Once the standalone cryptography package can be restored, replace the broad
+// ASP.NET Core FrameworkReference and reassess the adapter's infrastructure placement.
+// Keep Domain dependent only on ISettingValueProtector and preserve the protection
+// purpose/prefix/key-ring identity so existing secrets remain readable.
 public class SettingValueProtector(IDataProtectionProvider provider) : ISettingValueProtector
 {
     private const string Prefix = "ramsha-protected:v1:";

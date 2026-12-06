@@ -37,18 +37,21 @@ namespace Ramsha.Tests;
 public sealed class SettingsTests
 {
     [Fact]
-    public void Domain_and_persistence_do_not_depend_on_or_register_data_protection()
+    public void Domain_has_only_the_contract_and_persistence_supplies_protection()
     {
         Assert.DoesNotContain(typeof(ISettingValueProtector).Assembly.GetReferencedAssemblies(),
             assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
-        Assert.DoesNotContain(typeof(EFSettingRepository).Assembly.GetReferencedAssemblies(),
-            assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
-        Assert.Equal(typeof(SettingsController).Assembly, typeof(SettingValueProtector).Assembly);
+        Assert.Equal(typeof(EFSettingRepository).Assembly, typeof(SettingValueProtector).Assembly);
+        Assert.DoesNotContain(typeof(SettingsController).Assembly.GetReferencedAssemblies(),
+            assembly => assembly.Name == typeof(ISettingValueProtector).Assembly.GetName().Name);
         var services = new ServiceCollection();
         services.AddSettingsManagementDomainServices();
-        services.AddSettingsManagementPersistenceServices();
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector));
+        services.AddSettingsManagementPersistenceServices();
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
+        Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector)
+            && descriptor.ImplementationType == typeof(SettingValueProtector));
     }
 
     [Fact]
