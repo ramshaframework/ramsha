@@ -2,6 +2,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Ramsha.Settings;
+using Moq;
 
 namespace Ramsha.Tests;
 
@@ -33,7 +34,7 @@ public class SettingGroupsTests
         Assert.Equal(3, (await store.GetGroupsAsync()).Count); // Includes an empty group and a root definition's named group.
         Assert.NotNull(await store.FindGroupAsync("Empty"));
         Assert.Empty(await store.GetByGroupAsync("Empty"));
-        Assert.Null((await store.FindAsync("Root"))!.GroupName);
+        Assert.Null((await store.FindAsync("Groups.Root"))!.GroupName);
         Assert.Null(await store.FindGroupAsync("Missing"));
     }
 
@@ -79,21 +80,26 @@ public class SettingGroupsTests
     [InlineData(" ")]
     public async Task Invalid_group_names_are_rejected(string name)
     {
-        var provider = new InvalidDefinitions(name);
-        var services = new ServiceCollection().AddSingleton(provider).BuildServiceProvider();
-        using (services)
-        {
-            var options = new RamshaSettingsOptions(); options.DefinitionProviders.Add<InvalidDefinitions>();
-            var store = new InMemorySettingDefinitionStore(services, Options.Create(options));
-            await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAllAsync());
-        }
+        var definitions = new Mock<ISettingDefinitionProvider>();
+        definitions.Setup(d => d.Define(It.IsAny<ISettingDefinitionContext>()))
+            .Callback<ISettingDefinitionContext>(c => c.Group(name, _ => { }));
+        using var services = new ServiceCollection().AddSingleton(definitions.Object).BuildServiceProvider();
+        var options = new RamshaSettingsOptions(); options.DefinitionProviders.Add<ISettingDefinitionProvider>();
+        var store = new InMemorySettingDefinitionStore(services, Options.Create(options));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAllAsync());
     }
 
     [Fact]
     public async Task Names_remain_unique_across_groups()
     {
-        using var services = new ServiceCollection().AddSingleton<DuplicateDefinitions>().BuildServiceProvider();
-        var options = new RamshaSettingsOptions(); options.DefinitionProviders.Add<DuplicateDefinitions>();
+        var definitions = new Mock<ISettingDefinitionProvider>();
+        definitions.Setup(d => d.Define(It.IsAny<ISettingDefinitionContext>())).Callback<ISettingDefinitionContext>(context =>
+        {
+            context.Group("One", g => g.Setting("Same", 1));
+            context.Group("Two", g => g.Setting("Same", 2));
+        });
+        using var services = new ServiceCollection().AddSingleton(definitions.Object).BuildServiceProvider();
+        var options = new RamshaSettingsOptions(); options.DefinitionProviders.Add<ISettingDefinitionProvider>();
         var store = new InMemorySettingDefinitionStore(services, Options.Create(options));
         await Assert.ThrowsAsync<InvalidOperationException>(() => store.GetAllAsync());
     }
@@ -110,24 +116,12 @@ public class SettingGroupsTests
                 g.Setting("Inventory.Text", "");
             });
             context.Group("Empty", _ => { });
-            context.Setting("Root", 1);
+            context.Setting("Groups.Root", 1);
             var legacy = SettingDefinition.Create("LegacyGrouped", 2); legacy.GroupName = "Legacy";
             context.Setting(legacy);
         }
     }
 
-    public class InvalidDefinitions(string name) : ISettingDefinitionProvider
-    {
-        public void Define(ISettingDefinitionContext context) => context.Group(name, _ => { });
-    }
-    public class DuplicateDefinitions : ISettingDefinitionProvider
-    {
-        public void Define(ISettingDefinitionContext context)
-        {
-            context.Group("One", g => g.Setting("Same", 1));
-            context.Group("Two", g => g.Setting("Same", 2));
-        }
-    }
     // Represents an independent definition source. Only the pre-existing two methods are implemented.
     private class ExternalDefinitions : ISettingDefinitionStore
     {

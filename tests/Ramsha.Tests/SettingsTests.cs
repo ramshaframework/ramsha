@@ -486,9 +486,9 @@ public sealed class SettingsTests
         database.SignIn("alice");
         var reader = database.Services.GetRequiredService<ISettingGroupReader>();
         Assert.Equal(4, (await reader.GetAsync("Module"))["Number"]);
-        await database.Manager.SetAsync("Language", "en", "G", null);
-        await database.Manager.SetAsync("Language", "fr", "U", "alice");
-        await database.Manager.SetAsync("Secret", "fake-secret", "G", null);
+        await database.Manager.SetAsync<string>("Language", "en", "G", null);
+        await database.Manager.SetAsync<string>("Language", "fr", "U", "alice");
+        await database.Manager.SetAsync<string>("Secret", "fake-secret", "G", null);
         await database.Manager.SetAsync("Flag", false, "G", null);
         var values = await reader.GetAsync("Module");
         Assert.Equal("fr", values["Language"]);
