@@ -86,6 +86,18 @@ There is no settings value cache to invalidate: subsequent reads use persisted d
 Definitions alone are cached. Add distributed caching only with post-commit,
 provider-scoped invalidation; do not cache a user's resolved values globally.
 
+## Building without an additional Data Protection NuGet package
+
+Settings Management references Data Protection through
+`<FrameworkReference Include="Microsoft.AspNetCore.App" />`, not a separate
+`Microsoft.AspNetCore.DataProtection` package. Build machines need the ASP.NET Core
+10 targeting pack (normally installed with the matching .NET SDK). Framework-dependent
+hosts, including worker/console hosts that use this module, need the ASP.NET Core
+10 shared runtime; ASP.NET Core web hosts already require it. A FrameworkReference
+is not an offline package feed and does not eliminate other NuGet dependencies.
+If the targeting pack is missing, install the matching SDK/pack offline rather than
+copying individual DLLs or adding the Data Protection package back.
+
 ## Secrets and client settings
 
 `.Encrypt()` uses ASP.NET Core Data Protection with a per-setting purpose.
