@@ -18,9 +18,7 @@ PowerShell:
 ```powershell
 $env:SettingsDemo__Enabled = "true"
 $env:SettingsDemo__Key = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
-$env:SettingsDemo__Key # انسخه إلى متغير demoKey في ملف الطلبات عند الحاجة
-# غيّر الاتصال إذا كان PostgreSQL عندك مختلفاً:
-# $env:ConnectionStrings__Default = "Host=localhost;Database=SimpleAppDemo;Username=postgres;Password=..."
+$env:SettingsDemo__Key
 dotnet run --project SimpleAppDemo --launch-profile http
 ```
 
