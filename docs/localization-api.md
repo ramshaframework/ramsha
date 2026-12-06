@@ -6,8 +6,11 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
 
 - **`ApplicationConfigurationController`** owns application settings. Its
   localization section can include authorized resource metadata and texts. Future
-  application settings belong alongside that section, not in LocalizationController.
-- **`LocalizationController`** serves individual raw dictionaries and batches.
+  application settings belong alongside that section, not in the localization controller.
+- **`ApplicationLocalizationController`** owns all client translation reads: the
+  own/base/dynamic bundle at `/api/app-localization` and the merged single/batch
+  dictionaries at `/api/localization/resources`. The existing URLs and response
+  contracts remain unchanged; there is no separate `LocalizationController`.
 - **`Ramsha.Localization`** provides transport-independent reading and merging.
 - **`Ramsha.Translations`**, when enabled, supplies database languages/overrides
   and management writes. There is no Translations dependency in the read feature.
@@ -243,7 +246,7 @@ unsupported/inactive/malformed cultures and unlisted/unregistered resources retu
 
 The previous `GET /api/localization/config` remains a compatibility route for the
 original `{ defaultCulture, languages }` response. Its action now belongs to
-**ApplicationConfigurationController**, not LocalizationController. It uses the
+**ApplicationConfigurationController**, not ApplicationLocalizationController. It uses the
 existing localization configuration access settings, and does not require enabling
 the new bootstrap document. Prefer `/api/app-config` for new clients.
 

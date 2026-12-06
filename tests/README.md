@@ -71,6 +71,7 @@ translation-store overrides. See [localization API](../docs/localization-api.md)
 
 The localization HTTP coverage also includes the separate application-configuration
 bootstrap document, optional inline texts, authorized resource/base discovery,
+consolidated localization controller ownership with unchanged read/configuration routes,
 module-owned client opt-in, private-resource and transitive-ancestor denial across
 single/batch/bootstrap/dynamic reads, inherited policy enforcement, unchanged server reads,
 batched loading without partial denial responses, resource count limits, current

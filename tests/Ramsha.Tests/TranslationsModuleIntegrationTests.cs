@@ -42,7 +42,6 @@ public sealed class TranslationsModuleIntegrationTests
         var controllers = services.GetRequiredService<IActionDescriptorCollectionProvider>()
             .ActionDescriptors.Items.OfType<ControllerActionDescriptor>().Select(a => a.ControllerTypeInfo.AsType()).ToArray();
         Assert.Contains(typeof(ApplicationConfigurationController), controllers);
-        Assert.Contains(typeof(LocalizationController), controllers);
         Assert.Contains(typeof(ApplicationLocalizationController), controllers);
         Assert.NotNull(services.GetRequiredService<IApplicationLocalizationService>());
         Assert.NotNull(services.GetRequiredService<IApplicationConfigurationService>());

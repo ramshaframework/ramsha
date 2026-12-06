@@ -29,6 +29,11 @@ from the published documentation.
 | Base/target editor comparison | `/api/translations/editor` with `baseCulture` and `culture` |
 | Restore an override | `DELETE /api/translations/entry` |
 
+`ApplicationConfigurationController` owns settings; `ApplicationLocalizationController`
+owns both own/base/dynamic bundles and merged single/batch reads. The merged read
+URLs remain `/api/localization/resources` for compatibility; no separate
+`LocalizationController` is registered.
+
 Client services, their controllers, and discovery of explicitly client-classified resources
 belong to MVC, not Translations. They work with JSON-only resources. Translations
 supplies database language/store behavior and administration. A consuming wrapper

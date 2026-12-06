@@ -57,6 +57,22 @@ public sealed class LocalizationEndpointTests : IDisposable
     }
 
     [Fact]
+    public void Client_read_routes_are_owned_by_only_configuration_and_localization_controllers()
+    {
+        using var server = Server(Public);
+        var actions = server.Services.GetRequiredService<Microsoft.AspNetCore.Mvc.Infrastructure.IActionDescriptorCollectionProvider>()
+            .ActionDescriptors.Items.OfType<Microsoft.AspNetCore.Mvc.Controllers.ControllerActionDescriptor>()
+            .Where(a => a.ControllerTypeInfo.Assembly == typeof(ApplicationLocalizationController).Assembly).ToArray();
+        Assert.Equal(new[] { typeof(ApplicationConfigurationController), typeof(ApplicationLocalizationController) },
+            actions.Select(a => a.ControllerTypeInfo.AsType()).Distinct().OrderBy(t => t.Name).ToArray());
+        var routes = actions.ToDictionary(a => a.AttributeRouteInfo!.Template!, a => a.ControllerTypeInfo.AsType());
+        foreach (var route in new[] { "api/app-localization", "api/localization/resources", "api/localization/resources/{culture}/{resourceName}" })
+            Assert.Equal(typeof(ApplicationLocalizationController), routes[route]);
+        foreach (var route in new[] { "api/app-config", "api/application-configuration", "api/localization/config" })
+            Assert.Equal(typeof(ApplicationConfigurationController), routes[route]);
+    }
+
+    [Fact]
     public async Task Enabled_endpoint_without_localization_returns_503_not_an_activation_failure()
     {
         using var client = Server(o => { o.Enabled = true; o.ConfigAccess.AllowAnonymous = true; }, localization: false).CreateClient();
@@ -827,7 +843,7 @@ public sealed class LocalizationEndpointTests : IDisposable
                 o.FallbackPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build();
                 o.AddPolicy("read-localization", p => p.RequireClaim("localization-reader", "true"));
             });
-            services.AddControllers().AddApplicationPart(typeof(LocalizationController).Assembly).AddJsonOptions(o =>
+            services.AddControllers().AddApplicationPart(typeof(ApplicationLocalizationController).Assembly).AddJsonOptions(o =>
             {
                 // The new endpoints must not corrupt keys or their documented DTO casing.
                 o.JsonSerializerOptions.PropertyNamingPolicy = null;
