@@ -12,7 +12,10 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Moq;
+using Ramsha;
+using Ramsha.Common.Domain;
 using Ramsha.EntityFrameworkCore;
+using Ramsha.SettingsManagement;
 using Ramsha.Security.Users;
 using Ramsha.Settings;
 using Ramsha.SettingsManagement.Application;
@@ -54,6 +57,24 @@ public class SettingsDemoTests
         Assert.False(secret.IsUserEditable);
         Assert.Null(secret.DefaultValue);
         Assert.Equal(new[] { "G" }, secret.Providers);
+    }
+
+    [Fact]
+    public async Task Demo_uses_the_isolated_named_context_without_changing_the_framework_default()
+    {
+        Assert.Equal("SettingsManagement", ConnectionStringAttribute.GetNameOrNull(typeof(DemoSettingsDbContext)));
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddModule<DemoModule>());
+        await using var app = builder.Build();
+        Assert.Equal(typeof(DemoSettingsDbContext), app.Services.GetRequiredService<IEfDbContextTypeProvider>()
+            .GetDbContextType(typeof(ISettingsManagementDbContext)));
+    }
+
+    public class DemoModule : RamshaModule
+    {
+        public override void Register(RegisterContext context) => context.DependsOn<SettingsManagementModule>();
+        public override void BuildServices(BuildServicesContext context) => context.Services
+            .AddRamshaDbContext<DemoSettingsDbContext>(options => options.ReplaceDbContext<ISettingsManagementDbContext>());
     }
 
     [Theory]

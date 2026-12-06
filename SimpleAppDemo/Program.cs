@@ -8,6 +8,7 @@ using Ramsha.Identity.Domain;
 using Ramsha.Localization;
 using Ramsha.LocalMessaging.Abstractions;
 using Ramsha.Settings;
+using Ramsha.SettingsManagement.Persistence;
 using SimpleAppDemo;
 using SimpleAppDemo.Identity;
 using SimpleAppDemo.Resources;
@@ -59,6 +60,10 @@ builder.Services.Configure<RamshaPermissionOptions>(options =>
 // });
 
 builder.Services.AddRamshaDbContext<AppDbContext>(options => options.AddDefaultRepositories(true));
+// Keep settings experiments out of the application's existing Settings table.
+if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("SettingsDemo:Enabled"))
+    builder.Services.AddRamshaDbContext<DemoSettingsDbContext>(options =>
+        options.ReplaceDbContext<ISettingsManagementDbContext>());
 
 builder.Services.Configure<RamshaLocalizationOptions>(options =>
 {

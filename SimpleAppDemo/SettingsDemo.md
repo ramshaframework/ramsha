@@ -53,7 +53,8 @@ Settings وconfiguration. الطلبات بدون رأس التجربة تبقى
 ## قاعدة التجربة
 
 في `appsettings.Development.json` اتصال مستقل باسم `SettingsManagement` إلى قاعدة
-`SimpleAppDemoSettings`، حتى لا نعدل جدول Settings القديم الموجود في قاعدة التطبيق.
+`SimpleAppDemoSettings`، حتى لا نعدل جدول Settings القديم الموجود في قاعدة التطبيق. عند تفعيل التجربة يستبدل
+`DemoSettingsDbContext` سياق Settings فقط، واسم الاتصال مثبت على النوع الفعلي للسياق.
 قبل بقية الطلبات نفّذ:
 
 ```http
