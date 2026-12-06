@@ -107,6 +107,7 @@ public class SettingsDemoTests
             services.AddSingleton(configuration);
             services.AddSingleton(environment);
             services.AddAuthentication("normal").AddScheme<AuthenticationSchemeOptions, NormalAuthentication>("normal", _ => { });
+            services.AddRouting();
             services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
             services.AddSettingsDemoAuthentication(environment, configuration);
         }).Configure(app =>
