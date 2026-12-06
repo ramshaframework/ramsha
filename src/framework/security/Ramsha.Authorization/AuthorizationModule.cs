@@ -10,6 +10,7 @@ public class AuthorizationModule : RamshaModule
     {
         base.Register(context);
         context.DependsOn<SecurityModule>();
+        context.DependsOn<Ramsha.Localization.Abstractions.LocalizationAbstractionsModule>();
     }
     public override void BuildServices(BuildServicesContext context)
     {

@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Authorization;
 
 public class PermissionBuilder
@@ -7,6 +9,21 @@ public class PermissionBuilder
     public PermissionBuilder(PermissionDefinition permission)
     {
         _permission = permission;
+    }
+
+    public PermissionBuilder DisplayName(string displayName)
+    {
+        _permission.DisplayName = displayName;
+        _permission.LocalizableDisplayName = null;
+        return this;
+    }
+
+    public PermissionBuilder DisplayName(ILocalizableString displayName)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        _permission.LocalizableDisplayName = displayName;
+        _permission.DisplayName = null;
+        return this;
     }
 
     public PermissionBuilder Description(string description)

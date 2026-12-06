@@ -1,4 +1,6 @@
 {
+    "Permissions:ProductsGroup": "Product management",
+    "Permissions:Products": "Products",
     "SettingsDemo:DisplayName": "Settings demo",
     "SettingsDemo:Receipt": "Receipt",
     "SettingsDemo:Printing": "Printing",

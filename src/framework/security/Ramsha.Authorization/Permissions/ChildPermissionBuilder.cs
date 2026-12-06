@@ -9,6 +9,10 @@ public class ChildPermissionBuilder
         _parent = parent;
     }
 
+    /// <summary>Fluent child definition; Add remains available with its original return type.</summary>
+    public PermissionBuilder Permission(string name, string? description = null)
+        => new(Add(name, description));
+
     public PermissionDefinition Add(string name, string? description = null)
     {
         var child = new PermissionDefinition

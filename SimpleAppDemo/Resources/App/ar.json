@@ -1,4 +1,6 @@
 {
+    "Permissions:ProductsGroup": "إدارة المنتجات",
+    "Permissions:Products": "المنتجات",
     "SettingsDemo:DisplayName": "تجربة الإعدادات",
     "SettingsDemo:Receipt": "الإيصال",
     "SettingsDemo:Printing": "الطباعة",

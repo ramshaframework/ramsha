@@ -1,5 +1,6 @@
 
 using Ramsha.Authorization;
+using Ramsha.Localization.Abstractions;
 using Ramsha.Common.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
@@ -10,7 +11,8 @@ namespace Ramsha.Permissions.Application;
 public class PermissionsService(
     IPermissionManager permissionManager,
     IPermissionDefinitionManager definitionManager,
-    PermissionProviderResolversManager providerResolversManager) : RamshaService, IPermissionsService
+    PermissionProviderResolversManager providerResolversManager,
+    IServiceProvider? localizationServices = null) : RamshaService, IPermissionsService
 {
     public async Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey)
     {
@@ -30,7 +32,14 @@ public class PermissionsService(
 
     public async Task<IReadOnlyList<PermissionDefinitionDto>> GetDefinitionsAsync(CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var defs = await definitionManager.GetPermissionsAsync();
+        var groups = (await definitionManager.GetGroupsAsync()).ToDictionary(g => g.Name, StringComparer.Ordinal);
+        // Resolve per response, not while building the singleton definition catalog.
+        var services = localizationServices ?? ServiceProvider ?? NoLocalizationServices.Instance;
+        string? Name(ILocalizableString? text, string? literal) => text?.Localize(services) ?? literal;
+        var groupNames = groups.ToDictionary(g => g.Key,
+            g => Name(g.Value.LocalizableDisplayName, g.Value.DisplayName), StringComparer.Ordinal);
         // An empty definition list means unrestricted, not "no providers".
         // Expand only in the response; do not turn the cached definition into a
         // fixed allowlist or share its mutable list with API consumers.
@@ -42,7 +51,11 @@ public class PermissionsService(
             x.Providers.Count > 0
                 ? new List<string>(x.Providers)
                 : new List<string>(allProviders ??= providerResolversManager.PermissionResolvers
-                    .Select(provider => provider.GetProviderName()).ToList())))
+                    .Select(provider => provider.GetProviderName()).ToList()))
+            {
+                DisplayName = Name(x.LocalizableDisplayName, x.DisplayName),
+                GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName)
+            })
             .ToList();
     }
 
@@ -57,4 +70,11 @@ public class PermissionsService(
         return await permissionManager.RevokeAsync(permissionName, providerName, providerKey);
 
     }
+    // Source-compatible construction without a DI provider still returns localization keys.
+    private sealed class NoLocalizationServices : IServiceProvider
+    {
+        public static readonly NoLocalizationServices Instance = new();
+        public object? GetService(Type serviceType) => null;
+    }
+
 }
