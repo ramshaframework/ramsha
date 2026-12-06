@@ -1,4 +1,9 @@
 {
+    "SettingsDemo:Description": "Typed module settings, scope overrides and an encrypted secret.",
+    "SettingsDemo:LanguageDescription": "Preferred user interface language.",
+    "SettingsDemo:ReceiptDescription": "Receipt formatting and printing settings.",
+    "Permissions:ProductsGroupDescription": "Permissions for product management.",
+    "Permissions:ProductsDescription": "Access products.",
     "Permissions:ProductsGroup": "Product management",
     "Permissions:Products": "Products",
     "SettingsDemo:DisplayName": "Settings demo",

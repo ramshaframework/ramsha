@@ -45,6 +45,15 @@ public class SettingDefinitionBuilder
     public SettingDefinitionBuilder Description(string description)
     {
         _setting.Description = description;
+        _setting.LocalizableDescription = null;
+        return this;
+    }
+
+    public SettingDefinitionBuilder Description(ILocalizableString description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        _setting.LocalizableDescription = description;
+        _setting.Description = null;
         return this;
     }
 

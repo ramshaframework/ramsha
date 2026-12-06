@@ -10,6 +10,7 @@ public class SettingDefinition
     public string? DisplayName { get; set; }
     public ILocalizableString? LocalizableDisplayName { get; set; }
     public string? Description { get; set; }
+    public ILocalizableString? LocalizableDescription { get; set; }
     public object? DefaultValue { get; set; }
     /// <summary>Explicitly safe to deliver to the browser. Registration alone never exposes a setting.</summary>
     public bool IsVisibleToClients { get; set; }

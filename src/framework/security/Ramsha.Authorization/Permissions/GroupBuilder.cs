@@ -26,6 +26,21 @@ public class PermissionGroupBuilder
         return this;
     }
 
+    public PermissionGroupBuilder Description(string description)
+    {
+        _group.Description = description;
+        _group.LocalizableDescription = null;
+        return this;
+    }
+
+    public PermissionGroupBuilder Description(ILocalizableString description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        _group.LocalizableDescription = description;
+        _group.Description = null;
+        return this;
+    }
+
     public PermissionBuilder Permission(string name, string? description = null)
     {
         var permission = new PermissionDefinition

@@ -6,6 +6,7 @@ public record PermissionDefinitionDto(string Name, string GroupName, string? Des
 {
     public string? DisplayName { get; init; }
     public string? GroupDisplayName { get; init; }
+    public string? GroupDescription { get; init; }
 }
 
 

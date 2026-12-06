@@ -39,6 +39,15 @@ public class SettingGroupDefinitionBuilder
     public SettingGroupDefinitionBuilder Description(string description)
     {
         _group.Description = description;
+        _group.LocalizableDescription = null;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder Description(ILocalizableString description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        _group.LocalizableDescription = description;
+        _group.Description = null;
         return this;
     }
 

@@ -369,6 +369,43 @@ cached definitions, setting names, group identities, values, provider keys or da
 Missing translation keys return the key through the normal localizer fallback. Without any localization
 factory, the key is returned as well, so definitions remain usable in non-localized hosts. A host using
 localization must register its referenced resource correctly. This feature adds only the localization
-abstractions dependency to Settings, not Translations/EF/MVC or a database requirement. Description
-behavior remains unchanged. Dynamic translations are observed through the host's existing localizer
+abstractions dependency to Settings, not Translations/EF/MVC or a database requirement. Dynamic translations are observed through the host's existing localizer
 and cache invalidation path; no separate settings-label cache is introduced.
+
+
+### Localizable descriptions
+
+Groups (including nested groups) and individual settings support the same deferred text for descriptions:
+
+```csharp
+context.Group("Pos", group =>
+{
+    group.Description(LocalizableString.Create<PosResource>("Settings:Pos:Description"));
+    group.Setting("Pos.PageSize", 25)
+        .Description(LocalizableString.Create<PosResource>("Settings:PageSize:Description"));
+});
+```
+
+Put these keys in the resource's normal ar/en JSON files. For example, use `"Number of rows per page."`
+in English and `"عدد الصفوف في الصفحة."` in Arabic for `Settings:PageSize:Description`.
+`.Description("literal text")` is still supported. Builder overloads replace the previous mode;
+`Description` remains a string property and deferred metadata lives in `LocalizableDescription`.
+Deferred descriptions take priority when both properties are assigned directly.
+
+The existing group/definition DTO `description` fields remain string/null and are localized using the
+request's current UI culture at response creation, never stored on the cached definitions. No label
+or description inheritance is implied by nesting. Unset descriptions remain null, missing translations
+or missing localization services fall back to the key, as with display names. Register the referenced
+resource normally when localization is enabled. No setting values, client exposure, permissions,
+provider behavior, schemas or migrations change.
+
+SimpleAppDemo uses translated descriptions on the SettingsDemo group, Receipt subgroup and Demo.Language
+setting. In Scalar compare these existing endpoints with ar/en culture query parameters:
+
+```http
+GET /api/settings/groups?providerName=G&culture=ar&ui-culture=ar
+GET /api/settings/groups/SettingsDemo/definitions?providerName=G&includeChildren=true&culture=ar&ui-culture=ar
+```
+
+Use the usual SettingsDemo authentication headers. Only management catalog metadata carries descriptions;
+this does not add descriptions to setting-value/client-configuration responses.

@@ -30,9 +30,11 @@ public class PermissionDef : IPermissionDefinitionProvider
     {
         context.Group("products", g =>
         {
-            g.DisplayName(LocalizableString.Create<AppResource>("Permissions:ProductsGroup"));
+            g.DisplayName(LocalizableString.Create<AppResource>("Permissions:ProductsGroup"))
+                .Description(LocalizableString.Create<AppResource>("Permissions:ProductsGroupDescription"));
             g.Permission("products")
-                .DisplayName(LocalizableString.Create<AppResource>("Permissions:Products"));
+                .DisplayName(LocalizableString.Create<AppResource>("Permissions:Products"))
+                .Description(LocalizableString.Create<AppResource>("Permissions:ProductsDescription"));
         });
     }
 }

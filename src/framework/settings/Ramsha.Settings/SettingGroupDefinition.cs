@@ -11,6 +11,7 @@ public class SettingGroupDefinition
     public string? DisplayName { get; set; }
     public ILocalizableString? LocalizableDisplayName { get; set; }
     public string? Description { get; set; }
+    public ILocalizableString? LocalizableDescription { get; set; }
     public List<SettingDefinition> SettingDefinitions { get; set; } = [];
 
     public SettingGroupDefinition(string name)

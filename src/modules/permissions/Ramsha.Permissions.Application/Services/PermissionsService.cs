@@ -42,9 +42,11 @@ public class PermissionsService(
         var groups = (await definitionManager.GetGroupsAsync()).ToDictionary(g => g.Name, StringComparer.Ordinal);
         // Resolve per response, not while building the singleton definition catalog.
         var services = localizationServices ?? ServiceProvider ?? NoLocalizationServices.Instance;
-        string? Name(ILocalizableString? text, string? literal) => text?.Localize(services) ?? literal;
+        string? Text(ILocalizableString? text, string? literal) => text?.Localize(services) ?? literal;
+        var groupDescriptions = groups.ToDictionary(g => g.Key,
+            g => Text(g.Value.LocalizableDescription, g.Value.Description), StringComparer.Ordinal);
         var groupNames = groups.ToDictionary(g => g.Key,
-            g => Name(g.Value.LocalizableDisplayName, g.Value.DisplayName), StringComparer.Ordinal);
+            g => Text(g.Value.LocalizableDisplayName, g.Value.DisplayName), StringComparer.Ordinal);
         // An empty definition list means unrestricted, not "no providers".
         // Expand only in the response; do not turn the cached definition into a
         // fixed allowlist or share its mutable list with API consumers.
@@ -52,14 +54,15 @@ public class PermissionsService(
         return defs.Select(x => new PermissionDefinitionDto(
             x.Name,
             x.GroupName,
-            x.Description,
+            Text(x.LocalizableDescription, x.Description),
             x.Providers.Count > 0
                 ? new List<string>(x.Providers)
                 : new List<string>(allProviders ??= providerResolversManager.PermissionResolvers
                     .Select(provider => provider.GetProviderName()).ToList()))
             {
-                DisplayName = Name(x.LocalizableDisplayName, x.DisplayName),
-                GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName)
+                DisplayName = Text(x.LocalizableDisplayName, x.DisplayName),
+                GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName),
+                GroupDescription = groupDescriptions.GetValueOrDefault(x.GroupName)
             })
             .ToList();
     }

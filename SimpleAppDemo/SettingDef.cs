@@ -15,8 +15,8 @@ public class SettingDef : ISettingDefinitionProvider
     {
         context.Group("SettingsDemo", group =>
         {
-            group.DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:DisplayName")).Description("Typed module settings, scope overrides and an encrypted secret.");
-            group.Setting(DemoSettings.Language, "ar").DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:Language")).ExposeToClient().UserEditable();
+            group.DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:DisplayName")).Description(LocalizableString.Create<AppResource>("SettingsDemo:Description"));
+            group.Setting(DemoSettings.Language, "ar").DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:Language")).Description(LocalizableString.Create<AppResource>("SettingsDemo:LanguageDescription")).ExposeToClient().UserEditable();
             group.Setting(DemoSettings.PageSize, 25).ExposeToClient().UserEditable();
             group.Setting(DemoSettings.NotificationsEnabled, true).ExposeToClient().UserEditable();
             group.Setting(DemoSettings.Title, "Title from definition");
@@ -24,7 +24,7 @@ public class SettingDef : ISettingDefinitionProvider
 
             group.Group("SettingsDemo.Receipt", receipt =>
             {
-                receipt.DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:Receipt"));
+                receipt.DisplayName(LocalizableString.Create<AppResource>("SettingsDemo:Receipt")).Description(LocalizableString.Create<AppResource>("SettingsDemo:ReceiptDescription"));
                 receipt.Setting("Demo.Receipt.Prefix", "POS").UserEditable();
                 receipt.Group("SettingsDemo.Receipt.Printing", printing =>
                 {

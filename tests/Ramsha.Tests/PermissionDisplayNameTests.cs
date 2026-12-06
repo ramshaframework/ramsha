@@ -33,21 +33,28 @@ public class PermissionDisplayNameTests
                 {
                     var dto = Assert.Single(definitions, d => d.Name == name);
                     Assert.Equal(label + suffix, dto.DisplayName);
+                    Assert.Equal(label + suffix + " help", dto.Description);
+                    Assert.Equal(label + " group help", dto.GroupDescription);
                     Assert.Equal(label, dto.GroupDisplayName);
                     Assert.Equal("LocalizedPermissions", dto.GroupName);
                     Assert.Equal(new[] { "U" }, dto.Providers);
                 }
                 Assert.Equal("literal action", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").DisplayName);
+                Assert.Equal("literal help", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").Description);
+                Assert.Equal("PermissionLabels.MissingHelp", definitions.Single(d => d.Name == "LocalizedPermissions.Missing").Description);
                 Assert.Equal("PermissionLabels.Missing", definitions.Single(d => d.Name == "LocalizedPermissions.Missing").DisplayName);
                 var json = JsonSerializer.Serialize(definitions);
                 Assert.DoesNotContain("LocalizableDisplayName", json);
+                Assert.DoesNotContain("LocalizableDescription", json);
                 Assert.DoesNotContain("ResourceType", json);
             }
             Assert.Same(group, await catalog.GetGroupAsync("LocalizedPermissions"));
             Assert.Null(group!.DisplayName);
             Assert.IsType<LocalizableString>(group.LocalizableDisplayName);
             Assert.Empty((await catalog.GetPermissionAsync("LocalizedPermissions.Read"))!.Providers);
-            Assert.Equal("Unchanged description", (await catalog.GetPermissionAsync("LocalizedPermissions.Read"))!.Description);
+            Assert.Null((await catalog.GetPermissionAsync("LocalizedPermissions.Read"))!.Description);
+            Assert.NotNull((await catalog.GetPermissionAsync("LocalizedPermissions.Read"))!.LocalizableDescription);
+            Assert.Null(group.Description); Assert.NotNull(group.LocalizableDescription);
             Assert.Null((await catalog.GetPermissionAsync("LocalizedPermissions.Read"))!.DisplayName);
         }
         finally { CultureInfo.CurrentUICulture = original; }
@@ -61,11 +68,16 @@ public class PermissionDisplayNameTests
         var item = definitions.Single(d => d.Name == "LocalizedPermissions.Read");
         Assert.Equal("PermissionLabels.Read", item.DisplayName);
         Assert.Equal("PermissionLabels.Group", item.GroupDisplayName);
+        Assert.Equal("PermissionLabels.ReadHelp", item.Description);
+        Assert.Equal("PermissionLabels.GroupHelp", item.GroupDescription);
         Assert.Equal("literal action", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").DisplayName);
+        Assert.Equal("literal help", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").Description);
+        Assert.Equal("PermissionLabels.MissingHelp", definitions.Single(d => d.Name == "LocalizedPermissions.Missing").Description);
         // Existing three-argument manual construction remains usable without property injection.
         var direct = new PermissionsService(services.GetRequiredService<IPermissionManager>(),
             services.GetRequiredService<IPermissionDefinitionManager>(), services.GetRequiredService<PermissionProviderResolversManager>());
         Assert.Equal("PermissionLabels.Read", (await direct.GetDefinitionsAsync()).Single(d => d.Name == item.Name).DisplayName);
+        Assert.Equal("PermissionLabels.ReadHelp", (await direct.GetDefinitionsAsync()).Single(d => d.Name == item.Name).Description);
     }
 
     [Fact]
@@ -92,6 +104,33 @@ public class PermissionDisplayNameTests
         Assert.Equal(2, model.Children.Count);
     }
 
+    [Fact]
+    public void Description_builders_switch_modes_and_keep_legacy_description_arguments()
+    {
+        var text = LocalizableString.Create<LabelsResource>("PermissionLabels.GroupHelp");
+        var group = new PermissionGroupDefinition { Name = "G" };
+        var builder = new PermissionGroupBuilder(group);
+        builder.Description("plain").Description(text);
+        Assert.Null(group.Description); Assert.Same(text, group.LocalizableDescription);
+        builder.Description("new plain");
+        Assert.Equal("new plain", group.Description); Assert.Null(group.LocalizableDescription);
+        Assert.Throws<ArgumentNullException>(() => builder.Description((ILocalizableString)null!));
+        var permission = builder.Permission("P", "legacy description");
+        var model = Assert.Single(group.Permissions);
+        Assert.Equal("legacy description", model.Description);
+        permission.Description(text).Description("literal permission help");
+        Assert.Equal("literal permission help", model.Description); Assert.Null(model.LocalizableDescription);
+        permission.Description(text);
+        Assert.Null(model.Description); Assert.Same(text, model.LocalizableDescription);
+        Assert.Throws<ArgumentNullException>(() => permission.Description((ILocalizableString)null!));
+        permission.Children(children =>
+        {
+            Assert.Equal("legacy child description", children.Add("Old", "legacy child description").Description);
+            children.Permission("New").Description(text);
+        });
+        Assert.Same(text, model.Children.Single(c => c.Name == "New").LocalizableDescription);
+    }
+
     private static ServiceProvider Services(bool localized)
     {
         var options = new RamshaPermissionOptions();
@@ -115,7 +154,9 @@ public class PermissionDisplayNameTests
                     var label = culture.TwoLetterISOLanguageName == "ar" ? "الصلاحيات" : "Permissions";
                     return new Dictionary<string, string> { ["PermissionLabels.Group"] = label,
                         ["PermissionLabels.Read"] = label + " read", ["PermissionLabels.Create"] = label + " create",
-                        ["PermissionLabels.Batch"] = label + " batch" };
+                        ["PermissionLabels.Batch"] = label + " batch",
+                        ["PermissionLabels.GroupHelp"] = label + " group help", ["PermissionLabels.ReadHelp"] = label + " read help",
+                        ["PermissionLabels.CreateHelp"] = label + " create help", ["PermissionLabels.BatchHelp"] = label + " batch help" };
                 });
             services.AddSingleton(loader.Object);
             services.Configure<RamshaLocalizationOptions>(o => o.Resources.Add<LabelsResource>());
@@ -133,15 +174,20 @@ public class PermissionDisplayNameTests
         {
             context.Group("LocalizedPermissions", group =>
             {
-                group.DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Group"));
+                group.DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Group"))
+                    .Description(LocalizableString.Create<LabelsResource>("PermissionLabels.GroupHelp"));
                 group.Permission("LocalizedPermissions.Read", "Unchanged description")
                     .DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Read"))
+                    .Description(LocalizableString.Create<LabelsResource>("PermissionLabels.ReadHelp"))
                     .Children(children => children.Permission("LocalizedPermissions.Create")
                         .DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Create"))
+                        .Description(LocalizableString.Create<LabelsResource>("PermissionLabels.CreateHelp"))
                         .Children(grandchildren => grandchildren.Permission("LocalizedPermissions.Batch")
-                            .DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Batch"))));
-                group.Permission("LocalizedPermissions.Literal").DisplayName("literal action");
-                group.Permission("LocalizedPermissions.Missing").DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Missing"));
+                            .DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Batch"))
+                            .Description(LocalizableString.Create<LabelsResource>("PermissionLabels.BatchHelp"))));
+                group.Permission("LocalizedPermissions.Literal", "literal help").DisplayName("literal action");
+                group.Permission("LocalizedPermissions.Missing").DisplayName(LocalizableString.Create<LabelsResource>("PermissionLabels.Missing"))
+                    .Description(LocalizableString.Create<LabelsResource>("PermissionLabels.MissingHelp"));
             });
         }
     }

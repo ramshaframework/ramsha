@@ -34,8 +34,8 @@ when fluent configuration is desired. Child and grandchild labels are independen
 
 Plain labels remain supported with `.DisplayName("Orders")` on group/permission builders. Definitions
 retain `DisplayName` strings and optional `LocalizableDisplayName` references, matching Settings.
-Switching builder overloads clears the previous mode. Description strings and existing optional
-`description` parameters are unchanged.
+Switching builder overloads clears the previous mode. Existing optional string `description` parameters
+remain supported; descriptions can also use deferred localization as shown below.
 
 The existing endpoint:
 
@@ -78,3 +78,43 @@ The Arabic resource contains the corresponding translations. Run the demo using 
 setup and call `/api/permissions/definitions` from Scalar with ar/en culture query parameters. SettingsDemo
 credentials are deliberately not accepted on permission endpoints; use the host's normal authorization
 if its policy requires authentication. There is no change to permission assignment behavior.
+
+
+## Localizable descriptions
+
+Groups and individual permissions (including children/grandchildren) accept both string and deferred
+descriptions, independently of their display names:
+
+```csharp
+context.Group("Pos", group =>
+{
+    group.Description(LocalizableString.Create<PosResource>("Permissions:Pos:Description"));
+    group.Permission("Pos.Orders")
+        .Description(LocalizableString.Create<PosResource>("Permissions:Orders:Description"))
+        .Children(children => children.Permission("Pos.Orders.Create")
+            .Description(LocalizableString.Create<PosResource>("Permissions:Orders:Create:Description")));
+});
+```
+
+Add the keys to the resource's registered ar/en JSON files, for example `"Allows creating orders."` /
+`"يسمح بإنشاء الطلبات."`. `.Description("literal")` remains available. `Permission(name, description)`
+and `ChildPermissionBuilder.Add(name, description)` keep their existing signatures and string semantics.
+Use the fluent `.Description(...)` method for localized text instead of passing it to those string parameters.
+
+The existing `/api/permissions/definitions` endpoint resolves `description` into a string/null for each
+permission, and now additionally returns `groupDescription` as a string/null. Resolve in the request's
+current UI culture, with the same key fallback, no-catalog-mutation and string-only serialization
+rules as display names. Group descriptions are independent of permission descriptions; nothing is
+inherited. Unset descriptions remain null. Switching builder overloads clears the old mode.
+`LocalizableDescription` stores deferred text separately from the compatible `Description` string
+property; if both are assigned directly, deferred text wins.
+
+SimpleAppDemo products labels and descriptions have AppResource ar/en keys. From Scalar compare:
+
+```http
+GET /api/permissions/definitions?culture=ar&ui-culture=ar
+GET /api/permissions/definitions?culture=en&ui-culture=en
+```
+
+No permission identities, grants, provider restrictions, endpoint authorization or database migrations
+are changed. No new localization dependency beyond the abstraction already used for display names.

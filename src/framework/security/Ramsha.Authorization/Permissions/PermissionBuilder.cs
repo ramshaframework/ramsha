@@ -29,6 +29,15 @@ public class PermissionBuilder
     public PermissionBuilder Description(string description)
     {
         _permission.Description = description;
+        _permission.LocalizableDescription = null;
+        return this;
+    }
+
+    public PermissionBuilder Description(ILocalizableString description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        _permission.LocalizableDescription = description;
+        _permission.Description = null;
         return this;
     }
 
