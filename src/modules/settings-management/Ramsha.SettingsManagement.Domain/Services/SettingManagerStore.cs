@@ -19,10 +19,20 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
     // Begin a real UoW even in jobs/direct calls, and join an existing transaction when present.
     private async Task Mutate(Func<Task> action)
     {
-        using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true });
-        await action();
-        await repository.FlushAsync();
-        await unit.SaveChangesAsync();
+        async Task Flush()
+        {
+            await action();
+            await repository.FlushAsync();
+            await work.Current!.SaveChangesAsync();
+        }
+        var options = new UnitOfWorkOptions { IsTransactional = true };
+        if (work.Current is null && work.TryBeginReserved(RamshaUnitOfWorkReservationNames.ActionUnitOfWorkReservationName, options))
+        {
+            await Flush(); // The request middleware owns completion/rollback of its reservation.
+            return;
+        }
+        using var unit = work.Begin(options);
+        await Flush();
         await unit.CompleteAsync();
     }
 

@@ -1,5 +1,7 @@
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using Ramsha.Common.Application;
 using Ramsha.Security.Claims;
 using Ramsha.Security.Users;
@@ -11,7 +13,8 @@ namespace Ramsha.SettingsManagement.Application;
 
 /// <summary>Authorizes every entry point, including non-HTTP calls. Domain managers remain trusted server APIs.</summary>
 public class SettingsService(ISettingManager manager, ISettingDefinitionStore definitions,
-    ICurrentUser currentUser, IPrincipalAccessor principal, IAuthorizationService authorization) : RamshaService, ISettingsService
+    ICurrentUser currentUser, IPrincipalAccessor principal, IAuthorizationService authorization,
+    IOptions<SettingsManagementOptions> options, IServiceProvider services) : RamshaService, ISettingsService
 {
     private async Task<(bool Admin, string Key)> Scope(string provider, string? key)
     {
@@ -20,10 +23,15 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
             throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
         var admin = (await authorization.AuthorizeAsync(user, null, SettingsAuthorizationPolicies.Manage)).Succeeded;
         SettingProviderScope.Validate(provider, key);
-        var normalized = provider == "U" && string.IsNullOrWhiteSpace(key) ? currentUser.Id : key ?? string.Empty;
-        if (provider == "U" && string.IsNullOrWhiteSpace(normalized) || provider == "G" && normalized != string.Empty)
-            throw new RamshaErrorException((RamshaResultStatus)400, "Invalid settings provider key.");
-        if (!admin && (provider != "U" || string.IsNullOrWhiteSpace(currentUser.Id) || normalized != currentUser.Id))
+        if (!admin && provider != "U")
+            throw new RamshaErrorException((RamshaResultStatus)403, "You cannot manage this settings scope.");
+        var resolver = options.Value.ManagerResolvers
+            .Select(type => (ISettingManagerResolver)services.GetRequiredService(type))
+            .SingleOrDefault(resolver => resolver.GetProviderName() == provider)
+            ?? throw new RamshaErrorException((RamshaResultStatus)400, "Unknown setting management provider.");
+        var normalized = resolver.NormalizeProviderKey(key);
+        SettingProviderScope.Validate(provider, normalized);
+        if (!admin && (string.IsNullOrWhiteSpace(currentUser.Id) || normalized != currentUser.Id))
             throw new RamshaErrorException((RamshaResultStatus)403, "You cannot manage this settings scope.");
         return (admin, normalized!);
     }

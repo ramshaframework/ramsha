@@ -164,6 +164,24 @@ public sealed class SettingsTests
     }
 
     [Fact]
+    public async Task Reserved_request_work_is_joined_and_not_committed_by_the_store()
+    {
+        using var database = new Database();
+        await database.Manager.SetAsync<string>("Language", "en", "G", null);
+        var work = database.Services.GetRequiredService<IUnitOfWorkManager>();
+        using (var reserved = work.Reserve(RamshaUnitOfWorkReservationNames.ActionUnitOfWorkReservationName))
+        {
+            await database.Manager.SetAsync<string>("Language", "fr", "G", null);
+            await database.Manager.SetAsync("Number", 99, "G", null);
+            Assert.False(reserved.IsCompleted);
+            Assert.False(reserved.IsReserved);
+            await reserved.RollbackAsync();
+        }
+        Assert.Equal("en", await database.Manager.GetValueAsync<string>("Language", "G", null));
+        Assert.Equal(10, await database.Manager.GetValueAsync<int>("Number", "G", null));
+    }
+
+    [Fact]
     public async Task Every_application_operation_enforces_authentication_scope_and_self_editability()
     {
         using var database = new Database();
@@ -185,6 +203,9 @@ public sealed class SettingsTests
         await app.DeleteAsync("Language", "U", null);
         Assert.Equal("ar", await app.GetValueAsync("Language", "U", null));
         database.SignIn("admin", admin: true);
+        await Error(400, () => app.GetAllAsync("Missing", null));
+        await Error(400, () => app.GetValueAsync("Secret", "Missing", null));
+        await Error(400, () => app.GetValueAsync("Secret", "G", "invalid"));
         await app.SetAsync("Language", Value("\"fr\"", "U", "bob"));
         Assert.Equal("fr", await app.GetValueAsync("Language", "U", "bob"));
         Assert.Equal("fr", (await app.GetAllAsync("U", "bob")).Single(s => s.Name == "Language").Value);
@@ -236,6 +257,28 @@ public sealed class SettingsTests
         await first.SaveChangesAsync();
         two.Value = "\"de\""; two.ConcurrencyStamp = Guid.NewGuid().ToString("N");
         await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => second.SaveChangesAsync());
+    }
+
+    [Fact]
+    public async Task Repository_maps_unique_and_concurrency_errors_to_conflicts()
+    {
+        using var database = new Database();
+        await database.Manager.SetAsync<string>("Language", "en", "G", null);
+        using var first = database.Open();
+        using var second = database.Open();
+        var one = await first.Settings.SingleAsync();
+        var two = await second.Settings.SingleAsync();
+        one.Value = "\"fr\""; one.ConcurrencyStamp = Guid.NewGuid().ToString("N");
+        await first.SaveChangesAsync();
+        two.Value = "\"de\""; two.ConcurrencyStamp = Guid.NewGuid().ToString("N");
+        var provider = new Mock<IDbContextProvider<ISettingsManagementDbContext>>();
+        provider.Setup(p => p.GetDbContextAsync()).ReturnsAsync(second);
+        using var services = new ServiceCollection().AddSingleton(provider.Object).BuildServiceProvider();
+        var repository = new EFSettingRepository { ServiceProvider = services };
+        await Error(409, () => repository.FlushAsync());
+        second.ChangeTracker.Clear();
+        second.Settings.Add(new Setting { Name = "Language", ProviderName = "G", ProviderKey = "", Value = "\"de\"" });
+        await Error(409, () => repository.FlushAsync());
     }
 
     [Fact]
