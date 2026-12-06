@@ -28,6 +28,7 @@
   <ItemGroup>
     <Compile Include="../../SimpleAppDemo/Data/AppDbContext.cs" Link="SettingsDemo/AppDbContext.cs" />
     <Compile Include="../../SimpleAppDemo/Identity/AppUser.cs" Link="SettingsDemo/AppUser.cs" />
+    <Compile Include="../../SimpleAppDemo/Resources/AppResource.cs" Link="SettingsDemo/AppResource.cs" />
     <Compile Include="../../SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
     <Compile Include="../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
   </ItemGroup>
