@@ -22,8 +22,8 @@ public class ApplicationLocalizationController(
         return result.Succeeded ? LocalizationEndpointSupport.Json(result.Value!) : StatusCode(result.GetHttpStatusCode());
     }
 
-    // Preserve the merged-resource routes and response contracts for existing clients.
-    [HttpGet("~/api/localization/resources/{culture}/{resourceName}")]
+    /// <summary>Read one merged resource, including its client-safe bases.</summary>
+    [HttpGet("resources/{culture}/{resourceName}")]
     public async Task<IActionResult> GetResource(string culture, string resourceName)
     {
         NoStore();
@@ -37,7 +37,7 @@ public class ApplicationLocalizationController(
     }
 
     /// <summary>Load selected resources without partial responses, or all resources this caller may access.</summary>
-    [HttpGet("~/api/localization/resources")]
+    [HttpGet("resources")]
     public async Task<IActionResult> GetResources(
         [FromQuery] string? culture = null,
         [FromQuery] string[]? resourceNames = null)

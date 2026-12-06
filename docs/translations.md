@@ -68,8 +68,8 @@ languages/overrides and management.
 | Purpose | Endpoint |
 | --- | --- |
 | Bootstrap, optionally with texts | `GET /api/app-config?culture=ar&includeLocalizationResources=true` |
-| Raw i18next namespace | `GET /api/localization/resources/ar/App` |
-| Resource batch | `GET /api/localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
+| Raw i18next namespace | `GET /api/app-localization/resources/ar/App` |
+| Resource batch | `GET /api/app-localization/resources?culture=ar&resourceNames=App&resourceNames=Inventory` |
 | Registered resources for administration | `GET /api/translations/resources` |
 | Translation database rows | `GET /api/translations` |
 | Merged editor entries | `GET /api/translations/editor?resourceName=App&culture=ar&PageSize=50&PageNumber=1` |
@@ -241,8 +241,7 @@ inheritance, not C# class inheritance. See [results](results.md) for full setup.
 
 ## Browser-facing localization reads
 
-Read-only `/api/localization/config` and
-`/api/localization/resources/{culture}/{resourceName}` are features of
+Read-only `/api/app-localization` and its `/resources` batch/single endpoints are features of
 `Ramsha.AspNetCore.Mvc`, not the Translations API. They work with JSON-only
 localization and automatically use the registered database language provider/store
 when Translations is enabled. UI resource reads are public by default;
@@ -252,8 +251,9 @@ access when needed. Management reads/writes remain protected. See [configuration
 Browser bootstrap settings are served by the separate
 `/api/app-config` controller under a `localization` section. Clients
 can discover authorized resources, include texts, or load several resources through
-`GET /api/localization/resources`. The original config/single-resource URLs remain
-available. See [bootstrap and batch configuration](localization-api.md).
+`GET /api/app-localization/resources`. Language metadata is read from the bootstrap
+`localization` section. Legacy `/api/localization/*` and
+`/api/application-configuration` routes are removed, with no compatibility aliases. See [bootstrap and batch configuration](localization-api.md).
 
 ## ABP-style language text comparison and restore
 

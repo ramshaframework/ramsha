@@ -71,11 +71,12 @@ translation-store overrides. See [localization API](../docs/localization-api.md)
 
 The localization HTTP coverage also includes the separate application-configuration
 bootstrap document, optional inline texts, authorized resource/base discovery,
-consolidated localization controller ownership with unchanged read/configuration routes,
+exactly three canonical localization routes plus one app-config route,
+removed legacy routes returning 404 without redirects,
 module-owned client opt-in, private-resource and transitive-ancestor denial across
 single/batch/bootstrap/dynamic reads, inherited policy enforcement, unchanged server reads,
 batched loading without partial denial responses, resource count limits, current
-request-culture selection, and preservation of the original config/single routes.
+request-culture selection, and canonical single/batch/configuration contracts.
 
 
 Translations module integration coverage checks that a consumer module needs only

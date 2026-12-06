@@ -30,8 +30,10 @@ from the published documentation.
 | Restore an override | `DELETE /api/translations/entry` |
 
 `ApplicationConfigurationController` owns settings; `ApplicationLocalizationController`
-owns both own/base/dynamic bundles and merged single/batch reads. The merged read
-URLs remain `/api/localization/resources` for compatibility; no separate
+owns three endpoints: the own/base/dynamic bundle at `/api/app-localization`,
+merged batches at `/api/app-localization/resources`, and single merged resources at
+`/api/app-localization/resources/{culture}/{resourceName}`. Configuration has only
+`GET /api/app-config`; legacy aliases are removed. No separate
 `LocalizationController` is registered.
 
 Client services, their controllers, and discovery of explicitly client-classified resources
@@ -41,8 +43,9 @@ still needs only its Translations dependency and DbContext replacement.
 
 ## Deliberate Ramsha contracts and limits
 
-- Preserve `/api/app-config`, its localization DTO, and existing raw dictionary,
-  batch and management routes; do not pretend they use ABP's exact wire format.
+- Keep `/api/app-config` and its localization DTO. Client reads use only the four
+  canonical routes above, without legacy aliases; management routes are unchanged.
+  Do not pretend they use ABP's exact wire format.
 - Existing `includeLocalizationResources=false` default and culture DTO are kept.
   Existing inline and raw reads remain **merged** for i18next consumers.
 - The dedicated `/api/app-localization?cultureName=en&onlyDynamics=false` endpoint

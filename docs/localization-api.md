@@ -9,8 +9,8 @@ pattern; it is **not** a wire-compatible implementation of ABP APIs.
   application settings belong alongside that section, not in the localization controller.
 - **`ApplicationLocalizationController`** owns all client translation reads: the
   own/base/dynamic bundle at `/api/app-localization` and the merged single/batch
-  dictionaries at `/api/localization/resources`. The existing URLs and response
-  contracts remain unchanged; there is no separate `LocalizationController`.
+  dictionaries at `/api/app-localization/resources`. There is no separate
+  `LocalizationController`.
 - **`Ramsha.Localization`** provides transport-independent reading and merging.
 - **`Ramsha.Translations`**, when enabled, supplies database languages/overrides
   and management writes. There is no Translations dependency in the read feature.
@@ -192,10 +192,10 @@ parent, then the provider default. It does not re-read Accept-Language or overri
 cookie/query/header priority, nor mutate ambient culture. The returned
 `currentCulture` describes the language of these resources, not a saved user setting.
 
-## GET /api/localization/resources — batch reads
+## GET /api/app-localization/resources — batch reads
 
 ```http
-GET /api/localization/resources?culture=en&resourceNames=AppUi&resourceNames=InventoryUi
+GET /api/app-localization/resources?culture=en&resourceNames=AppUi&resourceNames=InventoryUi
 ```
 
 Use repeated `resourceNames` query parameters (not a comma-separated string).
@@ -224,12 +224,12 @@ Use repeated `resourceNames` query parameters (not a comma-separated string).
 - The default localization reader validates all names and takes one language-provider
   snapshot per batch rather than resolving languages for every resource.
 
-## GET /api/localization/resources/{culture}/{resourceName}
+## GET /api/app-localization/resources/{culture}/{resourceName}
 
 The single-resource endpoint remains available for standard i18next lazy loading:
 
 ```http
-GET /api/localization/resources/ar/InventoryUi
+GET /api/app-localization/resources/ar/InventoryUi
 ```
 
 ```json
@@ -244,11 +244,8 @@ It returns a raw dictionary without an envelope. The route's culture is explicit
 unsupported/inactive/malformed cultures and unlisted/unregistered resources return
 404. Per-resource authentication/policies apply, independently of bootstrap access.
 
-The previous `GET /api/localization/config` remains a compatibility route for the
-original `{ defaultCulture, languages }` response. Its action now belongs to
-**ApplicationConfigurationController**, not ApplicationLocalizationController. It uses the
-existing localization configuration access settings, and does not require enabling
-the new bootstrap document. Prefer `/api/app-config` for new clients.
+Language configuration is available only in the `localization` section of
+`GET /api/app-config`. There is no separate language-configuration endpoint.
 
 ## Raw templates, providers and caching
 
@@ -294,7 +291,7 @@ a normal single-namespace HTTP-backend adapter.
 For lazy loading, standard `i18next-http-backend` still works:
 
 ```javascript
-backend: { loadPath: '/api/localization/resources/{{lng}}/{{ns}}' },
+backend: { loadPath: '/api/app-localization/resources/{{lng}}/{{ns}}' },
 keySeparator: false
 ```
 
@@ -328,9 +325,22 @@ Existing custom readers need not implement the batch method; its default interfa
 implementation delegates to their single-resource method. No nested JSON/array
 conversion or special i18next metadata is introduced.
 
-### Naming compatibility
+### Canonical routes and options
 
-`/api/application-configuration` remains an alias for `/api/app-config`.
+There are exactly four client-read endpoints, all GET:
+
+| Route | Purpose |
+| --- | --- |
+| `/api/app-config` | Application settings, languages, optional inline localization |
+| `/api/app-localization` | Own/base resource bundle; `cultureName` and `onlyDynamics` |
+| `/api/app-localization/resources` | Merged batch; `culture` and optional `resourceNames` |
+| `/api/app-localization/resources/{culture}/{resourceName}` | One merged resource |
+
+The old `/api/application-configuration` and `/api/localization/*` routes have
+been removed, without redirects or compatibility aliases. Update client URLs;
+read DTOs and access rules are unchanged (language metadata now comes from the
+bootstrap document's `localization` section).
+
 Use `Enabled` and `Access` for application configuration; use `Enabled`,
 `ConfigAccess`, `Resources`, and `MaxResources` for localization options.
 These are the only option property names; the previous longer names have been removed.
