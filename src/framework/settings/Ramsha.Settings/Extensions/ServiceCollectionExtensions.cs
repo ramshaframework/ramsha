@@ -10,7 +10,7 @@ public static class ServiceCollectionExtensions
     {
 
         services.AddSingleton<InMemorySettingDefinitionStore>();
-        services.AddTransient<ISettingDefinitionStore>(p => p.GetRequiredService<InMemorySettingDefinitionStore>());
+        services.TryAddTransient<ISettingDefinitionStore>(p => p.GetRequiredService<InMemorySettingDefinitionStore>());
 
 
         services.AddSingleton<NoneSettingStore>();
@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
 
         services.AddTransient<ISettingResolver, SettingResolver>();
         services.TryAddTransient<IClientSettingsReader, ClientSettingsReader>();
+        services.TryAddTransient<ISettingGroupReader, SettingGroupReader>();
 
 
         services.AddScoped<ISettingValueResolverManager, SettingValueResolverManager>();

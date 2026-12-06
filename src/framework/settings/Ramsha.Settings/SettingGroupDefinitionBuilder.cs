@@ -9,6 +9,18 @@ public class SettingGroupDefinitionBuilder
         _group = group;
     }
 
+    public SettingGroupDefinitionBuilder DisplayName(string displayName)
+    {
+        _group.DisplayName = displayName;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder Description(string description)
+    {
+        _group.Description = description;
+        return this;
+    }
+
     public void Setting(SettingDefinition definition)
     {
         definition.GroupName = _group.Name;

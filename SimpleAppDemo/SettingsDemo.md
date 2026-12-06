@@ -92,3 +92,23 @@ FROM "Settings" WHERE "Name" = 'Demo.ApiKey';
 
 التعطيل: اجعل `SettingsDemo:Enabled=false` في إعدادات Development ثم أعد تشغيل التطبيق. بعد التعطيل/في Production لا تُسجل مصادقة التجربة، وعمليات controller
 التشخيص لا تنفذ. قيم التجربة تبقى مخزنة حتى تحذف overrides صراحة؛ لا يوجد تنظيف تدميري تلقائي.
+
+## تجربة المجموعات من Scalar
+
+بعد التشغيل، أضف رأسي التجربة الموجودين أعلاه إلى الطلب، ثم:
+
+1. `GET /api/settings/groups?providerName=G` كـadmin: المجموعات التي تحتوي إعدادات مسموحة
+   لهذا النطاق، مع `displayName` و`description` و`settingCount`.
+2. `GET /api/settings/groups/SettingsDemo/definitions?providerName=G`: تعريفات المجموعة
+   لبناء شاشة الموديول، وتشمل النوع وDefault الآمن والخيارات والمزوّدات.
+3. `GET /api/settings?groupName=SettingsDemo&providerName=G`: قيم هذه المجموعة فقط.
+   `hasOverride` يوضح وجود قيمة في النطاق المحدد. إذا كان false فقد يكون `value` هو
+   Default التعريف؛ هذه ليست قراءة الـfallback الفعلية. `Demo.PageSize` مثلاً قد يرجع
+   25 هنا بينما `/api/demo/settings/effective` يرجع 50 من Configuration.
+4. كرر قراءة التعريفات كـalice مع `providerName=U`: تظهر إعداداتها القابلة للتعديل فقط؛
+   لا تظهر Title أو ApiKey. لا ترسل providerKey عند إدارة المستخدم الحالي.
+5. `groupName=Missing` يرجع 404. محاولة Alice قراءة المجموعات بنطاق G ترجع 403.
+
+المجموعة لا تنشئ namespace أو صلاحية جديدة، ولا تُخزّن مع كل صف قيمة.
+الإعدادات غير المحفوظة موجودة في النتائج لأن القائمة تأتي من التعريفات.
+الطلبات 26–31 في `SettingsDemo.http` تغطي هذه الحالات. لا توجد migrations جديدة.

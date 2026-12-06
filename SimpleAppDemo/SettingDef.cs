@@ -13,6 +13,7 @@ public class SettingDef : ISettingDefinitionProvider
     {
         context.Group("SettingsDemo", group =>
         {
+            group.DisplayName("Settings demo").Description("Typed module settings, scope overrides and an encrypted secret.");
             group.Setting(DemoSettings.Language, "ar").ExposeToClient().UserEditable();
             group.Setting(DemoSettings.PageSize, 25).ExposeToClient().UserEditable();
             group.Setting(DemoSettings.NotificationsEnabled, true).ExposeToClient().UserEditable();
@@ -22,6 +23,7 @@ public class SettingDef : ISettingDefinitionProvider
 
         context.Group("MyGroup", g =>
         {
+            g.DisplayName("Definition-only examples");
             g.Setting("TestOption", "default value !!").Providers(["M"]);
         });
     }

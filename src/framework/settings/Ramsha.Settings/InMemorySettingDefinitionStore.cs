@@ -5,15 +5,18 @@ namespace Ramsha.Settings;
 
 public class InMemorySettingDefinitionStore : ISettingDefinitionStore
 {
-    private readonly Lazy<Dictionary<string, SettingDefinition>> definitions;
+    private readonly Lazy<(Dictionary<string, SettingDefinition> Definitions, Dictionary<string, SettingGroupDefinition> Groups)> catalog;
     public InMemorySettingDefinitionStore(IServiceProvider services, IOptions<RamshaSettingsOptions> options)
     {
-        definitions = new(() =>
+        catalog = new(() =>
         {
             using var scope = services.CreateScope();
             var context = new SettingDefinitionContext();
             foreach (var type in options.Value.DefinitionProviders.Distinct())
                 ((ISettingDefinitionProvider)scope.ServiceProvider.GetRequiredService(type)).Define(context);
+            foreach (var group in context.Groups.Values)
+                if (string.IsNullOrWhiteSpace(group.Name) || group.Name.Length > 192)
+                    throw new InvalidOperationException("Setting group names must contain 1 to 192 characters.");
             var result = new Dictionary<string, SettingDefinition>(StringComparer.Ordinal);
             foreach (var definition in context.RootSetting.Values.Concat(context.Groups.Values.SelectMany(g => g.SettingDefinitions)))
             {
@@ -26,11 +29,26 @@ public class InMemorySettingDefinitionStore : ISettingDefinitionStore
                 if (!result.TryAdd(definition.Name, definition))
                     throw new InvalidOperationException($"Duplicate setting definition '{definition.Name}'.");
             }
-            return result;
+            // Preserve existing root definitions that specify GroupName directly.
+            foreach (var definition in result.Values.Where(d => d.GroupName is not null))
+            {
+                if (string.IsNullOrWhiteSpace(definition.GroupName) || definition.GroupName.Length > 192)
+                    throw new InvalidOperationException("Setting group names must contain 1 to 192 characters.");
+                context.Groups.TryAdd(definition.GroupName, new SettingGroupDefinition(definition.GroupName));
+            }
+            foreach (var group in context.Groups.Values)
+                group.SettingDefinitions = result.Values.Where(d => d.GroupName == group.Name).ToList();
+            return (result, context.Groups);
         }, true);
     }
     public Task<SettingDefinition?> FindAsync(string name)
-        => Task.FromResult(definitions.Value.TryGetValue(name, out var definition) ? definition : null);
+        => Task.FromResult(catalog.Value.Definitions.TryGetValue(name, out var definition) ? definition : null);
     public Task<IReadOnlyList<SettingDefinition>> GetAllAsync()
-        => Task.FromResult<IReadOnlyList<SettingDefinition>>(definitions.Value.Values.ToArray());
+        => Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values.ToArray());
+    public Task<IReadOnlyList<SettingGroupDefinition>> GetGroupsAsync()
+        => Task.FromResult<IReadOnlyList<SettingGroupDefinition>>(catalog.Value.Groups.Values.ToArray());
+    public Task<SettingGroupDefinition?> FindGroupAsync(string name)
+        => Task.FromResult(catalog.Value.Groups.TryGetValue(name, out var group) ? group : null);
+    public Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name)
+        => Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values.Where(d => d.GroupName == name).ToArray());
 }

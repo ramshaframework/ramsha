@@ -12,6 +12,9 @@ public abstract class SettingManagerResolver(string providerName, ISettingManage
 
     public virtual string GetProviderName() => providerName;
 
+    public virtual Task<bool> HasValueAsync(SettingDefinition setting, string providerKey)
+        => store.HasValueAsync(setting, GetProviderName(), GetNormalizedProviderKey(providerKey));
+
     public virtual Task<T?> GetValueAsync<T>(SettingDefinition setting, string providerKey)
     {
         return store.GetValueAsync<T>(setting, GetProviderName(), GetNormalizedProviderKey(providerKey));

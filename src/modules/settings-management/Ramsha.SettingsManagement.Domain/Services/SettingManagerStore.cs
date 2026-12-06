@@ -6,6 +6,8 @@ namespace Ramsha.SettingsManagement.Domain;
 
 public interface ISettingManagerStore
 {
+    async Task<bool> HasValueAsync(SettingDefinition setting, string providerName, string? providerKey)
+        => await GetValueAsync(setting, providerName, providerKey) is not null;
     Task<T?> GetValueAsync<T>(SettingDefinition setting, string providerName, string? providerKey);
     Task<object?> GetValueAsync(SettingDefinition setting, string providerName, string? providerKey);
     Task<List<SettingValue>> GetAllAsync(IEnumerable<SettingDefinition> definitions, string providerName, string? providerKey);
@@ -52,6 +54,13 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
             var row = rows.SingleOrDefault(r => r.Name == def.Name);
             return new SettingValue(def.Name, Read(def, row?.Value) ?? def.DefaultValue);
         }).ToList();
+    }
+
+    // Presence checks do not decrypt secrets or require the current encryption key ring.
+    public async Task<bool> HasValueAsync(SettingDefinition def, string providerName, string? providerKey)
+    {
+        var key = providerKey ?? string.Empty;
+        return await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == key) is not null;
     }
 
     private object? Read(SettingDefinition definition, string? value)

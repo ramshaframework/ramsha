@@ -3,6 +3,8 @@ namespace Ramsha.Settings;
 public class SettingGroupDefinition
 {
     public string Name { get; set; }
+    public string? DisplayName { get; set; }
+    public string? Description { get; set; }
     public List<SettingDefinition> SettingDefinitions { get; set; } = [];
 
     public SettingGroupDefinition(string name)

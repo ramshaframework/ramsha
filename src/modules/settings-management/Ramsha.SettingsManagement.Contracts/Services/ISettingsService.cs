@@ -12,6 +12,16 @@ public interface ISettingsService
 
     Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey);
 
+    Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey, string? groupName)
+        => groupName is null ? GetAllAsync(providerName, providerKey)
+            : throw new NotSupportedException("This settings service does not support groups.");
+
+    Task<List<SettingGroupDto>> GetGroupsAsync(string providerName, string? providerKey)
+        => throw new NotSupportedException("This settings service does not support groups.");
+
+    Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey)
+        => throw new NotSupportedException("This settings service does not support groups.");
+
     Task SetAsync(string settingName, SetSettingInfo dto);
 
     Task DeleteAsync(string settingName, string providerName, string? providerKey);

@@ -154,3 +154,33 @@ X-Settings-Demo-User: admin
 GET {{baseUrl}}/api/demo/settings/secret-status
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
+
+### 26. Authorized groups in global scope. SettingsDemo has metadata; M-only MyGroup is excluded.
+GET {{baseUrl}}/api/settings/groups?providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 27. Definitions for building the module settings form. ApiKey has no plaintext default.
+GET {{baseUrl}}/api/settings/groups/SettingsDemo/definitions?providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 28. Only this group's values. hasOverride=false means definition default, NOT effective fallback.
+GET {{baseUrl}}/api/settings?groupName=SettingsDemo&providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 29. Alice sees only her self-editable definitions, not Title/ApiKey.
+GET {{baseUrl}}/api/settings/groups/SettingsDemo/definitions?providerName=U
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: alice
+
+### 30. Unknown group: 404.
+GET {{baseUrl}}/api/settings?groupName=Missing&providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 31. Expected 403: a group never grants access to a forbidden scope.
+GET {{baseUrl}}/api/settings/groups?providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: alice

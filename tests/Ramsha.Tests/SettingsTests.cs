@@ -409,6 +409,145 @@ public sealed class SettingsTests
         Assert.Equal(HttpStatusCode.BadRequest, invalid.StatusCode);
     }
 
+    [Fact]
+    public async Task Group_management_includes_unsaved_definitions_and_reports_exact_scope_presence()
+    {
+        using var database = new Database();
+        foreach (var definition in database.Definitions.Where(d => d.Name != "Static")) definition.GroupName = "Module";
+        database.Definitions.Single(d => d.Name == "Static").GroupName = "Other";
+        database.SignIn("admin", admin: true);
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        var groups = await app.GetGroupsAsync("G", null);
+        var group = Assert.Single(groups);
+        Assert.Equal("Module", group.Name);
+        Assert.Equal(5, group.SettingCount);
+        Assert.Equal("Module settings", group.DisplayName);
+        var definitions = await app.GetDefinitionsAsync("Module", "G", null);
+        Assert.Equal(5, definitions.Count);
+        var secret = Assert.Single(definitions, d => d.IsSecret);
+        Assert.Null(secret.DefaultValue);
+        Assert.Equal("System.Int32", definitions.Single(d => d.Name == "Number").ValueType);
+        var unsaved = await app.GetAllAsync("G", null, "Module");
+        Assert.Equal(5, unsaved.Count);
+        Assert.All(unsaved, d => { Assert.Equal("Module", d.GroupName); Assert.False(d.HasOverride); });
+        Assert.Equal(10, unsaved.Single(d => d.Name == "Number").Value);
+        await app.SetAsync("Number", Value("0", "G", null));
+        await app.SetAsync("Flag", Value("false", "G", null));
+        await app.SetAsync("Language", Value("\"\"", "G", null));
+        var saved = await app.GetAllAsync("G", null, "Module");
+        Assert.Equal(0, saved.Single(d => d.Name == "Number").Value);
+        Assert.Equal(false, saved.Single(d => d.Name == "Flag").Value);
+        Assert.Equal("", saved.Single(d => d.Name == "Language").Value);
+        Assert.All(saved.Where(d => d.Name is "Number" or "Flag" or "Language"), d => Assert.True(d.HasOverride));
+        await app.DeleteAsync("Number", "G", null);
+        Assert.False((await app.GetAllAsync("G", null, "Module")).Single(d => d.Name == "Number").HasOverride);
+        // Unfiltered calls keep root settings and their existing definition-default semantics.
+        database.Definitions.Single(d => d.Name == "Object").GroupName = null;
+        Assert.Contains(await app.GetAllAsync("G", null), d => d.Name == "Object" && d.GroupName is null);
+        Assert.DoesNotContain(await app.GetAllAsync("G", null, "Module"), d => d.Name == "Object");
+        await Error(404, () => app.GetAllAsync("G", null, "Missing"));
+        await Error(400, () => app.GetAllAsync("G", null, " "));
+    }
+
+    [Fact]
+    public async Task Groups_do_not_bypass_authorization_or_decrypt_management_secrets()
+    {
+        using var database = new Database();
+        foreach (var definition in database.Definitions) definition.GroupName = definition.Name == "Secret" ? "Private" : "Module";
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        await Error(401, () => app.GetGroupsAsync("U", null));
+        await Error(401, () => app.GetDefinitionsAsync("Module", "U", null));
+        database.SignIn("alice");
+        Assert.Equal("Module", Assert.Single(await app.GetGroupsAsync("U", null)).Name);
+        Assert.Equal("Language", Assert.Single(await app.GetDefinitionsAsync("Module", "U", null)).Name);
+        Assert.Empty(await app.GetDefinitionsAsync("Private", "U", null));
+        Assert.Empty(await app.GetAllAsync("U", null, "Private"));
+        await Error(403, () => app.GetGroupsAsync("G", null));
+        await Error(403, () => app.GetDefinitionsAsync("Module", "U", "bob"));
+        database.SignIn("admin", admin: true);
+        await app.SetAsync("Secret", Value("\"fake-secret\"", "G", null));
+        // Deliberately unreadable ciphertext: management presence/metadata must still work without decrypting it.
+        using (var context = database.Open())
+        {
+            var row = await context.Settings.SingleAsync(s => s.Name == "Secret");
+            row.Value = "not-readable-ciphertext";
+            await context.SaveChangesAsync();
+        }
+        var secret = Assert.Single(await app.GetAllAsync("G", null, "Private"));
+        Assert.True(secret.IsSecret); Assert.True(secret.HasOverride); Assert.Null(secret.Value);
+        Assert.Null(Assert.Single(await app.GetDefinitionsAsync("Private", "G", null)).DefaultValue);
+    }
+
+    [Fact]
+    public async Task Trusted_group_reader_uses_user_global_configuration_default_chain_and_can_read_secrets()
+    {
+        using var database = new Database(new() { ["Module:Number"] = "4" });
+        foreach (var definition in database.Definitions.Where(d => d.Name != "Static")) definition.GroupName = "Module";
+        database.SignIn("alice");
+        var reader = database.Services.GetRequiredService<ISettingGroupReader>();
+        Assert.Equal(4, (await reader.GetAsync("Module"))["Number"]);
+        await database.Manager.SetAsync("Language", "en", "G", null);
+        await database.Manager.SetAsync("Language", "fr", "U", "alice");
+        await database.Manager.SetAsync("Secret", "fake-secret", "G", null);
+        await database.Manager.SetAsync("Flag", false, "G", null);
+        var values = await reader.GetAsync("Module");
+        Assert.Equal("fr", values["Language"]);
+        Assert.Equal(false, values["Flag"]);
+        Assert.Equal("fake-secret", values["Secret"]);
+        Assert.DoesNotContain("Static", values.Keys);
+        database.SignIn("bob");
+        Assert.Equal("en", (await reader.GetAsync("Module"))["Language"]);
+        await database.Manager.DeleteAsync("Language", "G", null);
+        Assert.Equal("ar", (await reader.GetAsync("Module"))["Language"]);
+    }
+
+    [Fact]
+    public async Task Group_http_routes_filter_values_and_metadata_and_enforce_scope()
+    {
+        using var database = new Database();
+        database.Definitions[0].GroupName = "Module";
+        using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
+        {
+            services.AddSingleton(database.Services.GetRequiredService<IPrincipalAccessor>());
+            services.AddSingleton(database.Services.GetRequiredService<ISettingsService>());
+            services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, SettingsAuthentication>("test", _ => { });
+            services.AddAuthorization();
+            services.AddControllers().AddApplicationPart(typeof(SettingsController).Assembly);
+        }).Configure(app =>
+        {
+            app.UseRouting(); app.UseAuthentication(); app.UseAuthorization();
+            app.UseEndpoints(endpoints => endpoints.MapControllers());
+        }));
+        using var client = server.CreateClient();
+        foreach (var path in new[] { "/api/settings/groups?providerName=G", "/api/settings/groups/Module/definitions?providerName=G" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        }
+        database.SignIn("admin", admin: true);
+        foreach (var path in new[] { "/api/settings/groups?providerName=G", "/api/settings/groups/Module/definitions?providerName=G",
+            "/api/settings?groupName=Module&providerName=G" })
+        {
+            using var response = await client.GetAsync(path);
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.True(response.Headers.CacheControl?.NoStore);
+            Assert.Contains("Module", await response.Content.ReadAsStringAsync());
+        }
+        using (var response = await client.GetAsync("/api/settings?groupName=Module&providerName=G"))
+        {
+            var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+            Assert.Equal(1, json.RootElement.GetArrayLength());
+            Assert.False(json.RootElement[0].GetProperty("hasOverride").GetBoolean());
+        }
+        using (var response = await client.GetAsync("/api/settings/groups/Missing/definitions?providerName=G"))
+            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        database.SignIn("alice");
+        using (var response = await client.GetAsync("/api/settings/groups?providerName=G"))
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        using (var response = await client.GetAsync("/api/settings/groups/Module/definitions?providerName=U&providerKey=bob"))
+            Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
     public sealed class SettingsAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
         ILoggerFactory logger, UrlEncoder encoder, IPrincipalAccessor principal)
         : AuthenticationHandler<AuthenticationSchemeOptions>(options, logger, encoder)
@@ -478,6 +617,13 @@ public sealed class SettingsTests
             var definitions = new Mock<ISettingDefinitionStore>();
             definitions.Setup(d => d.FindAsync(It.IsAny<string>())).Returns((string name) => Task.FromResult(Definitions.SingleOrDefault(d => d.Name == name)));
             definitions.Setup(d => d.GetAllAsync()).ReturnsAsync(Definitions);
+            definitions.Setup(d => d.GetGroupsAsync()).ReturnsAsync(() => Definitions.Where(d => d.GroupName is not null)
+                .GroupBy(d => d.GroupName!).Select(g => new SettingGroupDefinition(g.Key)
+                { DisplayName = g.Key + " settings", SettingDefinitions = g.ToList() }).ToArray());
+            definitions.Setup(d => d.FindGroupAsync(It.IsAny<string>())).ReturnsAsync((string name) =>
+                Definitions.Any(d => d.GroupName == name) ? new SettingGroupDefinition(name) : null);
+            definitions.Setup(d => d.GetByGroupAsync(It.IsAny<string>())).ReturnsAsync((string name) =>
+                Definitions.Where(d => d.GroupName == name).ToArray());
             var user = new Mock<ICurrentUser>();
             user.SetupGet(u => u.Id).Returns(() => principal.FindFirstValue(ClaimTypes.NameIdentifier));
             user.Setup(u => u.IsAuthenticated()).Returns(() => principal.Identity?.IsAuthenticated == true);

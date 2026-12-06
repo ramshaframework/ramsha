@@ -171,3 +171,83 @@ Before deploying:
 Settings tests cover definition discovery, grouped/root definitions, scalar
 presence/fallback, real SQLite persistence and rollback, scope authorization,
 secret protection/redaction/client projection, unique identity and stale updates.
+
+## Module groups and definition catalogs
+
+Groups are first-class definition metadata, not database scopes or authorization grants:
+
+```csharp
+context.Group("Inventory", group =>
+{
+    group.DisplayName("Inventory settings").Description("Stock transaction policy");
+    group.Setting("Inventory.AllowNegativeStock", false);
+    group.Setting("Inventory.PageSize", 25).ExposeToClient().UserEditable();
+});
+```
+
+Names remain globally unique across root definitions and groups. Moving an existing name to another
+ group does not rename its stored overrides, but **does change its Configuration lookup path**
+(`Inventory:Inventory.PageSize` in this example), so move configuration values accordingly.
+Group names use ordinal, case-sensitive matching and must contain 1–192 non-whitespace characters
+(the total length is limited to 192; whitespace-only names are invalid).
+
+### Protected management catalog
+
+All of these endpoints require authentication and the same provider-scope authorization as existing
+settings management; the `Ramsha.Settings.Manage` policy or own self-editable non-secret U settings:
+
+- `GET /api/settings/groups?providerName=G`: authorized group metadata (`name`, `displayName`,
+  `description`, `settingCount`). Empty/inaccessible groups and groups without any definition allowed
+  for the selected provider are omitted; counts include only accessible definitions.
+- `GET /api/settings/groups/{groupName}/definitions?providerName=G`: authorized definitions including
+  `name`, `groupName`, `valueType` (CLR full name, not an executable type selection), `defaultValue`,
+  `description`, `isSecret`, client/self-edit flags, and provider allowlist. Encrypted defaults are null.
+- `GET /api/settings?providerName=G&groupName=Inventory`: restrict the existing list to a group.
+  Omit `groupName` to preserve the existing unfiltered list, including root settings.
+
+`providerKey` is optional as before: omit it for current-user U or global G (G normalizes to empty).
+Custom ERP providers can reuse these operations, but remain responsible for defining and enforcing
+company/branch authorization policies. A group filter never grants permission to a provider scope.
+Unknown group names return 404 and whitespace/overlong group filters return 400 after scope authorization.
+Known groups with no accessible definitions return an empty definition/value list.
+The literal GET segment `groups` is reserved for the catalog; avoid a setting named exactly `groups`.
+
+`SettingValueDto` now adds `groupName` and `hasOverride`. The latter reflects presence in the **exact
+requested provider scope**, including false/zero/empty values or a stored value equal to the default.
+The existing `value` behavior is unchanged: absent overrides yield the definition default, **not** the
+runtime U→G→C→M result. Secrets always have null `value`/`isSecret=true`; built-in presence checks query
+only row existence and never decrypt them. Custom management resolvers/stores can override
+`HasValueAsync`; its compatibility default infers presence from a non-null exact-scope read.
+There is no new generic bulk write, effective-values HTTP endpoint, or public definition export.
+
+### Trusted runtime group reads
+
+Inject `ISettingGroupReader` in server-side code:
+
+```csharp
+var values = await groupReader.GetAsync("Inventory");
+var allowNegativeStock = (bool)values["Inventory.AllowNegativeStock"]!;
+```
+
+It uses each setting's existing resolver chain/allowlist (including custom ERP resolvers), not management
+default-value reads. Only the chosen group's definitions are resolved. Unknown groups throw
+`KeyNotFoundException`; known empty groups return an empty dictionary. This is a trusted API: encrypted
+values can be decrypted just like an individual runtime read. **Never return this dictionary directly
+from an HTTP endpoint or client configuration contributor.** Use the explicit client-safe projection
+for browser delivery and module services for business-policy validation and writes.
+
+### Future dynamic definitions (not implemented persistence)
+
+Runtime and administration consume `ISettingDefinitionStore`, not `InMemorySettingDefinitionStore`.
+The catalog contract now includes `GetGroupsAsync`, `FindGroupAsync`, and `GetByGroupAsync`. Existing
+custom stores implementing just `FindAsync`/`GetAllAsync` remain supported by default group methods;
+override those methods to retain explicit group metadata/empty groups. Framework registration uses
+TryAdd for the definition store, allowing a custom source to be registered before module setup, or
+replaced/decorated afterward. Group consumers do not independently cache the catalog, allowing the
+replacement to control refresh/invalidation.
+
+Today the default catalog comes from code. No group/definition tables, EF model changes, or migrations
+were added. A future dynamic implementation can merge persisted definitions and code through the same
+contract. It must explicitly validate allowed value types/security flags/provider names, define name
+collision/precedence rules (do not silently override static security policy), and manage cache invalidation.
+Adding a definition dynamically does not create business behavior without code/rules that consume it.

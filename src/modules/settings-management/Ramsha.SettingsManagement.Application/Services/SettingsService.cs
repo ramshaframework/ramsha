@@ -16,7 +16,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     ICurrentUser currentUser, IPrincipalAccessor principal, IAuthorizationService authorization,
     IOptions<SettingsManagementOptions> options, IServiceProvider services) : RamshaService, ISettingsService
 {
-    private async Task<(bool Admin, string Key)> Scope(string provider, string? key)
+    private async Task<(bool Admin, string Key, ISettingManagerResolver Resolver)> Scope(string provider, string? key)
     {
         var user = principal.Principal ?? new ClaimsPrincipal();
         if (user.Identity?.IsAuthenticated != true)
@@ -33,7 +33,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         SettingProviderScope.Validate(provider, normalized);
         if (!admin && (string.IsNullOrWhiteSpace(currentUser.Id) || normalized != currentUser.Id))
             throw new RamshaErrorException((RamshaResultStatus)403, "You cannot manage this settings scope.");
-        return (admin, normalized!);
+        return (admin, normalized!, resolver);
     }
 
     private async Task<SettingDefinition> Definition(string name, string provider, bool admin)
@@ -54,18 +54,63 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         await manager.DeleteAsync(settingName, providerName, scope.Key);
     }
 
-    public async Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey)
+    private static bool CanRead(SettingDefinition definition, string providerName, bool admin)
+        => (definition.Providers.Count == 0 || definition.Providers.Contains(providerName))
+            && (admin || (definition.IsUserEditable && !definition.IsEncrypted));
+
+    private async Task RequireGroup(string groupName)
+    {
+        if (string.IsNullOrWhiteSpace(groupName) || groupName.Length > 192)
+            throw new RamshaErrorException((RamshaResultStatus)400, "Invalid setting group name.");
+        if (await definitions.FindGroupAsync(groupName) is null)
+            throw new RamshaErrorException((RamshaResultStatus)404, "Setting group not found.");
+    }
+
+    public Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey)
+        => GetAllAsync(providerName, providerKey, null);
+
+    public async Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey, string? groupName)
     {
         var scope = await Scope(providerName, providerKey);
+        if (groupName is not null) await RequireGroup(groupName);
+        var selected = groupName is null ? await definitions.GetAllAsync() : await definitions.GetByGroupAsync(groupName);
         var result = new List<SettingValueDto>();
-        foreach (var definition in await definitions.GetAllAsync())
+        foreach (var definition in selected.Where(d => CanRead(d, providerName, scope.Admin)))
         {
-            if (definition.Providers.Count > 0 && !definition.Providers.Contains(providerName)) continue;
-            if (!scope.Admin && (!definition.IsUserEditable || definition.IsEncrypted)) continue;
-            result.Add(new(definition.Name, definition.IsEncrypted ? null
-                : await manager.GetValueAsync(definition.Name, providerName, scope.Key)) { IsSecret = definition.IsEncrypted });
+            // Exact-scope presence is independent from defaults; secrets never need to be decrypted here.
+            var stored = definition.IsEncrypted ? null : await scope.Resolver.GetValueAsync(definition, scope.Key);
+            var hasOverride = definition.IsEncrypted
+                ? await scope.Resolver.HasValueAsync(definition, scope.Key) : stored is not null;
+            result.Add(new(definition.Name, definition.IsEncrypted ? null : stored ?? definition.DefaultValue)
+            {
+                IsSecret = definition.IsEncrypted, GroupName = definition.GroupName, HasOverride = hasOverride
+            });
         }
         return result;
+    }
+
+    public async Task<List<SettingGroupDto>> GetGroupsAsync(string providerName, string? providerKey)
+    {
+        var scope = await Scope(providerName, providerKey);
+        var all = await definitions.GetAllAsync();
+        var result = new List<SettingGroupDto>();
+        foreach (var group in await definitions.GetGroupsAsync())
+        {
+            var count = all.Count(d => d.GroupName == group.Name && CanRead(d, providerName, scope.Admin));
+            // Do not disclose groups that only contain settings the caller cannot access.
+            if (count > 0) result.Add(new(group.Name, group.DisplayName, group.Description, count));
+        }
+        return result;
+    }
+
+    public async Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey)
+    {
+        var scope = await Scope(providerName, providerKey);
+        await RequireGroup(groupName);
+        return (await definitions.GetByGroupAsync(groupName)).Where(d => CanRead(d, providerName, scope.Admin))
+            .Select(d => new SettingDefinitionDto(d.Name, d.GroupName, d.ValueType.FullName ?? d.ValueType.Name,
+                d.IsEncrypted ? null : d.DefaultValue, d.Description, d.IsEncrypted, d.IsVisibleToClients,
+                d.IsUserEditable, d.Providers.ToArray())).ToList();
     }
 
     public async Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey)
