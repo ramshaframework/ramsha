@@ -10,37 +10,32 @@
 المهيأة وRedis إذا كان مزود الكاش لديك يستخدمه). لم يتغير إعداد Identity أو بياناته.
 لا تحتاج إنشاء مستخدمي Identity لتجربة الهويات المحلية أدناه.
 
-وضع التجربة **معطل افتراضياً**، ولا يتفعّل خارج Development حتى لو وضعت Enabled=true.
-ولتشغيله، اضبط متغيرات البيئة في نفس نافذة التشغيل، ولا تحفظ المفتاح في Git:
+التجربة **جاهزة ومفعّلة في Development** بمفتاح تجريبي ثابت ومتطابق مع ملف الطلبات.
+لا تحتاج PowerShell أو متغيرات بيئة أو User Secrets أو نسخ مفتاح.
 
-PowerShell:
+1. جهّز/طبّق migrations على `AppDbContext` كما في القسم أدناه.
+2. في Visual Studio اختر **SimpleAppDemo** مشروع التشغيل، واختر profile **http** ثم شغّله.
+3. افتح `SimpleAppDemo/SettingsDemo.http` واضغط **Send Request** على الطلبات بالترتيب.
 
-```powershell
-$env:SettingsDemo__Enabled = "true"
-$env:SettingsDemo__Key = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
-$env:SettingsDemo__Key # انسخه إلى متغير demoKey في ملف الطلبات عند الحاجة
-# غيّر الاتصال إذا كان PostgreSQL عندك مختلفاً:
-# $env:ConnectionStrings__Default = "Host=localhost;Database=SimpleAppDemo;Username=postgres;Password=..."
-dotnet run --project SimpleAppDemo --launch-profile http
+العنوان الجاهز `http://localhost:5149`. أول طلب يقرأ القيم الفعلية كـAlice.
+المفتاح الموجود بالفعل في إعدادات Development وملف الطلبات هو:
+
+```text
+ramsha-settings-local-demo-key-123456789
 ```
 
-Bash:
+**هذا مفتاح عينة عام وليس سراً أو حماية لخادم منشور. استخدم هذا الوضع محلياً فقط،
+ولا تعرض التطبيق على الإنترنت أو شبكة مشتركة وهو مفعّل.** لا تتفعّل مصادقة التجربة
+خارج Development حتى لو وضعت Enabled=true. لم يتغير إعداد مصادقة الإنتاج.
 
-```bash
-export SettingsDemo__Enabled=true
-export SettingsDemo__Key="$(openssl rand -hex 32)"
-# استخدم نفس المتغير في عميل الطلبات، ولا ترسله أو تحفظه في المستودع.
-dotnet run --project SimpleAppDemo --launch-profile http
-```
+إذا كنت قد ضبطت SettingsDemo سابقاً في User Secrets أو متغيرات البيئة، احذف القيم
+القديمة لأنها تتغلب على `appsettings.Development.json`، ثم أعد تشغيل التطبيق.
+إذا اخترت profile **https**، عدّل `baseUrl` في ملف الطلبات إلى `https://localhost:7112`.
 
-العنوان الافتراضي `http://localhost:5149`. استخدمه محلياً فقط، ولا تعرض وضع التجربة
-على الإنترنت أو ترسل المفتاح عبر اتصال غير موثوق. يمكن استخدام profile HTTPS أيضاً
-مع تعديل baseUrl في ملف الطلبات.
-
-أرسل الرأسين مع الطلبات:
+الرأسان موجودان في كل طلب يحتاج هوية؛ لا تحتاج إضافتهما يدوياً:
 
 ```http
-X-Settings-Demo-Key: <المفتاح الذي أنشأته>
+X-Settings-Demo-Key: ramsha-settings-local-demo-key-123456789
 X-Settings-Demo-User: admin
 ```
 
@@ -94,6 +89,5 @@ FROM "Settings" WHERE "Name" = 'Demo.ApiKey';
 اختبارات الرفض الجاهزة: إدارة G كمستخدم عادي=403، تعديل مستخدم آخر=403، نوع قيمة
 غير صحيح=400، provider غير مسموح=400، مفتاح تجربة خاطئ=401.
 
-التعطيل: أوقف التطبيق واحذف متغيرات SettingsDemo__Enabled/SettingsDemo__Key أو اجعل
-Enabled=false. بعد التعطيل/في Production لا تُسجل مصادقة التجربة، وعمليات controller
+التعطيل: اجعل `SettingsDemo:Enabled=false` في إعدادات Development ثم أعد تشغيل التطبيق. بعد التعطيل/في Production لا تُسجل مصادقة التجربة، وعمليات controller
 التشخيص لا تنفذ. قيم التجربة تبقى مخزنة حتى تحذف overrides صراحة؛ لا يوجد تنظيف تدميري تلقائي.

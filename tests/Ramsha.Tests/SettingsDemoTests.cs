@@ -27,7 +27,27 @@ namespace Ramsha.Tests;
 
 public class SettingsDemoTests
 {
-    private const string Key = "test-only-key-at-least-thirty-two-characters";
+    private const string Key = "ramsha-settings-local-demo-key-123456789";
+
+    [Fact]
+    public void Checked_in_demo_configuration_and_requests_work_without_environment_or_secret_setup()
+    {
+        var configuration = DemoConfiguration();
+        Assert.True(configuration.GetValue<bool>("SettingsDemo:Enabled"));
+        Assert.Equal(Key, configuration["SettingsDemo:Key"]);
+        Assert.True(Key.Length >= 32);
+        var requests = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "SettingsDemoFixtures", "SettingsDemo.http"));
+        Assert.Contains("@demoKey = " + Key, requests);
+        Assert.DoesNotContain("$processEnv", requests);
+        var services = new ServiceCollection();
+        services.AddSettingsDemoAuthentication(Environment("Production"), configuration);
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(SettingsDemoAuthenticationHandler));
+        Assert.DoesNotContain(services, d => d.ServiceType == typeof(SettingsDemoFallback));
+    }
+
+    private static IConfiguration DemoConfiguration() => new ConfigurationBuilder()
+        .SetBasePath(Path.Combine(AppContext.BaseDirectory, "SettingsDemoFixtures"))
+        .AddJsonFile("appsettings.Development.json").Build();
 
     [Fact]
     public async Task Demo_definitions_cover_typed_fallback_and_expose_only_safe_values()
@@ -90,7 +110,7 @@ public class SettingsDemoTests
     [Theory]
     [InlineData(null)]
     [InlineData("short")]
-    public void Enabled_demo_requires_a_developer_supplied_strong_key(string? key)
+    public void Enabled_demo_rejects_missing_or_short_keys(string? key)
     {
         Assert.Throws<InvalidOperationException>(() => new ServiceCollection()
             .AddSettingsDemoAuthentication(Environment("Development"), Configuration(true, key)));
@@ -101,7 +121,7 @@ public class SettingsDemoTests
     {
         using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            var configuration = Configuration(true, Key);
+            var configuration = DemoConfiguration();
             var environment = Environment("Development");
             services.AddSingleton(configuration);
             services.AddSingleton(environment);

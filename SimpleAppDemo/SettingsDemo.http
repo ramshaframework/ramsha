@@ -1,6 +1,6 @@
 @baseUrl = http://localhost:5149
-# Read from the environment in VS Code REST Client, or paste your local random key here (never commit it).
-@demoKey = {{$processEnv SettingsDemo__Key}}
+# Public sample credential, for local Development testing ONLY. Matches appsettings.Development.json.
+@demoKey = ramsha-settings-local-demo-key-123456789
 
 # Apply your AppDbContext migrations to the application database before running these requests.
 

@@ -32,6 +32,10 @@
     <Compile Include="../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
+    <None Include="../../SimpleAppDemo/appsettings.Development.json" Link="SettingsDemoFixtures/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../SimpleAppDemo/SettingsDemo.http" Link="SettingsDemoFixtures/SettingsDemo.http" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <Using Include="Xunit" />
   </ItemGroup>
 </Project>

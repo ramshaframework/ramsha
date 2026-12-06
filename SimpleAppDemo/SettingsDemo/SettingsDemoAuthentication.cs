@@ -13,7 +13,7 @@ using Ramsha.SettingsManagement.Application;
 
 namespace SimpleAppDemo.SettingsDemo;
 
-/// <summary>Opt-in local test identities, never registered outside Development. Not a production login mechanism.</summary>
+/// <summary>Local test identities enabled by the demo Development configuration, never registered outside Development. Not a production login mechanism.</summary>
 public static class SettingsDemoAuthentication
 {
     public const string Scheme = "SettingsDemo";
@@ -25,7 +25,7 @@ public static class SettingsDemoAuthentication
     {
         if (!environment.IsDevelopment() || !configuration.GetValue<bool>("SettingsDemo:Enabled")) return services;
         if (configuration["SettingsDemo:Key"] is not { Length: >= 32 })
-            throw new InvalidOperationException("Set SettingsDemo:Key to a random secret of at least 32 characters using environment variables/user-secrets, not appsettings files.");
+            throw new InvalidOperationException("SettingsDemo:Key must contain at least 32 characters. The demo Development configuration includes a public local-only sample key; never use it on a shared or public server.");
         var fallback = new SettingsDemoFallback();
         services.AddSingleton(fallback);
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SettingsDemoAuthenticationHandler>(Scheme, _ => { });

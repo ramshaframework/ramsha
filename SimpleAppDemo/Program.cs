@@ -85,7 +85,8 @@ builder.Services.Configure<RamshaErrorLocalizationOptions>(options =>
     options.ResourceType = typeof(AppResource);
 });
 
-// Explicitly opt-in, Development only, with a developer-supplied random key.
+// Enabled in appsettings.Development.json with a public sample key for local testing only.
+// Never registered outside Development; disable before exposing the demo on a network.
 builder.Services.AddSettingsDemoAuthentication(builder.Environment, builder.Configuration);
 
 var app = builder.Build();
