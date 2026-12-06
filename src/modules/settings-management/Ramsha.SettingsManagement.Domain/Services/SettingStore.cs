@@ -2,8 +2,22 @@ using Ramsha.Settings;
 
 namespace Ramsha.SettingsManagement.Domain;
 
-public class PersistSettingStore(ISettingManagerStore managerStore) : ISettingStore
+public class PersistSettingStore(ISettingManagerStore managerStore) : ISettingStore, IBatchSettingStore
 {
+    public async Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(
+        IReadOnlyList<SettingDefinition> definitions, string providerName, string providerKey)
+    {
+        if (managerStore is IBatchSettingManagerStore batch)
+            return await batch.GetValuesAsync(definitions, providerName, providerKey, includeSecretValues: true);
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var definition in definitions)
+        {
+            var value = await managerStore.GetValueAsync(definition, providerName, providerKey);
+            if (value is not null) values.Add(definition.Name, value);
+        }
+        return values;
+    }
+
     public Task<T?> GetValueAsync<T>(SettingDefinition def, string providerName, string providerKey)
         => managerStore.GetValueAsync<T>(def, providerName, providerKey);
     public Task<object?> GetValueAsync(SettingDefinition def, string providerName, string providerKey)

@@ -1,3 +1,5 @@
+using System.Data.Common;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -506,6 +508,8 @@ public sealed class SettingsTests
     {
         using var database = new Database();
         database.Definitions[0].GroupName = "Module";
+        database.Groups.Add(new("ModuleRoot"));
+        database.Groups.Add(new("Module") { ParentName = "ModuleRoot" });
         using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
             services.AddSingleton(database.Services.GetRequiredService<IPrincipalAccessor>());
@@ -539,6 +543,18 @@ public sealed class SettingsTests
             Assert.Equal(1, json.RootElement.GetArrayLength());
             Assert.False(json.RootElement[0].GetProperty("hasOverride").GetBoolean());
         }
+        using (var response = await client.GetAsync("/api/settings?groupName=ModuleRoot&providerName=G&includeChildren=true"))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("Language", await response.Content.ReadAsStringAsync());
+        }
+        using (var response = await client.GetAsync("/api/settings/groups/ModuleRoot/definitions?providerName=G&includeChildren=true"))
+        {
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            Assert.Contains("Language", await response.Content.ReadAsStringAsync());
+        }
+        using (var response = await client.GetAsync("/api/settings?providerName=G&includeChildren=true"))
+            Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
         using (var response = await client.GetAsync("/api/settings/groups/Missing/definitions?providerName=G"))
             Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         database.SignIn("alice");
@@ -546,6 +562,103 @@ public sealed class SettingsTests
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         using (var response = await client.GetAsync("/api/settings/groups/Module/definitions?providerName=U&providerKey=bob"))
             Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Nested_group_catalog_keeps_visible_ancestors_and_filters_every_descendant_by_scope()
+    {
+        using var database = new Database();
+        database.Groups.Add(new("Tree"));
+        database.Groups.Add(new("Tree.Visible") { ParentName = "Tree" });
+        database.Groups.Add(new("Tree.Secret") { ParentName = "Tree" });
+        database.Definitions[0].GroupName = "Tree.Visible";
+        database.Definitions.Single(d => d.Name == "Secret").GroupName = "Tree.Secret";
+        database.SignIn("alice");
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        var groups = await app.GetGroupsAsync("U", null);
+        Assert.Equal(2, groups.Count);
+        var parent = groups.Single(g => g.Name == "Tree");
+        Assert.Equal(0, parent.SettingCount); Assert.Equal(1, parent.TotalSettingCount);
+        Assert.Equal("Tree", groups.Single(g => g.Name == "Tree.Visible").ParentName);
+        Assert.DoesNotContain(groups, g => g.Name == "Tree.Secret");
+        Assert.Empty(await app.GetAllAsync("U", null, "Tree"));
+        Assert.Equal("Language", Assert.Single(await app.GetAllAsync("U", null, "Tree", true)).Name);
+        Assert.Equal("Language", Assert.Single(await app.GetDefinitionsAsync("Tree", "U", null, true)).Name);
+        await Error(400, () => app.GetAllAsync("U", null, null, true));
+        await Error(403, () => app.GetAllAsync("G", null, "Tree", true));
+        database.SignIn("admin", admin: true);
+        Assert.Equal(2, (await app.GetDefinitionsAsync("Tree", "G", null, true)).Count);
+    }
+
+    [Fact]
+    public async Task Runtime_and_management_group_reads_batch_by_scope_without_cross_scope_values_or_secret_decryption()
+    {
+        var counter = new SettingsReadCounter();
+        using var database = new Database(interceptor: counter);
+        foreach (var definition in database.Definitions.Where(d => d.Name != "Static")) definition.GroupName = "Batch";
+        database.SignIn("alice", admin: true);
+        await database.Manager.SetAsync<string>("Language", "en", "G", null);
+        await database.Manager.SetAsync<string>("Language", "fr", "U", "alice");
+        await database.Manager.SetAsync<string>("Language", "de", "U", "bob");
+        await database.Manager.SetAsync("Number", 0, "G", null);
+        await database.Manager.SetAsync("Flag", false, "G", null);
+        await database.Manager.SetAsync<string>("Secret", "fake-secret", "G", null);
+        var reader = database.Services.GetRequiredService<ISettingGroupReader>();
+        counter.Reads = 0;
+        var values = await reader.GetAsync("Batch");
+        Assert.Equal(2, counter.Reads); // One U query, one G query, not one query per setting.
+        Assert.Equal("fr", values["Language"]); Assert.Equal(0, values["Number"]);
+        Assert.Equal(false, values["Flag"]); Assert.Equal("fake-secret", values["Secret"]);
+        using (var context = database.Open())
+        {
+            var row = await context.Settings.SingleAsync(x => x.Name == "Secret");
+            row.Value = "unreadable-ciphertext";
+            await context.SaveChangesAsync();
+        }
+        counter.Reads = 0;
+        var managed = await database.Services.GetRequiredService<ISettingsService>().GetAllAsync("G", null, "Batch");
+        Assert.Equal(1, counter.Reads);
+        var secret = managed.Single(x => x.Name == "Secret");
+        Assert.True(secret.HasOverride); Assert.True(secret.IsSecret); Assert.Null(secret.Value);
+        // No value cache survives a provider key change.
+        await database.Manager.DeleteAsync("Secret", "G", null);
+        database.SignIn("bob");
+        Assert.Equal("de", (await reader.GetAsync("Batch"))["Language"]);
+    }
+
+    [Fact]
+    public async Task Large_batch_reads_are_chunked_and_do_not_query_inaccessible_settings()
+    {
+        var counter = new SettingsReadCounter();
+        using var database = new Database(interceptor: counter);
+        for (var i = 0; i < 260; i++)
+        {
+            var definition = SettingDefinition.Create("Bulk." + i, i);
+            definition.GroupName = "Bulk";
+            definition.Providers = ["G", "M"];
+            database.Definitions.Add(definition);
+        }
+        database.SignIn("alice");
+        counter.Reads = 0;
+        var values = await database.Services.GetRequiredService<ISettingGroupReader>().GetAsync("Bulk");
+        Assert.Equal(260, values.Count);
+        Assert.Equal(259, values["Bulk.259"]);
+        Assert.Equal(2, counter.Reads); // G chunks of 256 and 4; U is not permitted for these definitions.
+    }
+
+    private sealed class SettingsReadCounter : DbCommandInterceptor
+    {
+        public int Reads { get; set; }
+        private void Count(DbCommand command)
+        {
+            if (command.CommandText.Contains("SELECT", StringComparison.OrdinalIgnoreCase)
+                && command.CommandText.Contains("\"Settings\"", StringComparison.Ordinal)) Reads++;
+        }
+        public override InterceptionResult<DbDataReader> ReaderExecuting(DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result)
+        { Count(command); return result; }
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+            InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+        { Count(command); return ValueTask.FromResult(result); }
     }
 
     public sealed class SettingsAuthentication(IOptionsMonitor<AuthenticationSchemeOptions> options,
@@ -601,14 +714,17 @@ public sealed class SettingsTests
         private readonly SqliteConnection connection = new("Data Source=:memory:");
         private ClaimsPrincipal principal = new();
         public ServiceProvider Services { get; }
+        public List<SettingGroupDefinition> Groups { get; } = [];
+        private readonly DbCommandInterceptor? interceptor;
         public List<SettingDefinition> Definitions { get; } = [
             SettingDefinition.Create("Language", "ar"), SettingDefinition.Create("Flag", true),
             SettingDefinition.Create("Number", 10), SettingDefinition.Create<Dictionary<string, int>>("Object"),
             SettingDefinition.Create<string>("Secret"), SettingDefinition.Create("Static", "static")];
         public ISettingManager Manager => Services.GetRequiredService<ISettingManager>();
         public ISettingManagerStore Store => Services.GetRequiredService<ISettingManagerStore>();
-        public Database(Dictionary<string, string?>? configuration = null)
+        public Database(Dictionary<string, string?>? configuration = null, DbCommandInterceptor? interceptor = null)
         {
+            this.interceptor = interceptor;
             connection.Open();
             Definitions[0].IsUserEditable = true;
             Definitions[0].IsVisibleToClients = true;
@@ -617,13 +733,18 @@ public sealed class SettingsTests
             var definitions = new Mock<ISettingDefinitionStore>();
             definitions.Setup(d => d.FindAsync(It.IsAny<string>())).Returns((string name) => Task.FromResult(Definitions.SingleOrDefault(d => d.Name == name)));
             definitions.Setup(d => d.GetAllAsync()).ReturnsAsync(Definitions);
-            definitions.Setup(d => d.GetGroupsAsync()).ReturnsAsync(() => Definitions.Where(d => d.GroupName is not null)
+            IReadOnlyList<SettingGroupDefinition> Catalog() => Groups.Concat(Definitions.Where(d => d.GroupName is not null)
                 .GroupBy(d => d.GroupName!).Select(g => new SettingGroupDefinition(g.Key)
-                { DisplayName = g.Key + " settings", SettingDefinitions = g.ToList() }).ToArray());
-            definitions.Setup(d => d.FindGroupAsync(It.IsAny<string>())).ReturnsAsync((string name) =>
-                Definitions.Any(d => d.GroupName == name) ? new SettingGroupDefinition(name) : null);
+                { DisplayName = g.Key + " settings", SettingDefinitions = g.ToList() })).DistinctBy(g => g.Name).ToArray();
+            definitions.Setup(d => d.GetGroupsAsync()).ReturnsAsync(() => Catalog());
+            definitions.Setup(d => d.FindGroupAsync(It.IsAny<string>())).ReturnsAsync((string name) => Catalog().SingleOrDefault(g => g.Name == name));
             definitions.Setup(d => d.GetByGroupAsync(It.IsAny<string>())).ReturnsAsync((string name) =>
                 Definitions.Where(d => d.GroupName == name).ToArray());
+            definitions.Setup(d => d.GetByGroupAsync(It.IsAny<string>(), It.IsAny<bool>())).ReturnsAsync((string name, bool includeChildren) =>
+            {
+                var groups = SettingGroupHierarchy.SelectNames(Catalog(), name, includeChildren);
+                return Definitions.Where(d => d.GroupName is not null && groups.Contains(d.GroupName)).ToArray();
+            });
             var user = new Mock<ICurrentUser>();
             user.SetupGet(u => u.Id).Returns(() => principal.FindFirstValue(ClaimTypes.NameIdentifier));
             user.Setup(u => u.IsAuthenticated()).Returns(() => principal.Identity?.IsAuthenticated == true);
@@ -642,7 +763,11 @@ public sealed class SettingsTests
             services.AddSingleton<ICurrentUnitOfWork, CurrentUnitOfWork>();
             services.AddScoped<Ramsha.UnitOfWork.UnitOfWork>();
             services.AddScoped<IUnitOfWorkManager, UnitOfWorkManager>();
-            services.AddDbContext<Context>(o => o.UseSqlite(connection));
+            services.AddDbContext<Context>(o =>
+            {
+                o.UseSqlite(connection);
+                if (interceptor is not null) o.AddInterceptors(interceptor);
+            });
             services.AddTransient<IDbContextProvider<ISettingsManagementDbContext>, ContextProvider>();
             services.AddTransient<ISettingRepository>(sp => new EFSettingRepository { ServiceProvider = sp });
             Services = services.BuildServiceProvider();
@@ -654,7 +779,12 @@ public sealed class SettingsTests
             if (admin) claims.Add(new(SettingsAuthorizationPolicies.ManagementClaim, "true"));
             principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         }
-        public Context Open() => new(new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
+        public Context Open()
+        {
+            var options = new DbContextOptionsBuilder<Context>().UseSqlite(connection);
+            if (interceptor is not null) options.AddInterceptors(interceptor);
+            return new(options.Options);
+        }
         public void Dispose() { Services.Dispose(); connection.Dispose(); }
     }
 

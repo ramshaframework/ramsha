@@ -9,6 +9,16 @@ public class SettingGroupDefinitionBuilder
         _group = group;
     }
 
+    /// <summary>Name is globally unique and is not automatically prefixed by the parent's name.</summary>
+    public SettingGroupDefinitionBuilder Group(string name, Action<SettingGroupDefinitionBuilder> configure)
+    {
+        var child = new SettingGroupDefinition(name) { ParentName = _group.Name };
+        var builder = new SettingGroupDefinitionBuilder(child);
+        configure(builder);
+        _group.Children.Add(child);
+        return builder;
+    }
+
     public SettingGroupDefinitionBuilder DisplayName(string displayName)
     {
         _group.DisplayName = displayName;

@@ -1,6 +1,11 @@
 namespace Ramsha.SettingsManagement.Contracts;
 
-public record SettingGroupDto(string Name, string? DisplayName, string? Description, int SettingCount);
+public record SettingGroupDto(string Name, string? DisplayName, string? Description, int SettingCount)
+{
+    public string? ParentName { get; init; }
+    /// <summary>Authorized settings in this group and all descendants; SettingCount remains direct-only.</summary>
+    public int TotalSettingCount { get; init; }
+}
 
 /// <summary>Authorized definition metadata, not effective runtime values. Secret defaults are always omitted.</summary>
 public record SettingDefinitionDto(

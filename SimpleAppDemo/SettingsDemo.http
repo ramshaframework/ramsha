@@ -184,3 +184,33 @@ X-Settings-Demo-User: admin
 GET {{baseUrl}}/api/settings/groups?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
+
+### 32. Group tree as a flat list with parentName, direct settingCount and subtree totalSettingCount.
+GET {{baseUrl}}/api/settings/groups?providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 33. Direct-only is the default: original five root definitions, not receipt/printing.
+GET {{baseUrl}}/api/settings/groups/SettingsDemo/definitions?providerName=G
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 34. Root plus all descendants: includes Demo.Receipt.Prefix and Demo.Receipt.Printing.Copies.
+GET {{baseUrl}}/api/settings/groups/SettingsDemo/definitions?providerName=G&includeChildren=true
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 35. Batched exact-scope management values for the entire subtree; secrets remain redacted.
+GET {{baseUrl}}/api/settings?groupName=SettingsDemo&providerName=G&includeChildren=true
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 36. Receipt plus printing descendants, not unrelated settings.
+GET {{baseUrl}}/api/settings?groupName=SettingsDemo.Receipt&providerName=U&includeChildren=true
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: alice
+
+### 37. Expected 400: includeChildren requires a groupName for the value list.
+GET {{baseUrl}}/api/settings?providerName=G&includeChildren=true
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin

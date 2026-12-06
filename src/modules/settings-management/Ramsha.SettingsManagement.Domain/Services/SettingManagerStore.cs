@@ -16,7 +16,14 @@ public interface ISettingManagerStore
     Task DeleteAsync(string settingName, string providerName, string? providerKey);
 }
 
-public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector) : ISettingManagerStore
+/// <summary>Optional batch support. Found keys reflect exact-scope presence. Redacted secrets remain present with null values.</summary>
+public interface IBatchSettingManagerStore
+{
+    Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(IReadOnlyList<SettingDefinition> definitions,
+        string providerName, string? providerKey, bool includeSecretValues);
+}
+
+public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector) : ISettingManagerStore, IBatchSettingManagerStore
 {
     // Begin a real UoW even in jobs/direct calls, and join an existing transaction when present.
     private async Task Mutate(Func<Task> action)
@@ -61,6 +68,30 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
     {
         var key = providerKey ?? string.Empty;
         return await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == key) is not null;
+    }
+
+    public async Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(IReadOnlyList<SettingDefinition> definitions,
+        string providerName, string? providerKey, bool includeSecretValues)
+    {
+        var key = providerKey ?? string.Empty;
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        var byName = definitions.ToDictionary(d => d.Name, StringComparer.Ordinal);
+        foreach (var chunk in byName.Keys.Chunk(256))
+        {
+            var rows = await repository.GetListAsync(x => x.ProviderName == providerName && x.ProviderKey == key && chunk.Contains(x.Name));
+            foreach (var row in rows)
+            {
+                var definition = byName[row.Name];
+                // Do not decrypt secrets when invoked by management listings.
+                if (definition.IsEncrypted && !includeSecretValues) values.Add(row.Name, null);
+                else
+                {
+                    var value = Read(definition, row.Value);
+                    if (value is not null) values.Add(row.Name, value);
+                }
+            }
+        }
+        return values;
     }
 
     private object? Read(SettingDefinition definition, string? value)

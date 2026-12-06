@@ -112,3 +112,27 @@ FROM "Settings" WHERE "Name" = 'Demo.ApiKey';
 المجموعة لا تنشئ namespace أو صلاحية جديدة، ولا تُخزّن مع كل صف قيمة.
 الإعدادات غير المحفوظة موجودة في النتائج لأن القائمة تأتي من التعريفات.
 الطلبات 26–31 في `SettingsDemo.http` تغطي هذه الحالات. لا توجد migrations جديدة.
+
+## المجموعات المتداخلة والقراءة الجماعية
+
+الديمو يحتوي شجرة صريحة:
+
+```text
+SettingsDemo
+└── SettingsDemo.Receipt
+    └── SettingsDemo.Receipt.Printing
+```
+
+من Scalar استخدم نفس رأسي التجربة ثم:
+- قائمة المجموعات تعرض `parentName` و`settingCount` للإعدادات المباشرة و`totalSettingCount`
+  للمجموعة وأبنائها، محسوبة بعد فحص الصلاحيات والمزوّدات.
+- `GET /api/settings/groups/SettingsDemo/definitions?providerName=G` يعرض التعريفات المباشرة فقط.
+- أضف `&includeChildren=true` لضم كل المستويات الفرعية.
+- `GET /api/settings?groupName=SettingsDemo&providerName=G&includeChildren=true` يعرض قيم الشجرة
+  للنطاق المطلوب مع حجب السر. لا تزال هذه قراءة إدارية، وليست effective fallback.
+- `groupName=SettingsDemo.Receipt` مع `includeChildren=true` يختار الإيصال والطباعة فقط.
+
+التداخل لا يغيّر أسماء الإعدادات ولا يورّث الصلاحيات أو Providers تلقائياً.
+المزوّدان المدمجان U وG يدعمان القراءة على دفعات؛ المزوّدات القديمة تبقى متوافقة بالقراءة الفردية.
+مسار effective في الديمو يقرأ دفعة أسماء آمنة صريحة ولا يصدّر كل المجموعة أو أسرارها.
+الطلبات 32–37 جاهزة في ملف HTTP. لم تتغير جداول البيانات أو الـmigrations.

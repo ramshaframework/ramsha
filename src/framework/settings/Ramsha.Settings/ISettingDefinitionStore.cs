@@ -18,4 +18,10 @@ public interface ISettingDefinitionStore
 
     async Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name)
         => (await GetAllAsync()).Where(d => d.GroupName == name).ToArray();
+    async Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name, bool includeChildren)
+    {
+        if (!includeChildren) return await GetByGroupAsync(name);
+        var names = SettingGroupHierarchy.SelectNames(await GetGroupsAsync(), name, true);
+        return (await GetAllAsync()).Where(d => d.GroupName is not null && names.Contains(d.GroupName)).ToArray();
+    }
 }

@@ -38,6 +38,7 @@ public class InMemorySettingDefinitionStore : ISettingDefinitionStore
             }
             foreach (var group in context.Groups.Values)
                 group.SettingDefinitions = result.Values.Where(d => d.GroupName == group.Name).ToList();
+            SettingGroupHierarchy.Validate(context.Groups.Values.ToArray());
             return (result, context.Groups);
         }, true);
     }
@@ -51,4 +52,10 @@ public class InMemorySettingDefinitionStore : ISettingDefinitionStore
         => Task.FromResult(catalog.Value.Groups.TryGetValue(name, out var group) ? group : null);
     public Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name)
         => Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values.Where(d => d.GroupName == name).ToArray());
+    public Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name, bool includeChildren)
+    {
+        var names = SettingGroupHierarchy.SelectNames(catalog.Value.Groups.Values.ToArray(), name, includeChildren);
+        return Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values
+            .Where(d => d.GroupName is not null && names.Contains(d.GroupName)).ToArray());
+    }
 }

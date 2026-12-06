@@ -22,7 +22,12 @@ public class SettingDefinitionContext : ISettingDefinitionContext
         var groupBuilder = new SettingGroupDefinitionBuilder(group);
         configure(groupBuilder);
 
-        _groupDefinitions.Add(name, group);
+        void Register(SettingGroupDefinition definition)
+        {
+            _groupDefinitions.Add(definition.Name, definition);
+            foreach (var child in definition.Children) Register(child);
+        }
+        Register(group);
 
         return groupBuilder;
     }

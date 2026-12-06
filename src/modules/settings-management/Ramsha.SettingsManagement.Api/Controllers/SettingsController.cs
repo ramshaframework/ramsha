@@ -22,9 +22,9 @@ public class SettingsController(ISettingsService service) : RamshaApiController
     }
 
     [HttpGet]
-    public Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey, string? groupName = null)
+    public Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey, string? groupName = null, bool includeChildren = false)
     {
-        return service.GetAllAsync(providerName, providerKey, groupName);
+        return service.GetAllAsync(providerName, providerKey, groupName, includeChildren);
     }
 
     [HttpGet("groups")]
@@ -32,8 +32,8 @@ public class SettingsController(ISettingsService service) : RamshaApiController
         => service.GetGroupsAsync(providerName, providerKey);
 
     [HttpGet("groups/{groupName}/definitions")]
-    public Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey)
-        => service.GetDefinitionsAsync(groupName, providerName, providerKey);
+    public Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey, bool includeChildren = false)
+        => service.GetDefinitionsAsync(groupName, providerName, providerKey, includeChildren);
 
     [HttpGet("{settingName}")]
     public Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey)

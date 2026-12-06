@@ -5,17 +5,19 @@ namespace Ramsha.Settings;
 public interface ISettingGroupReader
 {
     Task<IReadOnlyDictionary<string, object?>> GetAsync(string groupName);
+    Task<IReadOnlyDictionary<string, object?>> GetAsync(string groupName, bool includeChildren)
+        => !includeChildren ? GetAsync(groupName) : throw new NotSupportedException("This group reader does not support descendants.");
 }
 
 public class SettingGroupReader(ISettingDefinitionStore definitions, ISettingResolver resolver) : ISettingGroupReader
 {
-    public async Task<IReadOnlyDictionary<string, object?>> GetAsync(string groupName)
+    public Task<IReadOnlyDictionary<string, object?>> GetAsync(string groupName) => GetAsync(groupName, false);
+
+    public async Task<IReadOnlyDictionary<string, object?>> GetAsync(string groupName, bool includeChildren)
     {
         if (await definitions.FindGroupAsync(groupName) is null)
             throw new KeyNotFoundException($"Setting group '{groupName}' was not found.");
-        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var definition in await definitions.GetByGroupAsync(groupName))
-            values.Add(definition.Name, await resolver.ResolveAsync<object>(definition.Name));
-        return values;
+        var selected = includeChildren ? await definitions.GetByGroupAsync(groupName, true) : await definitions.GetByGroupAsync(groupName);
+        return await resolver.ResolveManyAsync(selected.Select(d => d.Name));
     }
 }

@@ -22,13 +22,16 @@ public class SettingsDemoController(IHostEnvironment environment, IConfiguration
     public async Task<IActionResult> Effective()
     {
         if (!Enabled) return NotFound();
+        // Explicit safe names only: do not export the full group (which includes an encrypted secret).
+        var values = await resolver.ResolveManyAsync([DemoSettings.Language, DemoSettings.PageSize,
+            DemoSettings.NotificationsEnabled, DemoSettings.Title]);
         return Ok(new
         {
             userId = user.Id,
-            language = await resolver.ResolveAsync<string>(DemoSettings.Language),
-            pageSize = await resolver.ResolveAsync<int>(DemoSettings.PageSize),
-            notificationsEnabled = await resolver.ResolveAsync<bool>(DemoSettings.NotificationsEnabled),
-            title = await resolver.ResolveAsync<string>(DemoSettings.Title)
+            language = values[DemoSettings.Language],
+            pageSize = values[DemoSettings.PageSize],
+            notificationsEnabled = values[DemoSettings.NotificationsEnabled],
+            title = values[DemoSettings.Title]
         });
     }
 

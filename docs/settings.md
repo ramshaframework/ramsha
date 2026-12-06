@@ -251,3 +251,85 @@ were added. A future dynamic implementation can merge persisted definitions and 
 contract. It must explicitly validate allowed value types/security flags/provider names, define name
 collision/precedence rules (do not silently override static security policy), and manage cache invalidation.
 Adding a definition dynamically does not create business behavior without code/rules that consume it.
+
+## Explicit nested groups and batch resolution
+
+Nested groups are definition-only hierarchy. Setting names remain globally unique and stored values
+remain independent. No database/model/migration changes are required:
+
+```csharp
+context.Group("Pos", pos =>
+{
+    pos.DisplayName("Point of sale");
+    pos.Group("Pos.Sales", sales =>
+    {
+        sales.Setting("Pos.Sales.MaxDiscountPercent", 100m);
+        sales.Setting("Pos.Sales.AllowPriceOverride", true);
+    });
+    pos.Group("Pos.Receipt", receipt => receipt.Setting("Pos.Receipt.AutoPrint", true));
+});
+```
+
+`Group` on a builder records an explicit `ParentName`. Pass the child's **full stable name**;
+no parent prefix is automatically added, and dots never create a relationship. Parent links must
+reference existing groups; duplicate names, missing parents, self-parenting and cycles are rejected.
+The same graph validation is reusable through `SettingGroupHierarchy` by replacement definition stores.
+Group `.Providers(...)` still affects only currently defined **direct settings**, never descendants.
+There is no implicit inheritance of provider restrictions, client visibility or permissions.
+
+`GetByGroupAsync(name, includeChildren)` and `ISettingGroupReader.GetAsync(name, includeChildren)`
+include descendants only when explicitly requested; old signatures remain direct-only. Configuration
+lookup still uses the setting's direct `GroupName`, not its ancestor path; moving a setting changes
+that Configuration path, not its stable storage name.
+
+HTTP catalogs remain a flat list for compatibility, adding `parentName` and `totalSettingCount`.
+`settingCount` counts direct accessible settings; `totalSettingCount` counts accessible settings across
+the subtree. A parent with no direct accessible settings is included when an accessible descendant
+exists, allowing clients to reconstruct the tree. Inaccessible sibling branches remain hidden.
+
+Both grouped list and definition endpoints accept `includeChildren=false` by default:
+
+```http
+GET /api/settings?groupName=Pos&providerName=G&includeChildren=true
+GET /api/settings/groups/Pos/definitions?providerName=G&includeChildren=true
+```
+
+`includeChildren=true` on the value list without `groupName` returns 400. Each descendant is still
+filtered by scope authorization and its own flags/allowlist. Group selection never grants permission.
+
+### Efficient runtime reads
+
+```csharp
+var allPos = await groupReader.GetAsync("Pos", includeChildren: true);
+var selected = await resolver.ResolveManyAsync(new[]
+{
+    "Pos.Sales.MaxDiscountPercent", "Pos.Receipt.AutoPrint"
+});
+```
+
+`ISettingResolver.ResolveManyAsync` processes the existing provider chain in order, passing only
+unresolved definitions permitted for each provider. False, zero, empty string and found-null values
+retain presence semantics. Unknown names produce null, matching individual object reads; an empty
+selection performs no provider reads. There is no new cross-request/scope cache or snapshot transaction.
+A group result is convenient for typed ERP snapshot readers, not a promise of transactionally frozen
+configuration while other requests write. No generic framework reflection-to-options binder is added.
+
+Optional batch contracts preserve custom integrations:
+- `IBatchSettingValueResolver`: runtime value provider optimization; return only found keys. A key
+  present with null is found and stops fallback. Unrequested/disallowed keys are ignored by the resolver.
+- `IBatchSettingStore`: exact provider/key reads, no defaults or cross-provider fallback.
+- `IBatchSettingManagerStore`: exact-scope persistence reads with explicit secret-value inclusion.
+- `IBatchSettingManagerResolver`: management list optimization; secrets must be redacted.
+
+The built-in U/G runtime resolvers and persisted store use one SELECT per provider/key per chunk of up
+to 256 requested names. Anonymous U requests perform no user query. SQL queries constrain names,
+provider and normalized key; unrelated groups/users are not fetched. Built-in management listings also
+batch authorized definitions, preserving secret presence without decryption. Runtime reads may decrypt
+secrets and are trusted server-only APIs; never expose an entire runtime group dictionary to clients.
+
+Legacy resolvers/stores/top-level resolvers continue through single-read compatibility paths; no
+Task.WhenAll is used against shared EF contexts. Subclasses of the built-in U/G runtime/management
+resolvers fall back to their individual virtual reads to avoid bypassing custom overrides; they may
+override the batch method explicitly to optimize their own implementation. Custom ERP providers can
+opt into batching without changes to group APIs. Defaults/Configuration remain inexpensive individual
+in-memory reads, and bulk resolution does not make a whole subtree a single serialized value.

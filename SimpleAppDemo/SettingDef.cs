@@ -19,6 +19,17 @@ public class SettingDef : ISettingDefinitionProvider
             group.Setting(DemoSettings.NotificationsEnabled, true).ExposeToClient().UserEditable();
             group.Setting(DemoSettings.Title, "Title from definition");
             group.Setting<string>(DemoSettings.ApiKey).Encrypt().Providers(["G"]);
+
+            group.Group("SettingsDemo.Receipt", receipt =>
+            {
+                receipt.DisplayName("Receipt");
+                receipt.Setting("Demo.Receipt.Prefix", "POS").UserEditable();
+                receipt.Group("SettingsDemo.Receipt.Printing", printing =>
+                {
+                    printing.DisplayName("Printing");
+                    printing.Setting("Demo.Receipt.Printing.Copies", 1).UserEditable();
+                });
+            });
         });
 
         context.Group("MyGroup", g =>
