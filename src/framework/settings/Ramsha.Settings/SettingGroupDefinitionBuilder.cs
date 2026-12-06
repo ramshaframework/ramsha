@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Settings;
 
 public class SettingGroupDefinitionBuilder
@@ -22,6 +24,15 @@ public class SettingGroupDefinitionBuilder
     public SettingGroupDefinitionBuilder DisplayName(string displayName)
     {
         _group.DisplayName = displayName;
+        _group.LocalizableDisplayName = null;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder DisplayName(ILocalizableString displayName)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        _group.LocalizableDisplayName = displayName;
+        _group.DisplayName = null;
         return this;
     }
 

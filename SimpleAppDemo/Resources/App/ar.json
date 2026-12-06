@@ -1,4 +1,8 @@
 {
+    "SettingsDemo:DisplayName": "تجربة الإعدادات",
+    "SettingsDemo:Receipt": "الإيصال",
+    "SettingsDemo:Printing": "الطباعة",
+    "SettingsDemo:Language": "اللغة",
     "Invalid":"هناك مشكلة",
     "NotFound":"لم يتم العثور",
 

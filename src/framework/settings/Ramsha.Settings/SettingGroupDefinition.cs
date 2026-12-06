@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Settings;
 
 public class SettingGroupDefinition
@@ -7,6 +9,7 @@ public class SettingGroupDefinition
     public string? ParentName { get; set; }
     internal List<SettingGroupDefinition> Children { get; } = [];
     public string? DisplayName { get; set; }
+    public ILocalizableString? LocalizableDisplayName { get; set; }
     public string? Description { get; set; }
     public List<SettingDefinition> SettingDefinitions { get; set; } = [];
 

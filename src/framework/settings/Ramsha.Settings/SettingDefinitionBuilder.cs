@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Settings;
 
 public class SettingDefinitionBuilder
@@ -7,6 +9,13 @@ public class SettingDefinitionBuilder
     public SettingDefinitionBuilder(SettingDefinition setting)
     {
         _setting = setting;
+    }
+
+    public SettingDefinitionBuilder DisplayName(string displayName)
+    {
+        _setting.DisplayName = displayName;
+        _setting.LocalizableDisplayName = null;
+        return this;
     }
 
     public SettingDefinitionBuilder ExposeToClient(bool expose = true)
@@ -22,6 +31,14 @@ public class SettingDefinitionBuilder
     public SettingDefinitionBuilder UserEditable(bool editable = true)
     {
         _setting.IsUserEditable = editable;
+        return this;
+    }
+
+    public SettingDefinitionBuilder DisplayName(ILocalizableString displayName)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        _setting.LocalizableDisplayName = displayName;
+        _setting.DisplayName = null;
         return this;
     }
 

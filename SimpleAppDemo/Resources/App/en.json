@@ -1,4 +1,8 @@
 {
+    "SettingsDemo:DisplayName": "Settings demo",
+    "SettingsDemo:Receipt": "Receipt",
+    "SettingsDemo:Printing": "Printing",
+    "SettingsDemo:Language": "Language",
     "Invalid":"Invalid request",
     "NotFound":"Not Found",
     "hello": "Hello  From App en",

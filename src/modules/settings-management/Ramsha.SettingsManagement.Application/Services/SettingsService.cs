@@ -117,7 +117,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
             var count = all.Count(d => d.GroupName == group.Name && CanRead(d, providerName, scope.Admin));
             var total = all.Count(d => d.GroupName is not null && subtree.Contains(d.GroupName) && CanRead(d, providerName, scope.Admin));
             // Keep accessible ancestors for tree navigation without disclosing inaccessible branches.
-            if (total > 0) result.Add(new(group.Name, group.DisplayName, group.Description, count)
+            if (total > 0) result.Add(new(group.Name, group.LocalizableDisplayName?.Localize(services) ?? group.DisplayName, group.Description, count)
             { ParentName = group.ParentName, TotalSettingCount = total });
         }
         return result;
@@ -134,7 +134,8 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         return selected.Where(d => CanRead(d, providerName, scope.Admin))
             .Select(d => new SettingDefinitionDto(d.Name, d.GroupName, d.ValueType.FullName ?? d.ValueType.Name,
                 d.IsEncrypted ? null : d.DefaultValue, d.Description, d.IsEncrypted, d.IsVisibleToClients,
-                d.IsUserEditable, d.Providers.ToArray())).ToList();
+                d.IsUserEditable, d.Providers.ToArray())
+            { DisplayName = d.LocalizableDisplayName?.Localize(services) ?? d.DisplayName }).ToList();
     }
 
     public async Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey)

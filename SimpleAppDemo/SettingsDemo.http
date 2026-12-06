@@ -214,3 +214,18 @@ X-Settings-Demo-User: alice
 GET {{baseUrl}}/api/settings?providerName=G&includeChildren=true
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
+
+### 38. Arabic group labels (also applies to nested Receipt/Printing groups).
+GET {{baseUrl}}/api/settings/groups?providerName=G&culture=ar&ui-culture=ar
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 39. English labels for the same stable group identities.
+GET {{baseUrl}}/api/settings/groups?providerName=G&culture=en&ui-culture=en
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin
+
+### 40. Localized setting definition displayName (Demo.Language) without changing values/defaults.
+GET {{baseUrl}}/api/settings/groups/SettingsDemo/definitions?providerName=G&includeChildren=true&culture=ar&ui-culture=ar
+X-Settings-Demo-Key: {{demoKey}}
+X-Settings-Demo-User: admin

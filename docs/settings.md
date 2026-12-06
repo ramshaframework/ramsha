@@ -333,3 +333,42 @@ resolvers fall back to their individual virtual reads to avoid bypassing custom 
 override the batch method explicitly to optimize their own implementation. Custom ERP providers can
 opt into batching without changes to group APIs. Defaults/Configuration remain inexpensive individual
 in-memory reads, and bulk resolution does not make a whole subtree a single serialized value.
+
+## Localizable display names
+
+Both setting and group builders accept plain strings (unchanged) or deferred text from the lightweight
+`Ramsha.Localization.Abstractions` contract:
+
+```csharp
+using Ramsha.Localization.Abstractions;
+
+context.Group("Pos", pos =>
+{
+    pos.DisplayName(LocalizableString.Create<PosResource>("Settings:Pos"));
+    pos.Group("Pos.Sales", sales =>
+    {
+        sales.DisplayName(LocalizableString.Create<PosResource>("Settings:Pos:Sales"));
+        sales.Setting("Pos.Sales.MaxDiscountPercent", 100m)
+            .DisplayName(LocalizableString.Create<PosResource>("Settings:Pos:Sales:MaxDiscountPercent"));
+    });
+});
+```
+
+Define keys in the resource's normal ar/en JSON files and register the resource through existing
+localization configuration. Text is resolved using `IStringLocalizerFactory` and the current UI culture
+when management DTOs are created, **not during singleton definition discovery**. Parent/subgroup names
+are localized independently. Existing `DisplayName("literal")` calls still work. Calling one builder
+overload after the other replaces the previous mode.
+
+Group `displayName` remains a string/null in HTTP responses; setting definition DTOs additionally expose
+`displayName` as a string/null. Resource types and deferred text objects are not serialized to clients.
+The existing string `DisplayName` properties remain compatible; deferred text is stored separately in
+`LocalizableDisplayName`, which takes priority when set directly. No localized text is written back to
+cached definitions, setting names, group identities, values, provider keys or database rows.
+
+Missing translation keys return the key through the normal localizer fallback. Without any localization
+factory, the key is returned as well, so definitions remain usable in non-localized hosts. A host using
+localization must register its referenced resource correctly. This feature adds only the localization
+abstractions dependency to Settings, not Translations/EF/MVC or a database requirement. Description
+behavior remains unchanged. Dynamic translations are observed through the host's existing localizer
+and cache invalidation path; no separate settings-label cache is introduced.
