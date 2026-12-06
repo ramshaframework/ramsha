@@ -88,27 +88,35 @@ provider-scoped invalidation; do not cache a user's resolved values globally.
 
 ## Building without an additional Data Protection NuGet package
 
-The Data Protection adapter and its registration live in
-`Ramsha.SettingsManagement.Persistence`. Domain retains only
-`ISettingValueProtector`; API does not reference the settings Domain project or
-register the adapter.
+The Data Protection adapter and its registration live in the dedicated
+`Ramsha.SettingsManagement.AspNetCore` integration layer:
 
-**Temporary blocked-NuGet workaround:** Persistence uses
-`<FrameworkReference Include="Microsoft.AspNetCore.App" />` instead of a new
-Data Protection NuGet package. When NuGet access is restored, replace the broad
-shared-framework reference with the appropriate standalone cryptography package
-and reassess the implementation's infrastructure placement. Keep domain logic
-independent of ASP.NET Core. Preserve the ciphertext prefix, protection purpose,
-stable application name and key ring so moving the adapter does not invalidate
-secrets. This workaround does not disable or weaken encryption.
+```text
+SettingsManagement.AspNetCore → SettingsManagement.Domain
+SettingsManagement.AspNetCore → Ramsha.AspNetCore
+```
 
-Builds using the default persistence adapter require the ASP.NET Core 10 targeting
-pack (normally included with the matching SDK), and framework-dependent hosts,
-including workers using it, need the ASP.NET Core shared runtime. This does not
-eliminate the application's other NuGet dependencies. The persistence module
-registers the adapter automatically, so ERP needs no extra registration. Custom
-persistence/infrastructure hosts may supply their own `ISettingValueProtector`;
-registering Domain alone intentionally does not select an implementation.
+`SettingsManagementAspNetCoreModule` depends on `SettingsManagementDomainModule`
+and `AspNetCoreModule`; it registers the default `ISettingValueProtector` adapter.
+The full `SettingsManagementModule` includes it automatically, so ERP needs no extra
+adapter registration. This layer has no dependency on MVC, API or EF persistence.
+Domain contains only the protection contract. API does not reference the settings
+Domain project, and neither Domain nor Persistence registers Data Protection or
+has an ASP.NET Core FrameworkReference.
+
+The integration layer reuses `Ramsha.AspNetCore`'s existing ASP.NET Core dependency;
+there is no new Data Protection NuGet package or added shared-framework reference
+in Domain/Persistence. **TODO when NuGet access is restored:** reassess standalone
+cryptography package integration while keeping domain logic independent of hosting.
+Preserve the ciphertext prefix, protection purpose, stable application name and
+key ring so implementation moves do not invalidate existing secrets. This workaround
+does not disable or weaken encryption.
+
+Builds using the ASP.NET Core adapter require the matching ASP.NET Core targeting
+pack, and framework-dependent hosts using it need the shared runtime. Other NuGet
+dependencies still need to be available. Domain/persistence-only workers can either
+include `SettingsManagementAspNetCoreModule` for the default adapter (without MVC)
+or supply their own infrastructure implementation of `ISettingValueProtector`.
 
 ## Secrets and client settings
 

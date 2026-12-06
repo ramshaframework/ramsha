@@ -26,6 +26,7 @@ using Ramsha.Security.Claims;
 using Ramsha.Security.Users;
 using Ramsha.Settings;
 using Ramsha.SettingsManagement.Application;
+using Ramsha.SettingsManagement.AspNetCore;
 using Ramsha.SettingsManagement.Contracts;
 using Ramsha.SettingsManagement.Domain;
 using Ramsha.SettingsManagement.Persistence;
@@ -37,11 +38,13 @@ namespace Ramsha.Tests;
 public sealed class SettingsTests
 {
     [Fact]
-    public void Domain_has_only_the_contract_and_persistence_supplies_protection()
+    public void Protection_is_owned_by_the_AspNetCore_layer_not_domain_api_or_persistence()
     {
         Assert.DoesNotContain(typeof(ISettingValueProtector).Assembly.GetReferencedAssemblies(),
             assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
-        Assert.Equal(typeof(EFSettingRepository).Assembly, typeof(SettingValueProtector).Assembly);
+        Assert.DoesNotContain(typeof(EFSettingRepository).Assembly.GetReferencedAssemblies(),
+            assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
+        Assert.Equal(typeof(SettingsManagementAspNetCoreModule).Assembly, typeof(SettingValueProtector).Assembly);
         Assert.DoesNotContain(typeof(SettingsController).Assembly.GetReferencedAssemblies(),
             assembly => assembly.Name == typeof(ISettingValueProtector).Assembly.GetName().Name);
         var services = new ServiceCollection();
@@ -49,6 +52,9 @@ public sealed class SettingsTests
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
         Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector));
         services.AddSettingsManagementPersistenceServices();
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector));
+        services.AddSettingsManagementAspNetCoreServices();
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
         Assert.Contains(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector)
             && descriptor.ImplementationType == typeof(SettingValueProtector));
