@@ -59,11 +59,11 @@ builder.Services.Configure<RamshaPermissionOptions>(options =>
 //     options.Discovery.IncludeAssembly(typeof(Program).Assembly);
 // });
 
-builder.Services.AddRamshaDbContext<AppDbContext>(options => options.AddDefaultRepositories(true));
-// Keep settings experiments out of the application's existing Settings table.
-if (builder.Environment.IsDevelopment() && builder.Configuration.GetValue<bool>("SettingsDemo:Enabled"))
-    builder.Services.AddRamshaDbContext<DemoSettingsDbContext>(options =>
-        options.ReplaceDbContext<ISettingsManagementDbContext>());
+builder.Services.AddRamshaDbContext<AppDbContext>(options =>
+{
+    options.AddDefaultRepositories(true);
+    options.ReplaceDbContext<ISettingsManagementDbContext>();
+});
 
 builder.Services.Configure<RamshaLocalizationOptions>(options =>
 {

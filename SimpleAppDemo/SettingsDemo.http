@@ -2,17 +2,14 @@
 # Read from the environment in VS Code REST Client, or paste your local random key here (never commit it).
 @demoKey = {{$processEnv SettingsDemo__Key}}
 
-### 1. Create ONLY the isolated settings demo DB (requires an empty DB / create-database privileges).
-POST {{baseUrl}}/api/demo/settings/database
-X-Settings-Demo-Key: {{demoKey}}
-X-Settings-Demo-User: admin
+# Apply your AppDbContext migrations to the application database before running these requests.
 
-### 2. Effective values: ar, 50 (configuration overrides default 25), true, title from configuration.
+### 1. Effective values: ar, 50 (configuration overrides default 25), true, title from configuration.
 GET {{baseUrl}}/api/demo/settings/effective
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
 
-### 3. Global override (applies to every user with no U override).
+### 2. Global override (applies to every user with no U override).
 POST {{baseUrl}}/api/settings/Demo.Language
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -20,7 +17,7 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":"en"}
 
-### 4. Alice sets only her own override (providerKey omitted = current user).
+### 3. Alice sets only her own override (providerKey omitted = current user).
 POST {{baseUrl}}/api/settings/Demo.Language
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -28,17 +25,17 @@ X-Settings-Demo-User: alice
 
 {"providerName":"U","settingValue":"fr"}
 
-### 5. Alice sees fr.
+### 4. Alice sees fr.
 GET {{baseUrl}}/api/demo/settings/effective
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
 
-### 6. Bob still sees en.
+### 5. Bob still sees en.
 GET {{baseUrl}}/api/demo/settings/effective
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: bob
 
-### 7. Zero is a value, not a missing override.
+### 6. Zero is a value, not a missing override.
 POST {{baseUrl}}/api/settings/Demo.PageSize
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -46,7 +43,7 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":0}
 
-### 8. False is a value, not a missing override.
+### 7. False is a value, not a missing override.
 POST {{baseUrl}}/api/settings/Demo.NotificationsEnabled
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -54,17 +51,17 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":false}
 
-### 9. Bob now sees pageSize=0 and notificationsEnabled=false.
+### 8. Bob now sees pageSize=0 and notificationsEnabled=false.
 GET {{baseUrl}}/api/demo/settings/effective
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: bob
 
-### 10. Only Alice's self-editable U settings (not secrets / global settings).
+### 9. Only Alice's self-editable U settings (not secrets / global settings).
 GET {{baseUrl}}/api/settings?providerName=U
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
 
-### 11. Save a FAKE secret for encryption testing only.
+### 10. Save a FAKE secret for encryption testing only.
 POST {{baseUrl}}/api/settings/Demo.ApiKey
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -72,31 +69,31 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":"fake-demo-key-not-a-real-credential"}
 
-### 12. Management never returns plaintext (may be 204 for a null response).
+### 11. Management never returns plaintext (may be 204 for a null response).
 GET {{baseUrl}}/api/settings/Demo.ApiKey?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 13. Proves runtime decryption without disclosing the secret: configured=true.
+### 12. Proves runtime decryption without disclosing the secret: configured=true.
 GET {{baseUrl}}/api/demo/settings/secret-status
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 14. Global list: ApiKey is redacted and isSecret=true.
+### 13. Global list: ApiKey is redacted and isSecret=true.
 GET {{baseUrl}}/api/settings?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 15. Public projection: extraProperties.settings contains only explicitly public demo settings.
+### 14. Public projection: extraProperties.settings contains only explicitly public demo settings.
 # Title and ApiKey must not appear there. This also uses the demo's normal language DB/provider.
 GET {{baseUrl}}/api/configuration
 
-### 16. Expected 403: Alice cannot manage global values.
+### 15. Expected 403: Alice cannot manage global values.
 GET {{baseUrl}}/api/settings?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
 
-### 17. Expected 403: Alice cannot edit Bob's scope.
+### 16. Expected 403: Alice cannot edit Bob's scope.
 POST {{baseUrl}}/api/settings/Demo.Language
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -104,7 +101,7 @@ X-Settings-Demo-User: alice
 
 {"providerName":"U","providerKey":"settings-demo-bob","settingValue":"de"}
 
-### 18. Expected 400: wrong CLR type.
+### 17. Expected 400: wrong CLR type.
 POST {{baseUrl}}/api/settings/Demo.PageSize
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -112,7 +109,7 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":"not-a-number"}
 
-### 19. Expected 400: the existing TestOption is restricted to M, not writable under G.
+### 18. Expected 400: the existing TestOption is restricted to M, not writable under G.
 POST {{baseUrl}}/api/settings/TestOption
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -120,27 +117,27 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":"not-allowed"}
 
-### 20. Expected 401: invalid developer key.
+### 19. Expected 401: invalid developer key.
 GET {{baseUrl}}/api/demo/settings/effective
 X-Settings-Demo-Key: wrong-key
 X-Settings-Demo-User: admin
 
-### 21. Restore Alice to the global language (en).
+### 20. Restore Alice to the global language (en).
 DELETE {{baseUrl}}/api/settings/Demo.Language?providerName=U
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: alice
 
-### 22. Restore global language to its definition default (ar).
+### 21. Restore global language to its definition default (ar).
 DELETE {{baseUrl}}/api/settings/Demo.Language?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 23. Restore page size to configuration (50).
+### 22. Restore page size to configuration (50).
 DELETE {{baseUrl}}/api/settings/Demo.PageSize?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 24. JSON null also deletes an exact override. Notifications return to true.
+### 23. JSON null also deletes an exact override. Notifications return to true.
 POST {{baseUrl}}/api/settings/Demo.NotificationsEnabled
 Content-Type: application/json
 X-Settings-Demo-Key: {{demoKey}}
@@ -148,12 +145,12 @@ X-Settings-Demo-User: admin
 
 {"providerName":"G","settingValue":null}
 
-### 25. Remove the fake secret.
+### 24. Remove the fake secret.
 DELETE {{baseUrl}}/api/settings/Demo.ApiKey?providerName=G
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin
 
-### 26. configured=false after restore.
+### 25. configured=false after restore.
 GET {{baseUrl}}/api/demo/settings/secret-status
 X-Settings-Demo-Key: {{demoKey}}
 X-Settings-Demo-User: admin

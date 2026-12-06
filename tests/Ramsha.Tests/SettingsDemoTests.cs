@@ -20,7 +20,6 @@ using Ramsha.Security.Users;
 using Ramsha.Settings;
 using Ramsha.SettingsManagement.Application;
 using Ramsha.SettingsManagement.Persistence;
-using Ramsha.UnitOfWork.Abstractions;
 using SimpleAppDemo;
 using SimpleAppDemo.SettingsDemo;
 
@@ -60,13 +59,13 @@ public class SettingsDemoTests
     }
 
     [Fact]
-    public async Task Demo_uses_the_isolated_named_context_without_changing_the_framework_default()
+    public async Task Demo_settings_use_the_application_context_and_default_connection()
     {
-        Assert.Equal("SettingsManagement", ConnectionStringAttribute.GetNameOrNull(typeof(DemoSettingsDbContext)));
+        Assert.Null(ConnectionStringAttribute.GetNameOrNull(typeof(AppDbContext)));
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddRamsha(r => r.AddModule<DemoModule>());
         await using var app = builder.Build();
-        Assert.Equal(typeof(DemoSettingsDbContext), app.Services.GetRequiredService<IEfDbContextTypeProvider>()
+        Assert.Equal(typeof(AppDbContext), app.Services.GetRequiredService<IEfDbContextTypeProvider>()
             .GetDbContextType(typeof(ISettingsManagementDbContext)));
     }
 
@@ -74,7 +73,7 @@ public class SettingsDemoTests
     {
         public override void Register(RegisterContext context) => context.DependsOn<SettingsManagementModule>();
         public override void BuildServices(BuildServicesContext context) => context.Services
-            .AddRamshaDbContext<DemoSettingsDbContext>(options => options.ReplaceDbContext<ISettingsManagementDbContext>());
+            .AddRamshaDbContext<AppDbContext>(options => options.ReplaceDbContext<ISettingsManagementDbContext>());
     }
 
     [Theory]
@@ -159,35 +158,14 @@ public class SettingsDemoTests
     [Theory]
     [InlineData("Production", true)]
     [InlineData("Development", false)]
-    public async Task Diagnostic_actions_do_not_read_settings_or_initialize_databases_when_disabled(string environment, bool enabled)
+    public async Task Diagnostic_actions_do_not_read_settings_when_disabled(string environment, bool enabled)
     {
         var resolver = new Mock<ISettingResolver>(MockBehavior.Strict);
-        var work = new Mock<IUnitOfWorkManager>(MockBehavior.Strict);
-        var contexts = new Mock<IDbContextProvider<ISettingsManagementDbContext>>(MockBehavior.Strict);
         var controller = new SettingsDemoController(Environment(environment), Configuration(enabled, Key), resolver.Object,
-            Mock.Of<ICurrentUser>(), work.Object, contexts.Object);
+            Mock.Of<ICurrentUser>());
         Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(await controller.Effective());
         Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(await controller.SecretStatus());
-        Assert.IsType<Microsoft.AspNetCore.Mvc.NotFoundResult>(await controller.InitializeDatabase());
-        resolver.VerifyNoOtherCalls(); work.VerifyNoOtherCalls(); contexts.VerifyNoOtherCalls();
-    }
-
-    [Theory]
-    [InlineData(null, null)]
-    [InlineData("Host=localhost;Database=Main", "Host=localhost;Database=Main")]
-    [InlineData("Host=localhost", "Host=localhost;Database=Main")]
-    public async Task Initializer_refuses_missing_or_application_database_before_opening_a_context(string? settings, string? application)
-    {
-        var configuration = new ConfigurationBuilder().AddConfiguration(Configuration(true, Key)).AddInMemoryCollection(new Dictionary<string, string?>
-        {
-            ["ConnectionStrings:SettingsManagement"] = settings, ["ConnectionStrings:Default"] = application
-        }).Build();
-        var work = new Mock<IUnitOfWorkManager>(MockBehavior.Strict);
-        var contexts = new Mock<IDbContextProvider<ISettingsManagementDbContext>>(MockBehavior.Strict);
-        var controller = new SettingsDemoController(Environment("Development"), configuration,
-            Mock.Of<ISettingResolver>(), Mock.Of<ICurrentUser>(), work.Object, contexts.Object);
-        Assert.IsType<Microsoft.AspNetCore.Mvc.BadRequestObjectResult>(await controller.InitializeDatabase());
-        work.VerifyNoOtherCalls(); contexts.VerifyNoOtherCalls();
+        resolver.VerifyNoOtherCalls();
     }
 
     private static IHostEnvironment Environment(string name)

@@ -2,7 +2,7 @@
 
 الملف `SettingsDemo.http` فيه طلبات جاهزة بالترتيب، وتستخدم **واجهات Ramsha الحقيقية**
 `/api/settings` للحفظ والقراءة والحذف. المسارات الإضافية تحت `/api/demo/settings`
-لتهيئة قاعدة التجربة ومشاهدة القيم الفعلية فقط، وليست بديلاً عن إدارة الإعدادات.
+لمشاهدة القيم الفعلية فقط، وليست بديلاً عن إدارة الإعدادات.
 
 ## التشغيل
 
@@ -20,7 +20,7 @@ $env:SettingsDemo__Enabled = "true"
 $env:SettingsDemo__Key = ([guid]::NewGuid().ToString("N") + [guid]::NewGuid().ToString("N"))
 $env:SettingsDemo__Key # انسخه إلى متغير demoKey في ملف الطلبات عند الحاجة
 # غيّر الاتصال إذا كان PostgreSQL عندك مختلفاً:
-# $env:ConnectionStrings__SettingsManagement = "Host=localhost;Database=SimpleAppDemoSettings;Username=postgres;Password=..."
+# $env:ConnectionStrings__Default = "Host=localhost;Database=SimpleAppDemo;Username=postgres;Password=..."
 dotnet run --project SimpleAppDemo --launch-profile http
 ```
 
@@ -50,23 +50,18 @@ X-Settings-Demo-User: admin
 نقطة وصول عامة لإنشاء أدمن أو تعديل صلاحيات Identity. يُرفض المفتاح على مسارات خارج
 Settings وconfiguration. الطلبات بدون رأس التجربة تبقى على آلية تسجيل الدخول الأصلية.
 
-## قاعدة التجربة
+## قاعدة البيانات والـmigrations
 
-في `appsettings.Development.json` اتصال مستقل باسم `SettingsManagement` إلى قاعدة
-`SimpleAppDemoSettings`، حتى لا نعدل جدول Settings القديم الموجود في قاعدة التطبيق. عند تفعيل التجربة يستبدل
-`DemoSettingsDbContext` سياق Settings فقط، واسم الاتصال مثبت على النوع الفعلي للسياق.
-قبل بقية الطلبات نفّذ:
+Settings تستخدم **`AppDbContext` نفسه وقاعدة بيانات التطبيق** عبر اتصال `Default`.
+السياق ينفذ `ISettingsManagementDbContext` ويعرض `DbSet<Setting>`، والتسجيل يستبدل
+سياق الموديول بـ`AppDbContext` دائماً، وليس فقط عند تفعيل وضع التجربة.
+لا يوجد سياق/اتصال مستقل لـSettings ولا endpoint لإنشاء قاعدة البيانات.
 
-```http
-POST /api/demo/settings/database
-```
-
-بهويّة admin والمفتاح. ينشئ مخطط Settings الحالي في **قاعدة فارغة مستقلة** عبر
-EnsureCreated؛ يلزم مستخدم PostgreSQL لديه صلاحية إنشائها، أو أن تنشئ قاعدة فارغة أولاً.
-يرفض initializer استخدام اسم قاعدة التطبيق الرئيسية. لا يحذف قواعد أو بيانات، ولا ينفذ
-migrations تلقائية. إذا كانت قاعدة التجربة تحتوي مخططاً قديماً، استخدم قاعدة تجربة جديدة
-فارغة أو طبّق migration صريحاً؛ لا يُعد EnsureCreated أداة ترقية. لا تغيّر قاعدة قائمة
-بغرض هذه التجربة. الطلب الأول قد ينشئ قاعدة بيانات؛ لا تنفذه إلا على قاعدة التجربة.
+**أنشئ وطبّق الـmigration بنفسك قبل إرسال الطلبات**، مع تحديد `--context AppDbContext`.
+جدول Settings القديم يحتاج تحديث النموذج الحالي بما فيه `ConcurrencyStamp` وتطبيع
+`ProviderKey` إلى سلسلة فارغة للنطاق العام والفهرس الفريد على Name/ProviderName/ProviderKey.
+راجع الـmigration والبيانات القديمة والتكرارات قبل تطبيقه، وخذ نسخة احتياطية عند الحاجة.
+لم تُضف migration جاهزة ولم يُنفذ `EnsureCreated` أو `Migrate` تلقائياً.
 
 ## الإعدادات والنتائج
 
@@ -88,7 +83,7 @@ migrations تلقائية. إذا كانت قاعدة التجربة تحتوي 
   في SimpleAppDemo، فقاعدة التطبيق وخدمة localization يجب أن تكونا مهيأتين.
 - بعد حفظ ApiKey وهمي، `GET /api/demo/settings/secret-status` كأدمن يعرض configured=true
   عبر القراءة وفك التشفير داخل السيرفر، **ولا يعرض السر**. القراءة الإدارية أيضاً تحجبه.
-- يمكن مشاهدة التشفير مباشرة في قاعدة **التجربة**:
+- يمكن مشاهدة التشفير مباشرة في **قاعدة التطبيق**:
 
 ```sql
 SELECT "Name", "ProviderName", "ProviderKey", "Value"

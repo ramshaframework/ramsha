@@ -22,8 +22,12 @@
     <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj" />
     <ProjectReference Include="../../src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj" />
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
+    <ProjectReference Include="../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="../../SimpleAppDemo/Data/AppDbContext.cs" Link="SettingsDemo/AppDbContext.cs" />
+    <Compile Include="../../SimpleAppDemo/Identity/AppUser.cs" Link="SettingsDemo/AppUser.cs" />
     <Compile Include="../../SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
     <Compile Include="../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
   </ItemGroup>
