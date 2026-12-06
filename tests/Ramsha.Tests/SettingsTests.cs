@@ -45,6 +45,12 @@ public sealed class SettingsTests
         Assert.DoesNotContain(typeof(EFSettingRepository).Assembly.GetReferencedAssemblies(),
             assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
         Assert.Equal(typeof(SettingsManagementAspNetCoreModule).Assembly, typeof(SettingValueProtector).Assembly);
+        var integrationReferences = typeof(SettingsManagementAspNetCoreModule).Assembly.GetReferencedAssemblies().Select(a => a.Name).ToArray();
+        Assert.Contains("Ramsha.SettingsManagement.Domain", integrationReferences);
+        Assert.Contains("Ramsha.AspNetCore", integrationReferences);
+        Assert.DoesNotContain("Ramsha.AspNetCore.Mvc", integrationReferences);
+        Assert.DoesNotContain("Ramsha.SettingsManagement.Api", integrationReferences);
+        Assert.DoesNotContain("Ramsha.SettingsManagement.Persistence", integrationReferences);
         Assert.DoesNotContain(typeof(SettingsController).Assembly.GetReferencedAssemblies(),
             assembly => assembly.Name == typeof(ISettingValueProtector).Assembly.GetName().Name);
         var services = new ServiceCollection();

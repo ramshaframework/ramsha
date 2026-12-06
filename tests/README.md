@@ -106,3 +106,7 @@ restrictions and protected administration reads/writes remain covered.
 JSON replacement and reset, SQLite/UoW persistence and rollback, provider checks,
 self/cross-user management, secret encryption/redaction and explicit client projection.
 See [settings integration and migration requirements](../docs/settings.md).
+
+The dedicated `SettingsManagement.AspNetCore` integration owns the default encryption
+adapter; tests ensure Domain/Persistence do not register it, API does not reference
+the settings Domain, and the full consumer module still resolves it automatically.
