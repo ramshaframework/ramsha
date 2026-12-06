@@ -14,8 +14,6 @@ public static class ServiceCollectionExtensions
         services.AddRamshaDomainManager<ISettingManager, SettingManager>();
 
         services.AddTransient<ISettingManagerStore, SettingManagerStore>();
-        services.AddDataProtection();
-        services.TryAddSingleton<ISettingValueProtector, SettingValueProtector>();
         services.AddTransient<GlobalSettingValueResolver>();
         services.AddTransient<UserSettingValueResolver>();
         services.Configure<RamshaSettingsOptions>(options =>

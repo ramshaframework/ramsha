@@ -88,7 +88,7 @@ provider-scoped invalidation; do not cache a user's resolved values globally.
 
 ## Building without an additional Data Protection NuGet package
 
-Settings Management references Data Protection through
+Only the **Persistence/infrastructure** project references Data Protection through
 `<FrameworkReference Include="Microsoft.AspNetCore.App" />`, not a separate
 `Microsoft.AspNetCore.DataProtection` package. Build machines need the ASP.NET Core
 10 targeting pack (normally installed with the matching .NET SDK). Framework-dependent
@@ -97,6 +97,14 @@ hosts, including worker/console hosts that use this module, need the ASP.NET Cor
 is not an offline package feed and does not eliminate other NuGet dependencies.
 If the targeting pack is missing, install the matching SDK/pack offline rather than
 copying individual DLLs or adding the Data Protection package back.
+
+The Domain project contains only `ISettingValueProtector`: it has no Data Protection
+implementation, registration, or `Microsoft.AspNetCore.App` FrameworkReference.
+The default `SettingValueProtector` implementation and `AddDataProtection()`
+registration belong to Persistence. The module dependency supplies the adapter
+without ERP registration boilerplate. Custom persistence/infrastructure hosts may
+supply their own `ISettingValueProtector`; registering the domain alone intentionally
+does not select a cryptographic implementation.
 
 ## Secrets and client settings
 

@@ -37,6 +37,17 @@ namespace Ramsha.Tests;
 public sealed class SettingsTests
 {
     [Fact]
+    public void Domain_has_only_a_protection_contract_and_does_not_register_data_protection()
+    {
+        Assert.DoesNotContain(typeof(ISettingValueProtector).Assembly.GetReferencedAssemblies(),
+            assembly => assembly.Name?.StartsWith("Microsoft.AspNetCore.DataProtection", StringComparison.Ordinal) == true);
+        var services = new ServiceCollection();
+        services.AddSettingsManagementDomainServices();
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(IDataProtectionProvider));
+        Assert.DoesNotContain(services, descriptor => descriptor.ServiceType == typeof(ISettingValueProtector));
+    }
+
+    [Fact]
     public async Task Legacy_custom_management_resolvers_keep_their_typed_read_path()
     {
         var definition = SettingDefinition.Create("Legacy", 3);
@@ -398,6 +409,7 @@ public sealed class SettingsTests
         var services = scope.ServiceProvider;
         Assert.NotNull(services.GetRequiredService<ISettingsService>());
         Assert.IsType<PersistSettingStore>(services.GetRequiredService<ISettingStore>());
+        Assert.IsType<SettingValueProtector>(services.GetRequiredService<ISettingValueProtector>());
         Assert.NotNull(services.GetRequiredService<ISettingRepository>());
         Assert.Equal(typeof(ConsumerContext), services.GetRequiredService<IEfDbContextTypeProvider>().GetDbContextType(typeof(ISettingsManagementDbContext)));
         var resolvers = services.GetRequiredService<ISettingValueResolverManager>().Resolvers;
@@ -459,6 +471,7 @@ public sealed class SettingsTests
             services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
             services.AddSingleton(definitions.Object).AddSingleton(user.Object).AddSingleton(accessor.Object);
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
+            services.AddSingleton<ISettingValueProtector, SettingValueProtector>();
             services.AddTransient<UserSettingManagerResolver>().AddTransient<GlobalSettingManagerResolver>();
             services.AddTransient<ISettingsService, SettingsService>();
             services.AddSingleton<ICurrentUnitOfWork, CurrentUnitOfWork>();

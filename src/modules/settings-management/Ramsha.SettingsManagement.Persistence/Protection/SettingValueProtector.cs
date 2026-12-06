@@ -1,12 +1,7 @@
 using Microsoft.AspNetCore.DataProtection;
+using Ramsha.SettingsManagement.Domain;
 
-namespace Ramsha.SettingsManagement.Domain;
-
-public interface ISettingValueProtector
-{
-    string Protect(string settingName, string value);
-    string Unprotect(string settingName, string value);
-}
+namespace Ramsha.SettingsManagement.Persistence;
 
 public class SettingValueProtector(IDataProtectionProvider provider) : ISettingValueProtector
 {
