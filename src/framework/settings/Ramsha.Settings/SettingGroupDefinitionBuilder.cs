@@ -26,19 +26,13 @@ public class SettingGroupDefinitionBuilder
 
     public SettingGroupDefinitionBuilder Providers(string[] providers)
     {
-        _group.SettingDefinitions
-       .Where(x => x.Providers is null)
-       .Select(x =>
-       {
-           x.Providers = providers.ToList();
-           return x;
-       });
+        foreach (var setting in _group.SettingDefinitions.Where(x => x.Providers.Count == 0))
+            setting.Providers = providers.ToList();
 
         return this;
     }
 
     public SettingDefinitionBuilder Setting<T>(string name, T? defaultValue = default)
-    where T : class
     {
         var setting = new SettingDefinition(name, typeof(T), defaultValue, _group.Name);
         _group.SettingDefinitions.Add(setting);

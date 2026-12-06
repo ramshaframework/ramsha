@@ -1,174 +1,100 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Threading.Tasks;
 using Ramsha.Settings;
+using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.SettingsManagement.Domain;
-
 
 public interface ISettingManagerStore
 {
     Task<T?> GetValueAsync<T>(SettingDefinition setting, string providerName, string? providerKey);
     Task<object?> GetValueAsync(SettingDefinition setting, string providerName, string? providerKey);
-
     Task<List<SettingValue>> GetAllAsync(IEnumerable<SettingDefinition> definitions, string providerName, string? providerKey);
-
     Task SetAsync<T>(SettingDefinition setting, T? settingValue, string providerName, string? providerKey, bool replaceExist = true);
-
     Task SetAsync(SettingDefinition setting, string? jsonSettingValue, string providerName, string? providerKey, bool replaceExist = true);
-
     Task DeleteAsync(string settingName, string providerName, string? providerKey);
 }
 
-
-public class SettingManagerStore(ISettingRepository repository) : ISettingManagerStore
+public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector) : ISettingManagerStore
 {
-    public async Task DeleteAsync(string settingName, string providerName, string? providerKey)
+    // Begin a real UoW even in jobs/direct calls, and join an existing transaction when present.
+    private async Task Mutate(Func<Task> action)
     {
-        var setting = await repository.FindAsync(x => x.Name == settingName && x.ProviderName == providerName && x.ProviderKey == providerKey);
-
-        if (setting is not null)
-        {
-            await repository.DeleteAsync(setting);
-        }
+        using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true });
+        await action();
+        await repository.FlushAsync();
+        await unit.SaveChangesAsync();
+        await unit.CompleteAsync();
     }
+
+    public Task DeleteAsync(string settingName, string providerName, string? providerKey) => Mutate(async () =>
+    {
+        var key = providerKey ?? string.Empty;
+        var setting = await repository.FindAsync(x => x.Name == settingName && x.ProviderName == providerName && x.ProviderKey == key);
+        if (setting is not null) await repository.DeleteAsync(setting, autoSave: false);
+    });
 
     public async Task<List<SettingValue>> GetAllAsync(IEnumerable<SettingDefinition> definitions, string providerName, string? providerKey)
     {
-        var allSettings = await repository.GetListAsync(
-            x => x.ProviderName == providerName && x.ProviderKey == providerKey);
-
-        var result = new List<SettingValue>();
-
-        foreach (var def in definitions)
+        var key = providerKey ?? string.Empty;
+        var rows = await repository.GetListAsync(x => x.ProviderName == providerName && x.ProviderKey == key);
+        return definitions.Select(def =>
         {
-            var existing = allSettings.FirstOrDefault(x => x.Name == def.Name);
+            var row = rows.SingleOrDefault(r => r.Name == def.Name);
+            return new SettingValue(def.Name, Read(def, row?.Value) ?? def.DefaultValue);
+        }).ToList();
+    }
 
-            if (existing != null && existing.Value != null)
-            {
-                var value = JsonNode.Parse(existing.Value);
-                if (value != null)
-                    result.Add(new SettingValue(def.Name, value));
-            }
-            else if (def.DefaultValue is object tValue)
-            {
-                result.Add(new SettingValue(def.Name, tValue));
-            }
-
-        }
-
-        return result;
+    private object? Read(SettingDefinition definition, string? value)
+    {
+        if (value is null) return null;
+        if (definition.IsEncrypted) value = protector.Unprotect(definition.Name, value);
+        return SettingValues.Parse(value, definition);
     }
 
     public async Task<object?> GetValueAsync(SettingDefinition def, string providerName, string? providerKey)
     {
-        var setting = await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == providerKey);
-        if (setting is null || setting.Value is null)
-        {
-            return null;
-        }
-
-        return JsonNode.Parse(setting.Value);
-
+        var key = providerKey ?? string.Empty;
+        var setting = await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == key);
+        return Read(def, setting?.Value);
     }
 
     public async Task<T?> GetValueAsync<T>(SettingDefinition def, string providerName, string? providerKey)
     {
-        ValidateGenericSettingValue<T>(def);
-
-        var setting = await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == providerKey);
-        if (setting is null || setting.Value is null)
-        {
-            return default;
-        }
-
-        return JsonSerializer.Deserialize<T>(setting.Value);
-
+        SettingValues.CheckType<T>(def);
+        var value = await GetValueAsync(def, providerName, providerKey);
+        return value is null ? default : (T)value;
     }
 
-    private static void ValidateGenericSettingValue<T>(SettingDefinition def)
+    public Task SetAsync(SettingDefinition def, string? jsonSettingValue, string providerName, string? providerKey, bool replaceExist = true)
     {
-        if (def.ValueType != typeof(T))
+        SettingProviderScope.Validate(providerName, providerKey);
+        // A null value means restore inheritance: delete the exact override, never store a sentinel.
+        var parsed = jsonSettingValue is null || jsonSettingValue.Trim() == "null" ? null : SettingValues.Parse(jsonSettingValue, def);
+        return Mutate(async () =>
         {
-            throw new Exception("invalid setting type");
-        }
-    }
-
-    private static void ValidateJsonSettingValue(string jsonSettingValue, SettingDefinition def)
-    {
-        try
-        {
-            JsonSerializer.Deserialize(jsonSettingValue, def.ValueType);
-        }
-        catch (Exception ex)
-        {
-            throw new Exception(
-                $"Invalid JSON for setting '{def.Name}'. Expected type '{def.ValueType.Name}'. Error: {ex.Message}"
-            );
-        }
-    }
-
-    public async Task SetAsync(SettingDefinition def, string? jsonSettingValue, string providerName, string? providerKey, bool replaceExist = true)
-    {
-
-        if (jsonSettingValue is not null)
-        {
-            ValidateJsonSettingValue(jsonSettingValue, def);
-        }
-
-        var setting = await repository.FindAsync(
-            x => x.Name == def.Name &&
-                 x.ProviderName == providerName &&
-                 x.ProviderKey == providerKey);
-
-        if (setting is null)
-        {
-            setting = new Setting
+            var key = providerKey ?? string.Empty;
+            var setting = await repository.FindAsync(x => x.Name == def.Name && x.ProviderName == providerName && x.ProviderKey == key);
+            if (setting is not null && !replaceExist) return;
+            if (parsed is null)
             {
-                Name = def.Name,
-                ProviderName = providerName,
-                ProviderKey = providerKey,
-                Value = jsonSettingValue
-            };
-
-            await repository.AddAsync(setting);
-        }
-        else if (replaceExist)
-        {
-            setting.Value = RamshaJsonHelpers.MergeJson(setting.Value, jsonSettingValue);
-        }
+                if (setting is not null) await repository.DeleteAsync(setting, autoSave: false);
+                return;
+            }
+            var value = JsonSerializer.Serialize(parsed, def.ValueType);
+            if (def.IsEncrypted) value = protector.Protect(def.Name, value);
+            if (setting is null)
+                await repository.AddAsync(new Setting { Name = def.Name, ProviderName = providerName, ProviderKey = key, Value = value }, autoSave: false);
+            else
+            {
+                setting.Value = value;
+                setting.ConcurrencyStamp = Guid.NewGuid().ToString("N");
+            }
+        });
     }
 
-    public async Task SetAsync<T>(SettingDefinition def, T? settingValue, string providerName, string? providerKey, bool replaceExist = true)
+    public Task SetAsync<T>(SettingDefinition def, T? settingValue, string providerName, string? providerKey, bool replaceExist = true)
     {
-        if (settingValue is not null)
-        {
-            ValidateGenericSettingValue<T>(def);
-        }
-
-        var setting = await repository.FindAsync(
-            x => x.Name == def.Name &&
-                 x.ProviderName == providerName &&
-                 x.ProviderKey == providerKey);
-
-        if (setting is null)
-        {
-            setting = new Setting
-            {
-                Name = def.Name,
-                ProviderName = providerName,
-                ProviderKey = providerKey,
-                Value = JsonSerializer.Serialize(settingValue)
-            };
-
-            await repository.AddAsync(setting);
-        }
-        else if (replaceExist)
-        {
-            setting.Value = JsonSerializer.Serialize(settingValue);
-        }
+        SettingValues.CheckType<T>(def);
+        return SetAsync(def, JsonSerializer.Serialize(settingValue, def.ValueType), providerName, providerKey, replaceExist);
     }
 }

@@ -17,6 +17,7 @@ public static class ServiceCollectionExtensions
         services.TryAddTransient<ISettingStore>(p => p.GetRequiredService<NoneSettingStore>());
 
         services.AddTransient<ISettingResolver, SettingResolver>();
+        services.TryAddTransient<IClientSettingsReader, ClientSettingsReader>();
 
 
         services.AddScoped<ISettingValueResolverManager, SettingValueResolverManager>();
@@ -44,6 +45,8 @@ public static class ServiceCollectionExtensions
 
         services.Configure<RamshaSettingsOptions>(options =>
        {
+           foreach (var provider in definitionProviderTypes)
+               if (!options.DefinitionProviders.Contains(provider)) options.DefinitionProviders.Add(provider);
            options.ValueResolvers.Add<ConfigurationSettingValueResolver>();
            options.ValueResolvers.Add<MemorySettingValueResolver>();
        });

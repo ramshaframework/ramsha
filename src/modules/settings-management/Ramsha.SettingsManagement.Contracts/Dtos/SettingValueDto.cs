@@ -5,5 +5,8 @@ using System.Threading.Tasks;
 
 namespace Ramsha.SettingsManagement.Contracts;
 
-public record SettingValueDto(string Name, object? Value);
+public record SettingValueDto(string Name, object? Value)
+{
+    public bool IsSecret { get; init; }
+}
 

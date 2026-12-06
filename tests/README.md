@@ -99,3 +99,10 @@ Pre-login coverage verifies anonymous bootstrap, language configuration,
 application-localization, single and batch resource reads without ERP option
 configuration, even with a host fallback policy. Explicit sign-in/named-policy
 restrictions and protected administration reads/writes remain covered.
+
+### Settings
+
+`SettingsTests` exercises definitions, value-presence semantics and U/G/C/M fallback,
+JSON replacement and reset, SQLite/UoW persistence and rollback, provider checks,
+self/cross-user management, secret encryption/redaction and explicit client projection.
+See [settings integration and migration requirements](../docs/settings.md).

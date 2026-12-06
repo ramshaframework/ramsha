@@ -6,6 +6,11 @@ public abstract class SettingValueResolver(string providerName) : ISettingValueR
 {
     public string GetProviderName() => providerName;
     public abstract Task<T?> ResolveAsync<T>(SettingDefinition def);
+    public virtual async Task<SettingResolution<T>> TryResolveAsync<T>(SettingDefinition def)
+    {
+        var value = await ResolveAsync<T>(def);
+        return new(value is not null, value);
+    }
 
     protected virtual T? Deserialize<T>(string raw, Type originalValueType)
     {

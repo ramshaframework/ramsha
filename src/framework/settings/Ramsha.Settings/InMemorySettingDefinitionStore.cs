@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -6,60 +5,32 @@ namespace Ramsha.Settings;
 
 public class InMemorySettingDefinitionStore : ISettingDefinitionStore
 {
-    private readonly Lazy<Dictionary<string, SettingGroupDefinition>> _lazyGroupDefinitions;
-    private IDictionary<string, SettingGroupDefinition> GroupDefinitions => _lazyGroupDefinitions.Value;
-    private readonly Lazy<Dictionary<string, SettingDefinition>> _lazySettingDefinitions;
-    private IDictionary<string, SettingDefinition> SettingDefinitions => _lazySettingDefinitions.Value;
-    private readonly IServiceProvider _serviceProvider;
-    private readonly RamshaSettingsOptions _options;
-
-    public InMemorySettingDefinitionStore(IServiceProvider serviceProvider
-    , IOptions<RamshaSettingsOptions> options)
+    private readonly Lazy<Dictionary<string, SettingDefinition>> definitions;
+    public InMemorySettingDefinitionStore(IServiceProvider services, IOptions<RamshaSettingsOptions> options)
     {
-        _options = options.Value;
-        _serviceProvider = serviceProvider;
-        _lazyGroupDefinitions = new(CreateGroups, true);
-        _lazySettingDefinitions = new(CreateSettings, true);
-    }
-
-    private Dictionary<string, SettingGroupDefinition> CreateGroups()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var context = new SettingDefinitionContext();
-
-        var providers = _options
-        .DefinitionProviders
-        .Select(dp => scope.ServiceProvider.GetRequiredService(dp) as ISettingDefinitionProvider)
-        .ToList();
-
-        foreach (var provider in providers)
-            provider?.Define(context);
-
-        return context.Groups;
-    }
-
-
-    private Dictionary<string, SettingDefinition> CreateSettings()
-    {
-        var settings = new Dictionary<string, SettingDefinition>();
-        foreach (var group in GroupDefinitions.Values)
+        definitions = new(() =>
         {
-            foreach (var setting in group.SettingDefinitions)
+            using var scope = services.CreateScope();
+            var context = new SettingDefinitionContext();
+            foreach (var type in options.Value.DefinitionProviders.Distinct())
+                ((ISettingDefinitionProvider)scope.ServiceProvider.GetRequiredService(type)).Define(context);
+            var result = new Dictionary<string, SettingDefinition>(StringComparer.Ordinal);
+            foreach (var definition in context.RootSetting.Values.Concat(context.Groups.Values.SelectMany(g => g.SettingDefinitions)))
             {
-                settings[setting.Name] = setting;
+                if (string.IsNullOrWhiteSpace(definition.Name) || definition.Name.Length > 192)
+                    throw new InvalidOperationException("Setting names must contain 1 to 192 characters.");
+                if (definition.IsEncrypted && (definition.IsVisibleToClients || definition.IsUserEditable || definition.DefaultValue is not null))
+                    throw new InvalidOperationException($"Encrypted setting '{definition.Name}' cannot be public, self-editable, or contain a plaintext default.");
+                if (definition.DefaultValue is not null && !definition.ValueType.IsInstanceOfType(definition.DefaultValue))
+                    throw new InvalidOperationException($"Invalid default for setting '{definition.Name}'.");
+                if (!result.TryAdd(definition.Name, definition))
+                    throw new InvalidOperationException($"Duplicate setting definition '{definition.Name}'.");
             }
-        }
-
-
-        return settings;
+            return result;
+        }, true);
     }
-    public async Task<SettingDefinition?> FindAsync(string name)
-    {
-        return SettingDefinitions.TryGetValue(name, out var def) ? def : null;
-    }
-
+    public Task<SettingDefinition?> FindAsync(string name)
+        => Task.FromResult(definitions.Value.TryGetValue(name, out var definition) ? definition : null);
     public Task<IReadOnlyList<SettingDefinition>> GetAllAsync()
-    {
-        return Task.FromResult<IReadOnlyList<SettingDefinition>>(SettingDefinitions.Values.ToImmutableArray());
-    }
+        => Task.FromResult<IReadOnlyList<SettingDefinition>>(definitions.Value.Values.ToArray());
 }

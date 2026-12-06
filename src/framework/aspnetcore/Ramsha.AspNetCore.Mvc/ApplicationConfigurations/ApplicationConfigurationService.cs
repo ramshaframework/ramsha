@@ -31,6 +31,12 @@ public class ApplicationConfigurationService(
             }
         }
         var configuration = new RamshaApplicationConfiguration { Localization = section };
+        var clientSettings = services.GetService<Ramsha.Settings.IClientSettingsReader>();
+        if (clientSettings is not null)
+        {
+            var values = await clientSettings.GetAsync();
+            if (values.Count > 0) configuration.ExtraProperties["settings"] = values;
+        }
         if (options.Value.Contributors.Count > 0)
         {
             using var scope = services.CreateScope();

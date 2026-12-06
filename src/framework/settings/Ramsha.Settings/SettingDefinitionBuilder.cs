@@ -2,22 +2,38 @@ namespace Ramsha.Settings;
 
 public class SettingDefinitionBuilder
 {
-    private readonly SettingDefinition _permission;
+    private readonly SettingDefinition _setting;
 
-    public SettingDefinitionBuilder(SettingDefinition permission)
+    public SettingDefinitionBuilder(SettingDefinition setting)
     {
-        _permission = permission;
+        _setting = setting;
+    }
+
+    public SettingDefinitionBuilder ExposeToClient(bool expose = true)
+    {
+        _setting.IsVisibleToClients = expose;
+        return this;
+    }
+    public SettingDefinitionBuilder Encrypt(bool encrypt = true)
+    {
+        _setting.IsEncrypted = encrypt;
+        return this;
+    }
+    public SettingDefinitionBuilder UserEditable(bool editable = true)
+    {
+        _setting.IsUserEditable = editable;
+        return this;
     }
 
     public SettingDefinitionBuilder Description(string description)
     {
-        _permission.Description = description;
+        _setting.Description = description;
         return this;
     }
 
     public SettingDefinitionBuilder Providers(string[] providers)
     {
-        _permission.Providers = providers.ToList();
+        _setting.Providers = providers.ToList();
         return this;
     }
 

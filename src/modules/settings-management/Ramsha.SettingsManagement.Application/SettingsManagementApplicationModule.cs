@@ -21,5 +21,6 @@ public class SettingsManagementApplicationModule : RamshaModule
         base.BuildServices(context);
 
         context.Services.AddSettingsManagementApplicationServices();
+        context.Services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
     }
 }

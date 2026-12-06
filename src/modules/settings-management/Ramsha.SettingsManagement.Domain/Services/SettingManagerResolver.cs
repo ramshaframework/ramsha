@@ -5,6 +5,11 @@ namespace Ramsha.SettingsManagement.Domain;
 public abstract class SettingManagerResolver(string providerName, ISettingManagerStore store) : ISettingManagerResolver
 {
 
+    public virtual string NormalizeProviderKey(string? providerKey) => GetNormalizedProviderKey(providerKey ?? string.Empty);
+
+    public virtual Task SetAsync(SettingDefinition setting, string? jsonSettingValue, string providerKey, bool replaceExist)
+        => store.SetAsync(setting, jsonSettingValue, GetProviderName(), NormalizeProviderKey(providerKey), replaceExist);
+
     public virtual string GetProviderName() => providerName;
 
     public virtual Task<T?> GetValueAsync<T>(SettingDefinition setting, string providerKey)

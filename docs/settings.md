@@ -1,0 +1,139 @@
+# Settings and Settings Management
+
+`Ramsha.Settings` owns definitions, typed resolution and explicit client projection.
+`Ramsha.SettingsManagement` adds global/user database overrides, protected management
+and persistence. JSON-only/configuration hosts do not need the management module.
+
+## Definitions
+
+Implement `ISettingDefinitionProvider` in the owning module. Loaded providers are
+registered and added to `RamshaSettingsOptions.DefinitionProviders` automatically;
+an explicit `TryAdd<MyDefinitions>()` is safe too. Root and grouped definitions are
+both supported. Names are case-sensitive and globally unique (1–192 characters).
+Group names organize configuration paths, not setting identity.
+
+```csharp
+public class UiSettings : ISettingDefinitionProvider
+{
+    public void Define(ISettingDefinitionContext context)
+    {
+        context.Setting("Ui.Language", "ar").ExposeToClient().UserEditable();
+        context.Group("Mail", group =>
+        {
+            group.Setting("Enabled", false);
+            group.Setting<string>("Password").Encrypt();
+        });
+    }
+}
+```
+
+Configuration paths are `name` for root definitions, `group:name` for grouped
+ones. An empty `Providers` list allows all registered value providers. Explicit
+lists restrict them, including `C` (configuration) and `M` (definition default).
+Group `.Providers([...])` supplies restrictions to its currently defined settings
+that have empty provider lists, preserving explicit per-setting restrictions.
+
+With management installed, resolution order is **U → G → C → M**:
+current authenticated user, global override, configuration, definition default.
+Without it the order is C → M. Missing is distinct from false, zero or an empty
+string. Reading an incompatible CLR type returns a validation error. Existing
+custom `ISettingValueResolver` implementations remain source-compatible; providers
+of value types must override `TryResolveAsync<T>` to report presence explicitly.
+Custom stores may override `TryGetValueAsync<T>` to avoid the legacy adapter's
+presence/read pair. Object reads return values of the definition's CLR type.
+
+## Management access and scopes
+
+Use the SettingsManagement module dependency and replace
+`ISettingsManagementDbContext` with the application's context as with other modules.
+Include `ConfigureSettingsManagement()` in its model. The module owns API discovery,
+store/resolver registration and the default authorization policy.
+
+Existing management routes remain `/api/settings`, with GET list/single,
+POST single and DELETE single. Provider names/keys are checked consistently for
+all operations; unknown providers and disallowed definition/provider pairs are
+rejected. A key has at most 192 characters and a provider name at most 32.
+
+- **G:** global scope, no provider key; stored as empty string, never SQL NULL.
+- **U:** an explicit user ID, or the current user when omitted. An unauthenticated
+  runtime read skips U entirely. Other custom providers remain extensible.
+- Every application-service entry point checks authentication, including direct
+  calls outside HTTP. Cross-user/global/custom-scope administration requires
+  `Ramsha.Settings.Manage`. Its default requires the trusted
+  `ramsha:settings:manage=true` claim. Hosts may override the named policy. No role
+  or management claim is granted automatically.
+- Ordinary authenticated users may manage only their own U overrides of
+  definitions explicitly marked `.UserEditable()`. This is not authorization to
+  change arbitrary configuration. Lists filter to permitted definitions.
+- Domain managers/stores are trusted server APIs, not browser authorization
+  boundaries. Never expose them through an unprotected custom endpoint.
+- Secret settings are **write-only** in the application API even for admins;
+  single reads return null and lists return null with `isSecret: true`.
+  Trusted server-side typed resolution decrypts them when needed.
+
+`SetAsync<T>` validates and serializes a CLR value. The non-generic string overload
+accepts **JSON**, so use `SetAsync<string>(..., "en", ...)` for a plain string or
+pass `"\"en\""` to the JSON overload. Setting values replace the entire previous
+value, including objects/arrays; there is no implicit JSON merge. Null / JSON null
+removes the exact override and restores fallback. `replaceExist: false` preserves
+an existing override, including on reset requests. DELETE is idempotent.
+
+Writes have a transaction/UoW even in jobs, and join an existing unit of work
+without committing the caller's transaction. The model has a unique scope identity
+and an optimistic concurrency stamp. Conflicting writes return 409 rather than
+silently creating duplicates or overwriting stale values; reload/retry deliberately.
+There is no settings value cache to invalidate: subsequent reads use persisted data.
+Definitions alone are cached. Add distributed caching only with post-commit,
+provider-scoped invalidation; do not cache a user's resolved values globally.
+
+## Secrets and client settings
+
+`.Encrypt()` uses ASP.NET Core Data Protection with a per-setting purpose.
+Encrypted definitions cannot also be public or self-editable, or contain plaintext
+default values. This is validated when building definitions. Encryption protects
+persisted overrides, not configuration files; use a secret store/environment
+configuration for sensitive configuration values. Do not log secret request bodies.
+
+**Production requirement:** persist and protect the Data Protection key ring,
+share it between instances of the same application, and use a stable application
+name. Losing keys makes encrypted settings unreadable. Different applications
+must not share protection identity unintentionally. Example host configuration:
+
+```csharp
+services.AddDataProtection()
+    .SetApplicationName("MyErp")
+    .PersistKeysToFileSystem(new DirectoryInfo(keyRingPath));
+// Protect keys at rest using the deployment's certificate/KMS/OS facility.
+```
+
+Registering a setting does not expose it. `.ExposeToClient()` is an explicit
+client-safety classification owned by its defining module. Only these definitions
+are returned by `IClientSettingsReader`, and appear under
+`extraProperties.settings` in `GET /api/configuration` when there are any.
+The response is public before login by default; only classify values safe for
+that audience (and for current-user delivery after login). Encrypted definitions
+are always excluded. Do not export management `GetAllAsync` to bootstrap.
+
+## Upgrade / database migration checklist
+
+Framework changes do **not** apply consumer database migrations automatically.
+Before deploying:
+
+1. Back up Settings and audit existing names, provider scopes and oversized fields.
+2. Reconcile duplicate `(Name, ProviderName, ProviderKey)` rows with an explicit
+   application decision. Normalize legacy global NULL keys to `''`; do not merge
+   conflicting values silently. Existing user IDs must remain their actual IDs.
+3. Add and populate a unique 32-character `ConcurrencyStamp` for existing rows.
+4. Apply the required/max-length properties and unique composite index generated
+   from `ConfigureSettingsManagement()`. The nonnullable normalized key avoids
+   database-specific NULL uniqueness behavior.
+5. For definitions newly marked encrypted, migrate existing plaintext JSON through
+   `ISettingValueProtector.Protect(name, json)` using the deployment's stable key
+   ring. Already protected values must not be encrypted twice. Runtime reads fail
+   closed on legacy plaintext instead of silently accepting it.
+6. Deploy the application, policy assignments and protected key-ring configuration
+   together. Old binaries must not keep writing the old schema/encryption format.
+
+Settings tests cover definition discovery, grouped/root definitions, scalar
+presence/fallback, real SQLite persistence and rollback, scope authorization,
+secret protection/redaction/client projection, unique identity and stale updates.

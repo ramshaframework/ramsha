@@ -1,18 +1,18 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 
 namespace Ramsha.Settings;
 
-public class ConfigurationSettingValueResolver(IConfiguration configuration)
-: SettingValueResolver("C")
+public class ConfigurationSettingValueResolver(IConfiguration configuration) : SettingValueResolver("C")
 {
-    public override Task<T?> ResolveAsync<T>(SettingDefinition def)
-     where T : default
+    public override async Task<T?> ResolveAsync<T>(SettingDefinition def) where T : default
+        => (await TryResolveAsync<T>(def)).Value;
+
+    public override Task<SettingResolution<T>> TryResolveAsync<T>(SettingDefinition def) where T : default
     {
-        var section = def.GroupName is not null ? configuration.GetSection(def.GroupName).GetSection(def.Name) : configuration.GetSection(def.Name);
-        return Task.FromResult(section.Get<T>());
+        SettingValues.CheckType<T>(def);
+        var section = def.GroupName is not null
+            ? configuration.GetSection(def.GroupName).GetSection(def.Name) : configuration.GetSection(def.Name);
+        if (!section.Exists()) return Task.FromResult(new SettingResolution<T>(false, default));
+        return Task.FromResult(new SettingResolution<T>(true, (T?)section.Get(def.ValueType)));
     }
 }

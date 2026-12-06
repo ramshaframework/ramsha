@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.DataProtection" />
     <ProjectReference Include="..\..\..\framework\common\Ramsha.Common.Domain\Ramsha.Common.Domain.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Shared\Ramsha.SettingsManagement.Shared.csproj" />
 

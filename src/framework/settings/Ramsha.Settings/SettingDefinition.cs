@@ -7,6 +7,11 @@ public class SettingDefinition
     public Type ValueType { get; set; }
     public string? Description { get; set; }
     public object? DefaultValue { get; set; }
+    /// <summary>Explicitly safe to deliver to the browser. Registration alone never exposes a setting.</summary>
+    public bool IsVisibleToClients { get; set; }
+    public bool IsEncrypted { get; set; }
+    /// <summary>Allows an authenticated user to manage only their own U override.</summary>
+    public bool IsUserEditable { get; set; }
     public List<string> Providers { get; set; } = [];
 
 

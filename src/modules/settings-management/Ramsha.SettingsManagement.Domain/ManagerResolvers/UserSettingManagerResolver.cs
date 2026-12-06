@@ -1,18 +1,16 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Ramsha.Security.Users;
 
 namespace Ramsha.SettingsManagement.Domain;
 
-public class UserSettingManagerResolver(
-    ISettingManagerStore store,
-    ICurrentUser currentUser)
-: SettingManagerResolver("U", store)
+/// <summary>Explicit keys target a user; omitted keys resolve the current user. Authorization belongs to the application boundary.</summary>
+public class UserSettingManagerResolver(ISettingManagerStore store, ICurrentUser currentUser)
+    : SettingManagerResolver(SettingProviderScope.User, store)
 {
     protected override string GetNormalizedProviderKey(string providerKey)
     {
-        return currentUser.Id;
+        var key = string.IsNullOrWhiteSpace(providerKey) ? currentUser.Id : providerKey;
+        if (string.IsNullOrWhiteSpace(key))
+            throw new RamshaErrorException((RamshaResultStatus)400, "A user identifier is required.");
+        return key;
     }
 }
