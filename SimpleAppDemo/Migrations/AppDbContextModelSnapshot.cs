@@ -315,21 +315,36 @@ namespace SimpleAppDemo.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<string>("ConcurrencyStamp")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
+
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(192)
+                        .HasColumnType("character varying(192)");
 
                     b.Property<string>("ProviderKey")
-                        .HasColumnType("text");
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(192)
+                        .HasColumnType("character varying(192)")
+                        .HasDefaultValue("");
 
                     b.Property<string>("ProviderName")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(32)
+                        .HasColumnType("character varying(32)");
 
                     b.Property<string>("Value")
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Name", "ProviderName", "ProviderKey")
+                        .IsUnique();
 
                     b.ToTable("Settings", (string)null);
                 });
@@ -357,6 +372,9 @@ namespace SimpleAppDemo.Migrations
                         .HasColumnType("boolean");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("Culture")
+                        .IsUnique();
 
                     b.ToTable("RamshaLanguages", (string)null);
                 });

@@ -13,7 +13,7 @@
 التجربة **جاهزة ومفعّلة في Development** بمفتاح تجريبي ثابت ومتطابق مع ملف الطلبات.
 لا تحتاج PowerShell أو متغيرات بيئة أو User Secrets أو نسخ مفتاح.
 
-1. جهّز/طبّق migrations على `AppDbContext` كما في القسم أدناه.
+1. تأكد أن migration `UpdateSettings` الموجودة بالمشروع مطبّقة على قاعدة التطبيق.
 2. في Visual Studio اختر **SimpleAppDemo** مشروع التشغيل، واختر profile **http** ثم شغّله.
 3. افتح `SimpleAppDemo/SettingsDemo.http` واضغط **Send Request** على الطلبات بالترتيب.
 
@@ -52,11 +52,12 @@ Settings تستخدم **`AppDbContext` نفسه وقاعدة بيانات الت
 سياق الموديول بـ`AppDbContext` دائماً، وليس فقط عند تفعيل وضع التجربة.
 لا يوجد سياق/اتصال مستقل لـSettings ولا endpoint لإنشاء قاعدة البيانات.
 
-**أنشئ وطبّق الـmigration بنفسك قبل إرسال الطلبات**، مع تحديد `--context AppDbContext`.
+**المشروع يحتوي migration باسم `UpdateSettings` أضفتها أنت. تأكد من تطبيقها قبل إرسال الطلبات**،
+مع تحديد `--context AppDbContext` عند استخدام أدوات EF. لا تحتاج إنشاء migration مكررة.
 جدول Settings القديم يحتاج تحديث النموذج الحالي بما فيه `ConcurrencyStamp` وتطبيع
 `ProviderKey` إلى سلسلة فارغة للنطاق العام والفهرس الفريد على Name/ProviderName/ProviderKey.
 راجع الـmigration والبيانات القديمة والتكرارات قبل تطبيقه، وخذ نسخة احتياطية عند الحاجة.
-لم تُضف migration جاهزة ولم يُنفذ `EnsureCreated` أو `Migrate` تلقائياً.
+لم يُنفذ `EnsureCreated` أو `Migrate` تلقائياً؛ تطبيق الـmigration يبقى يدوياً.
 
 ## الإعدادات والنتائج
 
