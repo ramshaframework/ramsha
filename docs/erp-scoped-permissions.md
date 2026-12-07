@@ -22,6 +22,9 @@ CurrentCompany وCurrentBranch، تعريفات الأدوار وإسنادات�
 - لا تسجل resolver آخر باسم R ولا تجمع role claims العامة مع الأدوار المقيدة بالنطاق.
 - displayName وdescription قابلان للترجمة للمجموعات والصلاحيات، بما فيها الأبناء. استخدم مفاتيح
   الموارد المعتادة في ar/en واعرض النصوص المعادة حسب لغة الطلب، مع الاسم الثابت كبديل عند غياب النص.
+  حافظ على تنظيم الموارد: Shared/Resources/AppResource.cs وShared/Resources/App/{ar,en}.json؛
+  Shared الجذري للمشترك فقط، ولكل Module.Shared مورد يمدد AppResource عند الحاجة. لا تنشئ مجلد
+  Localization موازياً ولا تكرر الموارد أو التكامل الموجود.
 - تعريف الصلاحية لا يعني أن أي مستخدم مسموح له إدارتها أو منحها.
 
 ## 1. فعّل scoped user roles داخل الـERP

@@ -50,8 +50,9 @@ keeps its list shape and original fields (`name`, `groupName`, `description`, `p
 The frontend should use `displayName ?? name` and `groupDisplayName ?? groupName`, keeping stable names
 as keys and request parameters. Use `culture=en&ui-culture=en` to compare languages. Actual request
 culture selection follows the host's localization middleware/providers and supported languages.
-Existing host authorization on permission-management endpoints is unchanged; this feature does not
-make grants public or introduce any demo authentication bypass.
+These are administrative endpoints, not public grants or a demo authentication bypass. All permission
+management now requires authentication and the configured management authorizer; see
+[permissions-management.md](permissions-management.md) for the default policy and host integration.
 
 Names are resolved per response using the current UI culture and `IStringLocalizerFactory`, not when
 the singleton definition store is created. Cached definitions are never mutated with translated text,
@@ -77,7 +78,7 @@ The existing `products` group and permission in `PermissionDef` use AppResource 
 The Arabic resource contains the corresponding translations. Run the demo using its normal localization
 setup and call `/api/permissions/definitions` from Scalar with ar/en culture query parameters. SettingsDemo
 credentials are deliberately not accepted on permission endpoints; use the host's normal authorization
-if its policy requires authentication. There is no change to permission assignment behavior.
+with the configured permission-management policy. The localization feature itself does not change grants.
 
 
 ## Localizable descriptions
@@ -116,5 +117,6 @@ GET /api/permissions/definitions?culture=ar&ui-culture=ar
 GET /api/permissions/definitions?culture=en&ui-culture=en
 ```
 
-No permission identities, grants, provider restrictions, endpoint authorization or database migrations
-are changed. No new localization dependency beyond the abstraction already used for display names.
+Description localization itself does not change identities, grants or provider restrictions and requires
+no database migrations or extra dependency beyond the localization abstraction. For administration
+security and the editor APIs, see [permissions-management.md](permissions-management.md).
