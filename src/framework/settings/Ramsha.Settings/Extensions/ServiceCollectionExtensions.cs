@@ -10,13 +10,15 @@ public static class ServiceCollectionExtensions
     {
 
         services.AddSingleton<InMemorySettingDefinitionStore>();
-        services.AddTransient<ISettingDefinitionStore>(p => p.GetRequiredService<InMemorySettingDefinitionStore>());
+        services.TryAddTransient<ISettingDefinitionStore>(p => p.GetRequiredService<InMemorySettingDefinitionStore>());
 
 
         services.AddSingleton<NoneSettingStore>();
         services.TryAddTransient<ISettingStore>(p => p.GetRequiredService<NoneSettingStore>());
 
         services.AddTransient<ISettingResolver, SettingResolver>();
+        services.TryAddTransient<IClientSettingsReader, ClientSettingsReader>();
+        services.TryAddTransient<ISettingGroupReader, SettingGroupReader>();
 
 
         services.AddScoped<ISettingValueResolverManager, SettingValueResolverManager>();
@@ -44,6 +46,8 @@ public static class ServiceCollectionExtensions
 
         services.Configure<RamshaSettingsOptions>(options =>
        {
+           foreach (var provider in definitionProviderTypes)
+               if (!options.DefinitionProviders.Contains(provider)) options.DefinitionProviders.Add(provider);
            options.ValueResolvers.Add<ConfigurationSettingValueResolver>();
            options.ValueResolvers.Add<MemorySettingValueResolver>();
        });

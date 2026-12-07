@@ -64,7 +64,7 @@ public class RamshaResultTests
     {
         Assert.False(RamshaResults.Error(RamshaResultStatus.NetworkError).Succeeded);
         Assert.False(RamshaResults.Error(RamshaResultStatus.Error).Succeeded);
-        Assert.Throws<ArgumentOutOfRangeException>(() => RamshaResults.Error(RamshaResultStatus.OK));
+        Assert.Throws<ArgumentOutOfRangeException>(() => { _ = RamshaResults.Error(RamshaResultStatus.OK); });
         RamshaResult<int> missing = (RamshaErrorResult?)null;
         Assert.False(missing.Succeeded);
         Assert.Equal(RamshaResultStatus.Unknown, missing.Status);

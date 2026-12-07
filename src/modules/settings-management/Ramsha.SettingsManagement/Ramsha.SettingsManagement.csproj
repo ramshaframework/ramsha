@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Ramsha.SettingsManagement.AspNetCore\Ramsha.SettingsManagement.AspNetCore.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Api\Ramsha.SettingsManagement.Api.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Application\Ramsha.SettingsManagement.Application.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Persistence\Ramsha.SettingsManagement.Persistence.csproj" />

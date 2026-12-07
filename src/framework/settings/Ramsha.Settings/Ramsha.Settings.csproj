@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\Ramsha.Core\Ramsha.Core.csproj" />
+    <ProjectReference Include="../../localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
   </ItemGroup>
 
 </Project>

@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Settings;
 
 public class SettingDefinition
@@ -5,8 +7,16 @@ public class SettingDefinition
     public string Name { get; set; }
     public string? GroupName { get; set; }
     public Type ValueType { get; set; }
+    public string? DisplayName { get; set; }
+    public ILocalizableString? LocalizableDisplayName { get; set; }
     public string? Description { get; set; }
+    public ILocalizableString? LocalizableDescription { get; set; }
     public object? DefaultValue { get; set; }
+    /// <summary>Explicitly safe to deliver to the browser. Registration alone never exposes a setting.</summary>
+    public bool IsVisibleToClients { get; set; }
+    public bool IsEncrypted { get; set; }
+    /// <summary>Allows an authenticated user to manage only their own U override.</summary>
+    public bool IsUserEditable { get; set; }
     public List<string> Providers { get; set; } = [];
 
 

@@ -8,6 +8,17 @@ public class ResourceDefinition
 {
     public string Name { get; private set; }
     public string? Path { get; private set; }
+
+    /// <summary>Whether this resource's texts are safe for client delivery. False unless explicitly opted in.</summary>
+    public bool IsClient { get; private set; }
+
+    /// <summary>Classify this resource at its owning module. Does not opt in its ancestors.</summary>
+    public ResourceDefinition ExposeToClient(bool expose = true)
+    {
+        IsClient = expose;
+        return this;
+    }
+
     internal System.Reflection.Assembly? EmbeddedJsonAssembly { get; private set; }
     internal string? EmbeddedJsonPrefix { get; private set; }
 

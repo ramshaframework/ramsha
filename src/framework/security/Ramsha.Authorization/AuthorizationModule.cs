@@ -10,6 +10,7 @@ public class AuthorizationModule : RamshaModule
     {
         base.Register(context);
         context.DependsOn<SecurityModule>();
+        context.DependsOn<Ramsha.Localization.Abstractions.LocalizationAbstractionsModule>();
     }
     public override void BuildServices(BuildServicesContext context)
     {
@@ -19,7 +20,8 @@ public class AuthorizationModule : RamshaModule
 
         context.Configure<RamshaPermissionOptions>(options =>
         {
-            options.ValueResolvers.Add<UserPermissionValueResolver>();
+            options.ValueResolvers.TryAdd<UserPermissionValueResolver>();
+            options.ValueResolvers.TryAdd<RolePermissionValueResolver>();
         });
     }
 }

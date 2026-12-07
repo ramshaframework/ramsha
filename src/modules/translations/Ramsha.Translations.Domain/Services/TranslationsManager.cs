@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using Ramsha.Caching;
 using Ramsha.Common.Domain;
 using Ramsha.Localization;
 using Ramsha.UnitOfWork.Abstractions;
@@ -9,6 +11,30 @@ public class TranslationsManager(
     ILanguageRepository languageRepository,
     IResourcesDefinitionsProvider resourcesDefinitionsProvider) : RamshaDomainManager
 {
+    /// <summary>Remove only this resource/culture override so normal contributors provide the default again.</summary>
+    public async Task<IRamshaResult> RestoreAsync(string resourceName, string culture, string key)
+    {
+        if (string.IsNullOrWhiteSpace(key) || !TranslationCulture.TryNormalize(culture, out var name))
+            return Invalid(message: "A key and valid culture are required.");
+        if (!(await resourcesDefinitionsProvider.GetAllResourcesAsync()).Any(r => r.Name == resourceName))
+            return Invalid(message: "Invalid resourceName.");
+        var cache = ServiceProvider.GetRequiredService<IRamshaCache>();
+        using var uow = UnitOfWorkManager.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true);
+        try
+        {
+            var text = await repository.FindAsync(t => t.ResourceName == resourceName && t.Culture == name && t.Key == key);
+            if (text is not null) await repository.DeleteAsync(text);
+            uow.OnCompleted(async () => await cache.RemoveByTagAsync(RamshaResourcesLoader.ResourceTagPrefix + resourceName));
+            await uow.CompleteAsync();
+            return Success();
+        }
+        catch
+        {
+            if (!uow.IsCompleted) await uow.RollbackAsync();
+            throw;
+        }
+    }
+
     public async Task<RamshaResult<Translation>> SetAsync(string key, string value, string resourceName, string culture)
     {
         if (string.IsNullOrWhiteSpace(key) || value is null || !TranslationCulture.TryNormalize(culture, out var name))

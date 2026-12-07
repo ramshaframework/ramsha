@@ -1,4 +1,15 @@
 {
+    "SettingsDemo:Description": "إعدادات الوحدة والقيم المخصصة لكل نطاق وسر مشفر.",
+    "SettingsDemo:LanguageDescription": "لغة واجهة المستخدم المفضلة.",
+    "SettingsDemo:ReceiptDescription": "إعدادات تنسيق الإيصال وطباعته.",
+    "Permissions:ProductsGroupDescription": "صلاحيات إدارة المنتجات.",
+    "Permissions:ProductsDescription": "الوصول إلى المنتجات.",
+    "Permissions:ProductsGroup": "إدارة المنتجات",
+    "Permissions:Products": "المنتجات",
+    "SettingsDemo:DisplayName": "تجربة الإعدادات",
+    "SettingsDemo:Receipt": "الإيصال",
+    "SettingsDemo:Printing": "الطباعة",
+    "SettingsDemo:Language": "اللغة",
     "Invalid":"هناك مشكلة",
     "NotFound":"لم يتم العثور",
 

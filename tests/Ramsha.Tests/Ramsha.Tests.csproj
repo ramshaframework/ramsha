@@ -16,10 +16,25 @@
     <ProjectReference Include="../../src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Api/Ramsha.Permissions.Api.csproj" />
+    <ProjectReference Include="../../src/modules/translations/Ramsha.Translations/Ramsha.Translations.csproj" />
     <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Application/Ramsha.Translations.Application.csproj" />
     <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Api/Ramsha.Translations.Api.csproj" />
     <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj" />
+    <ProjectReference Include="../../src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj" />
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
+    <ProjectReference Include="../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../SimpleAppDemo/Data/AppDbContext.cs" Link="SettingsDemo/AppDbContext.cs" />
+    <Compile Include="../../SimpleAppDemo/Identity/AppUser.cs" Link="SettingsDemo/AppUser.cs" />
+    <Compile Include="../../SimpleAppDemo/Resources/AppResource.cs" Link="SettingsDemo/AppResource.cs" />
+    <Compile Include="../../SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
+    <Compile Include="../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="../../SimpleAppDemo/appsettings.Development.json" Link="SettingsDemoFixtures/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../SimpleAppDemo/SettingsDemo.http" Link="SettingsDemoFixtures/SettingsDemo.http" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
   <ItemGroup>
     <Using Include="Xunit" />

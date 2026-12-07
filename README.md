@@ -45,3 +45,5 @@ permission definition response semantics.
 
 See [translations and localization](docs/translations.md) for language lifecycle,
 resource precedence, administration policies, and the database upgrade note.
+
+Settings configuration, management security and deployment/migration requirements: [Settings](docs/settings.md).

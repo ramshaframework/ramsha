@@ -12,6 +12,14 @@ public class TranslationsApiModule : RamshaModule
         context.Services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
     }
 
+    public override void Prepare(PrepareContext context)
+    {
+        base.Prepare(context);
+        // The module owns discovery, including hosts using AddControllersAsServices.
+        context.PrepareOptions<IMvcBuilder>(builder =>
+            builder.AddApplicationPart(typeof(TranslationsController).Assembly));
+    }
+
     public override void Register(RegisterContext context)
     {
         base.Register(context);

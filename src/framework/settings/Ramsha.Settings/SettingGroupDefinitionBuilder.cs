@@ -1,3 +1,5 @@
+using Ramsha.Localization.Abstractions;
+
 namespace Ramsha.Settings;
 
 public class SettingGroupDefinitionBuilder
@@ -7,6 +9,46 @@ public class SettingGroupDefinitionBuilder
     public SettingGroupDefinitionBuilder(SettingGroupDefinition group)
     {
         _group = group;
+    }
+
+    /// <summary>Name is globally unique and is not automatically prefixed by the parent's name.</summary>
+    public SettingGroupDefinitionBuilder Group(string name, Action<SettingGroupDefinitionBuilder> configure)
+    {
+        var child = new SettingGroupDefinition(name) { ParentName = _group.Name };
+        var builder = new SettingGroupDefinitionBuilder(child);
+        configure(builder);
+        _group.Children.Add(child);
+        return builder;
+    }
+
+    public SettingGroupDefinitionBuilder DisplayName(string displayName)
+    {
+        _group.DisplayName = displayName;
+        _group.LocalizableDisplayName = null;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder DisplayName(ILocalizableString displayName)
+    {
+        ArgumentNullException.ThrowIfNull(displayName);
+        _group.LocalizableDisplayName = displayName;
+        _group.DisplayName = null;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder Description(string description)
+    {
+        _group.Description = description;
+        _group.LocalizableDescription = null;
+        return this;
+    }
+
+    public SettingGroupDefinitionBuilder Description(ILocalizableString description)
+    {
+        ArgumentNullException.ThrowIfNull(description);
+        _group.LocalizableDescription = description;
+        _group.Description = null;
+        return this;
     }
 
     public void Setting(SettingDefinition definition)
@@ -26,19 +68,13 @@ public class SettingGroupDefinitionBuilder
 
     public SettingGroupDefinitionBuilder Providers(string[] providers)
     {
-        _group.SettingDefinitions
-       .Where(x => x.Providers is null)
-       .Select(x =>
-       {
-           x.Providers = providers.ToList();
-           return x;
-       });
+        foreach (var setting in _group.SettingDefinitions.Where(x => x.Providers.Count == 0))
+            setting.Providers = providers.ToList();
 
         return this;
     }
 
     public SettingDefinitionBuilder Setting<T>(string name, T? defaultValue = default)
-    where T : class
     {
         var setting = new SettingDefinition(name, typeof(T), defaultValue, _group.Name);
         _group.SettingDefinitions.Add(setting);

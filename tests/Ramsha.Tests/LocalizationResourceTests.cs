@@ -14,6 +14,21 @@ public sealed class LocalizationResourceTests : IDisposable
     private readonly string _root = Path.Combine(Path.GetTempPath(), "ramsha-localization-" + Guid.NewGuid());
 
     [Fact]
+    public void Client_classification_is_explicit_fluent_and_does_not_opt_in_ancestors()
+    {
+        var resources = new ResourceDefinitions();
+        var parent = resources.Add("Private");
+        var child = resources.Add("Ui").Extend("Private");
+        Assert.False(parent.IsClient);
+        Assert.False(child.IsClient);
+        Assert.Same(child, child.ExposeToClient());
+        Assert.True(child.IsClient);
+        Assert.False(parent.IsClient);
+        Assert.Same(child, child.ExposeToClient(false));
+        Assert.False(child.IsClient);
+    }
+
+    [Fact]
     public void AddStore_is_fluent_and_deduplicates_without_recursion()
     {
         var resource = new ResourceDefinitions().Add("Test");

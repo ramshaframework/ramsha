@@ -14,6 +14,13 @@ public static class ServiceCollectionExtensions
         services.AddRamshaDomainManager<ISettingManager, SettingManager>();
 
         services.AddTransient<ISettingManagerStore, SettingManagerStore>();
+        services.AddTransient<GlobalSettingValueResolver>();
+        services.AddTransient<UserSettingValueResolver>();
+        services.Configure<RamshaSettingsOptions>(options =>
+        {
+            options.ValueResolvers.Insert(0, typeof(GlobalSettingValueResolver));
+            options.ValueResolvers.Insert(0, typeof(UserSettingValueResolver));
+        });
         services.Replace(ServiceDescriptor.Transient(typeof(ISettingStore), typeof(PersistSettingStore)));
 
 
@@ -30,6 +37,7 @@ public static class ServiceCollectionExtensions
         services.Configure<SettingsManagementOptions>(options =>
         {
             options.ManagerResolvers.Add<UserSettingManagerResolver>();
+            options.ManagerResolvers.Add<GlobalSettingManagerResolver>();
         });
 
         return services;

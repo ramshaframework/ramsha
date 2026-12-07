@@ -61,3 +61,52 @@ factories, records, field errors, generic conversions and exceptions, preserving
 legacy overloads/deconstruction/deserialization and excluding arguments from JSON.
 The real-pipeline tests in `BuiltInLocalizationTests` cover formatted Arabic/English
 MVC and exception responses, culture-aware numbers, and malformed-template fallback.
+
+### Read-only localization HTTP endpoints
+
+`LocalizationEndpointTests` covers MVC localization endpoint access and enable/disable settings with JSON-only
+resources, raw i18next dictionaries, inherited/regional values, authentication and
+named policies, missing/unlisted resources, live provider changes and existing
+translation-store overrides. See [localization API](../docs/localization-api.md).
+
+The localization HTTP coverage also includes the separate application-configuration
+bootstrap document, optional inline texts, authorized resource/base discovery,
+exactly three canonical localization routes plus one app-config route,
+removed legacy routes returning 404 without redirects,
+module-owned client opt-in, private-resource and transitive-ancestor denial across
+single/batch/bootstrap/dynamic reads, inherited policy enforcement, unchanged server reads,
+batched loading without partial denial responses, resource count limits, current
+request-culture selection, and canonical single/batch/configuration contracts.
+
+
+Translations module integration coverage checks that a consumer module needs only
+its dependency and DbContext replacement: default bootstrap/resource exposure,
+controller discovery, language/store and editor-service registration. Editor tests
+cover JSON/DB/inherited/regional merging, local override provenance, empty values,
+key filtering and bounded paging. Administration reads and JSON-body writes share
+the management policy; anonymous and ordinary users cannot access them.
+
+
+ABP-style localization coverage includes database-independent MVC defaults,
+configuration service contributors, dedicated own-text/base-resource bundles,
+static/dynamic differences (including empty overrides), hidden-base filtering,
+base/target editor comparisons and transactional restore with post-commit
+invalidation/rollback. See docs/abp-localization-design.md for source references
+and intentional contract differences.
+
+
+Pre-login coverage verifies anonymous bootstrap, language configuration,
+application-localization, single and batch resource reads without ERP option
+configuration, even with a host fallback policy. Explicit sign-in/named-policy
+restrictions and protected administration reads/writes remain covered.
+
+### Settings
+
+`SettingsTests` exercises definitions, value-presence semantics and U/G/C/M fallback,
+JSON replacement and reset, SQLite/UoW persistence and rollback, provider checks,
+self/cross-user management, secret encryption/redaction and explicit client projection.
+See [settings integration and migration requirements](../docs/settings.md).
+
+The dedicated `SettingsManagement.AspNetCore` integration owns the default encryption
+adapter; tests ensure Domain/Persistence do not register it, API does not reference
+the settings Domain, and the full consumer module still resolves it automatically.

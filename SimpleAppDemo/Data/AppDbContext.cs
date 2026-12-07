@@ -4,6 +4,7 @@ using Ramsha.Identity.Persistence;
 using Ramsha.Identity.Domain;
 using Ramsha.Permissions.Persistence;
 using Ramsha.SettingsManagement.Persistence;
+using Ramsha.SettingsManagement.Domain;
 using SimpleAppDemo.Identity;
 using Ramsha.Translations.Persistence;
 using Ramsha.Common.Domain;
@@ -53,8 +54,10 @@ public class Product : Entity<int>
 
 
 public class AppDbContext(DbContextOptions<AppDbContext> options)
-: RamshaEFDbContext<AppDbContext>(options)
+: RamshaEFDbContext<AppDbContext>(options), ISettingsManagementDbContext
 {
+    public DbSet<Setting> Settings => Set<Setting>();
+
     public DbSet<Product> Products { get; set; }
     public DbSet<Inventory> Inventories { get; set; }
     public DbSet<Price> Prices { get; set; }

@@ -21,6 +21,8 @@ public class TranslationsDomainModule : RamshaModule
         base.BuildServices(context);
         context.Services.AddRamshaDomainManager<TranslationsManager>();
         context.Services.AddRamshaDomainManager<LanguageManager>();
+        // The configured concrete store must be resolvable without host adapters.
+        context.Services.TryAddTransient<TranslationsResourcesStore>();
 
         context.Services.Configure<RamshaLocalizationOptions>(options =>
         {

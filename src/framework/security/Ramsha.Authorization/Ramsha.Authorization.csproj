@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Ramsha.Security\Ramsha.Security.csproj" />
+    <ProjectReference Include="../../localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
       <PackageReference Include="Microsoft.AspNetCore.Authorization"  />
   </ItemGroup>
 

@@ -1,22 +1,32 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using System.Threading.Tasks;
 using Ramsha.Settings;
 
 namespace Ramsha.SettingsManagement.Domain;
 
-public class PersistSettingStore(ISettingManagerStore managerStore) : ISettingStore
+public class PersistSettingStore(ISettingManagerStore managerStore) : ISettingStore, IBatchSettingStore
 {
-    public Task<T?> GetValueAsync<T>(SettingDefinition def, string providerName, string providerKey)
+    public async Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(
+        IReadOnlyList<SettingDefinition> definitions, string providerName, string providerKey)
     {
-        return managerStore.GetValueAsync<T>(def, providerName, providerKey);
+        if (managerStore is IBatchSettingManagerStore batch)
+            return await batch.GetValuesAsync(definitions, providerName, providerKey, includeSecretValues: true);
+        var values = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var definition in definitions)
+        {
+            var value = await managerStore.GetValueAsync(definition, providerName, providerKey);
+            if (value is not null) values.Add(definition.Name, value);
+        }
+        return values;
     }
 
-    public async Task<object?> GetValueAsync(SettingDefinition def, string providerName, string providerKey)
+    public Task<T?> GetValueAsync<T>(SettingDefinition def, string providerName, string providerKey)
+        => managerStore.GetValueAsync<T>(def, providerName, providerKey);
+    public Task<object?> GetValueAsync(SettingDefinition def, string providerName, string providerKey)
+        => managerStore.GetValueAsync(def, providerName, providerKey);
+    public async Task<SettingResolution<T>> TryGetValueAsync<T>(SettingDefinition def, string providerName, string providerKey)
     {
-        return managerStore.GetValueAsync(def, providerName, providerKey);
+        SettingValues.CheckType<T>(def);
+        var value = await managerStore.GetValueAsync(def, providerName, providerKey);
+        if (value is null) return new(false, default);
+        return new(true, value is T typed ? typed : await managerStore.GetValueAsync<T>(def, providerName, providerKey));
     }
 }

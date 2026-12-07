@@ -10,7 +10,7 @@ public class SettingDefinitionContext : ISettingDefinitionContext
     {
         foreach (var definition in definitions)
         {
-            _rootSettingDefinitions[definition.Name] = definition;
+            _rootSettingDefinitions.Add(definition.Name, definition);
         }
     }
 
@@ -22,7 +22,12 @@ public class SettingDefinitionContext : ISettingDefinitionContext
         var groupBuilder = new SettingGroupDefinitionBuilder(group);
         configure(groupBuilder);
 
-        _groupDefinitions.Add(name, group);
+        void Register(SettingGroupDefinition definition)
+        {
+            _groupDefinitions.Add(definition.Name, definition);
+            foreach (var child in definition.Children) Register(child);
+        }
+        Register(group);
 
         return groupBuilder;
     }
@@ -34,13 +39,13 @@ public class SettingDefinitionContext : ISettingDefinitionContext
 
     public void Setting(SettingDefinition definition)
     {
-        _rootSettingDefinitions[definition.Name] = definition;
+        _rootSettingDefinitions.Add(definition.Name, definition);
     }
 
     public SettingDefinitionBuilder Setting<T>(string name, T? defaultValue = default)
     {
         var setting = SettingDefinition.Create(name, defaultValue);
-        _rootSettingDefinitions[setting.Name] = setting;
+        _rootSettingDefinitions.Add(setting.Name, setting);
         return new SettingDefinitionBuilder(setting);
     }
 

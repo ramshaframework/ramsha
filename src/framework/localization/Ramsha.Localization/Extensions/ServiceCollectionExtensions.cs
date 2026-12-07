@@ -35,6 +35,7 @@ public static class ServiceCollectionExtensions
             options.ResourcesStores.Add<JsonLocalizationResourcesStore>();
             if (!options.Resources.ContainsKey("Ramsha"))
                 options.Resources.Add<RamshaResource>()
+                    .ExposeToClient()
                     .SetEmbeddedJson<RamshaResource>("Ramsha.Localization.Resources.Ramsha");
         });
 
@@ -44,6 +45,7 @@ public static class ServiceCollectionExtensions
         });
 
         services.AddSingleton<IRamshaResourcesLoader, RamshaResourcesLoader>();
+        services.TryAddTransient<IRamshaLocalizationReader, RamshaLocalizationReader>();
         services.AddTransient<ILocalizationLanguagesProvider, ConfigurationLocalizationLanguagesProvider>();
         services.AddTransient<IResourcesDefinitionsProvider, ConfigurationLocalizationResourcesProvider>();
 

@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 
@@ -6,60 +5,57 @@ namespace Ramsha.Settings;
 
 public class InMemorySettingDefinitionStore : ISettingDefinitionStore
 {
-    private readonly Lazy<Dictionary<string, SettingGroupDefinition>> _lazyGroupDefinitions;
-    private IDictionary<string, SettingGroupDefinition> GroupDefinitions => _lazyGroupDefinitions.Value;
-    private readonly Lazy<Dictionary<string, SettingDefinition>> _lazySettingDefinitions;
-    private IDictionary<string, SettingDefinition> SettingDefinitions => _lazySettingDefinitions.Value;
-    private readonly IServiceProvider _serviceProvider;
-    private readonly RamshaSettingsOptions _options;
-
-    public InMemorySettingDefinitionStore(IServiceProvider serviceProvider
-    , IOptions<RamshaSettingsOptions> options)
+    private readonly Lazy<(Dictionary<string, SettingDefinition> Definitions, Dictionary<string, SettingGroupDefinition> Groups)> catalog;
+    public InMemorySettingDefinitionStore(IServiceProvider services, IOptions<RamshaSettingsOptions> options)
     {
-        _options = options.Value;
-        _serviceProvider = serviceProvider;
-        _lazyGroupDefinitions = new(CreateGroups, true);
-        _lazySettingDefinitions = new(CreateSettings, true);
-    }
-
-    private Dictionary<string, SettingGroupDefinition> CreateGroups()
-    {
-        using var scope = _serviceProvider.CreateScope();
-        var context = new SettingDefinitionContext();
-
-        var providers = _options
-        .DefinitionProviders
-        .Select(dp => scope.ServiceProvider.GetRequiredService(dp) as ISettingDefinitionProvider)
-        .ToList();
-
-        foreach (var provider in providers)
-            provider?.Define(context);
-
-        return context.Groups;
-    }
-
-
-    private Dictionary<string, SettingDefinition> CreateSettings()
-    {
-        var settings = new Dictionary<string, SettingDefinition>();
-        foreach (var group in GroupDefinitions.Values)
+        catalog = new(() =>
         {
-            foreach (var setting in group.SettingDefinitions)
+            using var scope = services.CreateScope();
+            var context = new SettingDefinitionContext();
+            foreach (var type in options.Value.DefinitionProviders.Distinct())
+                ((ISettingDefinitionProvider)scope.ServiceProvider.GetRequiredService(type)).Define(context);
+            foreach (var group in context.Groups.Values)
+                if (string.IsNullOrWhiteSpace(group.Name) || group.Name.Length > 192)
+                    throw new InvalidOperationException("Setting group names must contain 1 to 192 characters.");
+            var result = new Dictionary<string, SettingDefinition>(StringComparer.Ordinal);
+            foreach (var definition in context.RootSetting.Values.Concat(context.Groups.Values.SelectMany(g => g.SettingDefinitions)))
             {
-                settings[setting.Name] = setting;
+                if (string.IsNullOrWhiteSpace(definition.Name) || definition.Name.Length > 192)
+                    throw new InvalidOperationException("Setting names must contain 1 to 192 characters.");
+                if (definition.IsEncrypted && (definition.IsVisibleToClients || definition.IsUserEditable || definition.DefaultValue is not null))
+                    throw new InvalidOperationException($"Encrypted setting '{definition.Name}' cannot be public, self-editable, or contain a plaintext default.");
+                if (definition.DefaultValue is not null && !definition.ValueType.IsInstanceOfType(definition.DefaultValue))
+                    throw new InvalidOperationException($"Invalid default for setting '{definition.Name}'.");
+                if (!result.TryAdd(definition.Name, definition))
+                    throw new InvalidOperationException($"Duplicate setting definition '{definition.Name}'.");
             }
-        }
-
-
-        return settings;
+            // Preserve existing root definitions that specify GroupName directly.
+            foreach (var definition in result.Values.Where(d => d.GroupName is not null))
+            {
+                if (string.IsNullOrWhiteSpace(definition.GroupName) || definition.GroupName.Length > 192)
+                    throw new InvalidOperationException("Setting group names must contain 1 to 192 characters.");
+                context.Groups.TryAdd(definition.GroupName, new SettingGroupDefinition(definition.GroupName));
+            }
+            foreach (var group in context.Groups.Values)
+                group.SettingDefinitions = result.Values.Where(d => d.GroupName == group.Name).ToList();
+            SettingGroupHierarchy.Validate(context.Groups.Values.ToArray());
+            return (result, context.Groups);
+        }, true);
     }
-    public async Task<SettingDefinition?> FindAsync(string name)
-    {
-        return SettingDefinitions.TryGetValue(name, out var def) ? def : null;
-    }
-
+    public Task<SettingDefinition?> FindAsync(string name)
+        => Task.FromResult(catalog.Value.Definitions.TryGetValue(name, out var definition) ? definition : null);
     public Task<IReadOnlyList<SettingDefinition>> GetAllAsync()
+        => Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values.ToArray());
+    public Task<IReadOnlyList<SettingGroupDefinition>> GetGroupsAsync()
+        => Task.FromResult<IReadOnlyList<SettingGroupDefinition>>(catalog.Value.Groups.Values.ToArray());
+    public Task<SettingGroupDefinition?> FindGroupAsync(string name)
+        => Task.FromResult(catalog.Value.Groups.TryGetValue(name, out var group) ? group : null);
+    public Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name)
+        => Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values.Where(d => d.GroupName == name).ToArray());
+    public Task<IReadOnlyList<SettingDefinition>> GetByGroupAsync(string name, bool includeChildren)
     {
-        return Task.FromResult<IReadOnlyList<SettingDefinition>>(SettingDefinitions.Values.ToImmutableArray());
+        var names = SettingGroupHierarchy.SelectNames(catalog.Value.Groups.Values.ToArray(), name, includeChildren);
+        return Task.FromResult<IReadOnlyList<SettingDefinition>>(catalog.Value.Definitions.Values
+            .Where(d => d.GroupName is not null && names.Contains(d.GroupName)).ToArray());
     }
 }
