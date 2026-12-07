@@ -1,147 +1,155 @@
-# ERP permission resolvers: U, R, UC, UCB
+# ERP agent prompt: scoped roles and permission administration
 
-This is a **consumer example**, not new default framework behavior. Copy
-[`examples/erp-permissions/ScopedPermissionResolvers.cs`](examples/erp-permissions/ScopedPermissionResolvers.cs)
-into your ERP. Ramsha does not know your CurrentCompany/CurrentBranch or add an ERP table/migration.
-The example is linked into regression tests so its Ramsha API usage is compiled and exercised.
+هذا هو الـprompt الموجّه للـagent الذي يعمل داخل مستودع الـERP. المطلوب تنفيذ التكامل هناك؛
+لا تنسخ منطق الشركات والفروع إلى Ramsha، ولا تنشئ نسخة ثانية من Permissions module.
+المثال البرمجي السابق أُزيل لصالح هذه التعليمات، حسب طلب المستخدم.
 
-## Providers
+---
 
-| Provider | Assignment key | Meaning |
-| --- | --- | --- |
-| U | UserId | Existing global direct user grant; opt-in in this example |
-| R | RoleId | Permission of a role assigned to the user in the validated current scope |
-| UC | ErpPermissionKeys.UserCompany(userId, companyId) | Direct user grant in a company and all its branches |
-| UCB | ErpPermissionKeys.UserBranch(userId, companyId, branchId) | Direct user grant in one branch of one company |
+أنت تعمل على الـERP المبني على Ramsha. نفّذ إدارة صلاحيات احترافية مرتبطة بالمستخدمين والأدوار
+والشركة والفرع، مستفيداً من خدمات وعقود Permissions الموجودة. ابدأ بفحص المشروع الحالي:
+CurrentCompany وCurrentBranch، تعريفات الأدوار وإسناداتها، عزل البيانات، المصادقة، تصميم الواجهة
+والتنقل والترجمة. أعد استخدام الموجود، ولا تضف بنية موازية أو إعدادات طويلة إذا كان المشروع يوفرها.
+هذه التعليمات ليست قائمة موديولات حصرية؛ اكتشف التنظيم الفعلي للمشروع.
 
-No RC/RCB providers are necessary just to scope user-role membership. Role permissions are granted
-once with R + RoleId; the ERP determines which roles the user currently holds. Use stable role IDs,
-not translated names. Keep the exact same role-ID string format during assignment and lookup.
+## ما أصبح موجوداً داخل Ramsha
 
-## 1. Implement the ERP adapters
+- U العادية: منح مباشر عام باستخدام UserId.
+- R العادية: RolePermissionValueResolver، مسجلة افتراضياً مع U.
+- IRolePermissionKeyProvider: نقطة الاستبدال لجلب مفاتيح الأدوار الفعالة. التنفيذ الافتراضي
+  ClaimsRolePermissionKeyProvider يستخدم قيم role claims للهوية المصادق عليها؛ تكون أسماء أدوار عادة
+  مع ASP.NET Identity، وليست RoleId تلقائياً. استبدل مصدر المفاتيح داخل الـERP لدعم scoped user roles.
+- لا تسجل resolver آخر باسم R ولا تجمع role claims العامة مع الأدوار المقيدة بالنطاق.
+- displayName وdescription قابلان للترجمة للمجموعات والصلاحيات، بما فيها الأبناء. استخدم مفاتيح
+  الموارد المعتادة في ar/en واعرض النصوص المعادة حسب لغة الطلب، مع الاسم الثابت كبديل عند غياب النص.
+- تعريف الصلاحية لا يعني أن أي مستخدم مسموح له إدارتها أو منحها.
 
-Implement `IErpPermissionScopeReader` using your existing CurrentCompany/CurrentBranch and company/branch
-membership rules. Validate the authenticated user, company membership, branch ownership and branch
-access. A missing company is NOT a wildcard; return null. BranchId=null means a specifically authorized
-company-wide/all-branches context. Return null for a forbidden scope. Do not fabricate an accessible
-scope from a header. Memoize only within the request if needed, and never across scope switches.
+## 1. فعّل scoped user roles داخل الـERP
 
-Implement `IErpScopedRoleReader` against ERP user-role assignments:
+اربط إسناد المستخدم للدور بـUserId وRoleId وCompanyId وBranchId الاختياري. أعد استخدام أو تطوير
+العلاقة الحالية إن وجدت، وإلا أنشئ كياناً مناسباً في موديول الـERP المالك. لا تعدل جداول framework
+من أجل هذا الربط، ولا تولد migrations مكررة. التزم بسياسة migrations الحالية للمشروع.
 
-```text
-UserId | RoleId | CompanyId | BranchId (nullable)
-```
+المعنى المطلوب:
+- إسناد على الشركة وBranchId فارغ: الدور في الشركة وجميع فروعها.
+- إسناد على الشركة وفرع محدد: الدور في ذلك الفرع فقط.
+- عند وجود CurrentBranch: الأدوار الفعالة هي أدوار الشركة العامة وأدوار الفرع المحدد.
+- عند اختيار شركة فقط، أي جميع الفروع: الأدوار الفعالة هي الإسنادات العامة على الشركة فقط.
+- إسناد لفرع واحد لا يجيز تقريراً أو عملية على جميع الفروع. عرض الفروع المسموحة فقط وضع مختلف
+  يتطلب فلترة بيانات صريحة، ولا تسمه «جميع الفروع».
+- غياب الشركة ليس wildcard لجميع الشركات؛ ارفض نطاق العمل غير المكتمل، أو افصل العمليات العامة
+  المقصودة في مسار وسياسة مستقلين.
 
-Do not use unscoped Identity role membership as a substitute. The relevant query is:
+استبدل IRolePermissionKeyProvider بتنفيذ مرتبط بالطلب يستخدم المستخدم الممرر من principal والنطاق
+الحالي الموثوق. استخدم RoleId ثابتاً ومتسق التنسيق كمفتاح R، واجعل واجهات منح صلاحيات الدور تستخدم
+نفس المفتاح تماماً. راجع أي منح قديمة كانت مبنية على اسم الدور ولا تعاود تفسيرها أو تنقلها بصمت.
+لا تُرجع أدوار شركة أو مستخدم آخر، أو إسناداً معطلاً/منتهياً، ولا تعمل fallback للأدوار العامة من JWT.
 
-```csharp
-// Inside your ERP adapter; db/ScopedUserRoles are your own entities, not framework APIs.
-var query = db.ScopedUserRoles.Where(x =>
-    x.UserId == userId && x.CompanyId == scope.CompanyId);
+تحقق من عضوية المستخدم في الشركة، وتبعية الفرع لها، وحقه في الدخول إلى النطاق قبل فحص الصلاحيات،
+بشكل مستقل عن resolver المستخدم. اربط فحص الصلاحية بنطاق السجل/العملية الفعلي، وليس بفرع مختار
+مختلف. طبّق نفس الحدود على الاستعلامات والتعديل والتقارير والتصدير والعمليات الخلفية.
 
-query = scope.BranchId is Guid branchId
-    ? query.Where(x => x.BranchId == null || x.BranchId == branchId)
-    : query.Where(x => x.BranchId == null);
+## 2. أضف المنح المباشرة المقيدة بالنطاق
 
-return await query.Select(x => x.RoleId).Distinct().ToListAsync();
-```
+داخل الـERP فقط، أضف وسجل:
+- UC: منحة للمستخدم في شركة وجميع فروعها.
+- UCB: منحة للمستخدم في فرع محدد داخل شركة محددة.
 
-Adapt ID types to your model (the example interfaces use string user/role IDs and Guid company/branch
-IDs). Reject invalid, disabled, expired or foreign-company role assignments in this adapter too.
-A company-wide assignment applies to all branches; an assignment to one branch never authorizes an
-all-branches operation. Protect assignment writes with administrator/delegation policy, validate role
-ownership, and prevent users from assigning privileges beyond their authority. Add appropriate ERP
-uniqueness constraints, including the null-branch case, rather than generating framework migrations.
+استخدم IPermissionStore وPermissionValueResolver الحاليين؛ لا تنشئ جدول grants موازياً.
+ProviderKey لـUC وUCB مفتاح مركب حتمي وغير قابل للتعارض يضم UserId وCompanyId، ومعهما BranchId
+للثاني. وحّد بناء المفتاح وفكه والتحقق منه بين الإدارة والقراءة والحذف؛ لا تركّبه في frontend ولا
+تثق بمفتاح يرسله العميل بدون تحقق server-side من المستخدم والشركة والفرع المستهدفين.
 
-## 2. Register in your ERP module
+لا تشغّل UCB في نطاق شركة بدون فرع، ولا توسّع منح فرع واحد إلى بقية الفروع. المنح الناقصة تعيد None
+وليس Deny، فهذه منظومة منح فقط وليست منعاً صريحاً. تعطيل منحة مباشرة يعني إزالتها لا منع الصلاحية
+إذا بقي مصدر آخر يمنحها.
 
-After the Authorization/Permissions dependencies are registered, call in `BuildServices`:
+راجع U العامة الموجودة: استمرار تفعيلها قد يسمح في أي نطاق يمكن للمستخدم دخوله. أبقها فقط كميزة
+إدارية مقصودة مع تحذير واضح؛ أو عطّل resolver الافتراضي U للإعدادات الخاصة بهذا الـERP بعد مراجعة
+المنح الحالية، ولا تنقلها أو تغير معناها آلياً. لا تكرر U أو R عند التسجيل. راجع Providers للتعريفات:
+القائمة الفارغة تسمح بجميع resolvers المسجلة؛ القائمة المقيدة تحتاج تضمين المصادر المطلوبة.
 
-```csharp
-// Your implementations of the two example contracts:
-context.Services.AddErpPermissionResolvers<ErpPermissionScopeReader, ErpScopedRoleReader>(
-    enableGlobalUserGrants: false);
-```
+## 3. استخدم واجهات Ramsha الحالية للإدارة
 
-The two implementation names above belong to your ERP and must be implemented; they are not shipped
-Ramsha types. The extension explicitly registers all resolver concrete types for DI, plus the two
-scoped adapter services. `PostConfigure` replaces the options list with R, UC, UCB, or U, R, UC, UCB
-when `enableGlobalUserGrants: true` is passed. This deliberately takes ownership of the resolver list;
-merge any other custom providers explicitly. Do not register a second R resolver based on general role
-claims. Keep provider manager/checker and ERP scope readers request-scoped, as in Ramsha's registration.
+كل هذه endpoints إدارية، وتتطلب مصادقة وتفويض إدارة من جهة الخادم:
 
-**Why U is opt-in:** an existing U grant is global and can authorize the user in every accessible
-company/branch. It is not automatically reinterpreted as a scoped grant. Review/migrate existing U
-grants deliberately before enabling them. To register all four, explicitly use `true` above.
+- GET /api/permissions/providers
+  يرجع المصادر المسجلة فعلياً: name وpermissionCount. لا تختزل الواجهة في U وR فقط؛ اعرض UC/UCB
+  وأي مصدر مخصص مسجل مع محرر هدف مناسب له. عدد الصلاحيات عدد التعريفات التي تسمح بالمصدر، وليس
+  عدد المنح للمستخدم أو عدد الصلاحيات الفعالة. قائمة المصادر ليست بديلاً عن تفويض استهداف كيان بعينه.
+- GET /api/permissions/editor?providerName=...&providerKey=...
+  يرجع providerName وproviderKey وgroups. كل مجموعة name وdisplayName وdescription وpermissions.
+  كل صلاحية name وdisplayName وdescription وisGranted وisAllowed وchildren.
+  الشجرة صريحة من التعريفات، وليست مستنتجة من النقاط أو النقطتين في الاسم.
+- GET /api/permissions/definitions
+  قائمة التعريفات المتوافقة مع السابق، مع providers وgroupName والترجمات.
+- GET /api/permissions?providerName=...&providerKey=...
+  المنح المباشرة للهدف المحدد، باستخدام name وisAssigned. هذا ليس effective access.
+- PUT /api/permissions
+  حفظ التغييرات المحددة فقط: providerName وproviderKey وpermissions، وكل عنصر name وisEnabled.
+  true يمنح، false يزيل المنحة المباشرة؛ العناصر غير المرسلة لا تتغير. 1 إلى 1000 تغيير في الطلب.
+  كل طلب ذري؛ لا تعتبر عدة طلبات متتابعة معاملة واحدة. امنع تجاوز الحد أو صمم تدفقاً واضحاً غير مضلل.
+- POST /api/permissions/{permissionName} وDELETE على المسار نفسه ما زالا متاحين، ويطبقان نفس تحقق
+  السماح بالمصدر والحفظ الموثوق. استخدم PUT للحفظ الجماعي من الواجهة.
 
-Validate request authentication and scope access **before permission checks**, including U-only
-permissions, and enforce the same company/branch boundary in data queries and resource writes.
-The scoped resolvers return Deny for an invalid scope, but provider allowlists can skip them, so that
-is defense in depth, NOT a replacement for the host scope-access gate. Never rely only on this gate
-inside the role resolver. Check the operation's actual target scope, not a different selected branch.
+editor يرجع كل التعريفات مع isAllowed حتى يستطيع المدير رؤية منح قديمة أصبحت غير مسموحة بالمصدر
+وإزالتها. لا تسمح بمنح isAllowed=false، لكن اسمح بسحب منحة قديمة isGranted=true. لا تفترض أن الأب
+يمنح الأبناء أو أن تغيير الأب يغيرهم server-side؛ أي اختيار جماعي UI يتحول إلى تغييرات أسماء صريحة.
+وصول الإدارة إلى التعريفات لا يعني أحقية تنفيذ عملياتها في وقت التشغيل.
 
-## 3. Grant permissions through the existing manager
+## 4. أمّن مسارات الإدارة ومنع التصعيد
 
-The following are calls from an authorized ERP administration operation:
+Ramsha يستخدم افتراضياً سياسة Ramsha.Permissions.Manage، التي تتطلب مصادقة وclaim موثوقة
+ramsha:permissions:manage بقيمة true. جميع دوال PermissionsService تتحقق من التفويض، وليس
+الـcontroller وحده. IPermissionManager واجهة خادم موثوق وليست بديلاً عن تفويض طلب العميل.
 
-```csharp
-// Role permission, reused by every scoped assignment to that role.
-await permissionManager.AssignAsync("Sales.Invoice.Create", "R", cashierRoleId);
+اربط السياسة بسياسة إدارة الـERP الفعلية، أو استبدل/زيّن IPermissionManagementAuthorizer. التفويض
+يتلقى PermissionManagementResource ويتضمن Operation وProviderName وProviderKey وChanges للكتابة؛
+استعملها للتحقق من الكيان المستهدف وحدود التفويض والصلاحيات التي سيمنحها المدير أو يسحبها. العمليات
+هي ReadCatalog وReadAssignments وUpdateAssignments. لا يكفي أن يكون المستخدم authenticated،
+ولا يكفي إخفاء الزر أو حمايته في frontend. لا تجعل claim الإدارة قابلة للمنح الذاتي.
 
-// Direct user extras.
-await permissionManager.AssignAsync("Sales.Invoice.View", "UC",
-    ErpPermissionKeys.UserCompany(userId, companyId));
-await permissionManager.AssignAsync("Sales.Invoice.Cancel", "UCB",
-    ErpPermissionKeys.UserBranch(userId, companyId, branchId));
+امنع التلاعب بالمستخدم/الدور والشركة والفرع، ومنح صلاحيات أعلى مما يستطيع المدير تفويضه. إذا أضفت
+endpoints خاصة بالـERP لحل الأهداف أو لإسناد الأدوار، فاحمها بنفس القواعد، واحم أيضاً endpoints
+Ramsha الأصلية كي لا يصبح ممكناً تجاوز wrapper محمي باستدعائها مباشرة.
 
-// Only if explicitly allowing global direct user grants:
-await permissionManager.AssignAsync("Sales.Invoice.Export", "U", userId);
-```
+انتبه: تعديل صلاحيات دور مشترك يؤثر في كل إسناداته في كل الشركات والفروع. إما صلاحية إدارة عامة
+لتعديل الدور المشترك، أو أدوار مملوكة للشركة مع تحقق ملكية صارم. لا تعرض تعديل الدور العام وكأنه
+تعديل محلي للشركة الحالية. عرض/منح الدور للمستخدم في نطاق معين عملية منفصلة عن تعديل صلاحيات الدور.
 
-`IPermissionManager` lives in Ramsha.Permissions.Domain. Check manager results/errors in real code.
-Use the same helpers for revoke/get/update. Keep ProviderKey a stable opaque identifier in the UI;
-do not construct ad-hoc alternate formats. If a role ID is Guid, serialize it consistently at both ends.
+## 5. صمّم واجهات إدارة احترافية
 
-For batch management via Scalar, use PUT `/api/permissions` with the host's administrator credentials:
+التزم بنظام التصميم الموجود، مع دعم العربية/الإنجليزية وRTL/LTR وتصميم responsive:
 
-```json
-{
-  "providerName": "R",
-  "providerKey": "the-stable-role-id",
-  "permissions": [
-    { "name": "Sales.Invoice.Create", "isEnabled": true }
-  ]
-}
-```
+أ. شاشة منح الصلاحيات:
+- اختيار نوع المصدر، ثم الكيان المستهدف عبر بحث حقيقي في المستخدمين/الأدوار لا حقول raw IDs.
+- إظهار الشركة والفرع أو «جميع فروع الشركة» حسب نوع المصدر بوضوح دائماً.
+- backend يحوّل الاختيارات إلى providerKey الموثوق ويتحقق من ملكية الهدف قبل التحميل والحفظ.
+- شريط مجموعات مع بحث، وشجرة صلاحيات قابلة للطي، وأوصاف ومؤشرات مجموعات مختارة جزئياً.
+- عدادات واضحة للمنح المباشرة وللتغييرات غير المحفوظة، وفلاتر للممنوح/غير الممنوح/غير المسموح.
+- اختيار/إلغاء جماعي للمجموعة أو نتائج البحث مع تحديد النطاق المرئي بوضوح؛ لا تعدل عناصر مخفية
+  أو غير مسموحة دون فعل صريح. لا توحِ بوراثة صلاحيات الأب.
+- حفظ التغييرات فقط، وإلغاء التعديلات، وتحذير عند تبديل الهدف أو النطاق مع وجود تغييرات.
+- لا تسمح لاستجابة طلب قديم باستبدال بيانات الهدف الجديد؛ ألغِ الطلب أو تحقق من هوية الهدف.
+- حالات loading وempty وerror و401/403 ونجاح الحفظ. تعطيل الحفظ أثناء الإرسال وإعادة التحميل بعده.
+- لا تعرض false كـ«منع صريح» ولا تعرض isGranted أو isAssigned كـ«صلاحية المستخدم النهائية».
+  إزالة المنح المباشرة قد لا تلغي وصولاً قادماً من دور أو مصدر آخر.
 
-UC/UCB use the exact key from the helper. Provider restrictions on permission definitions must include
-the desired providers (e.g. `.WithProviders(["R", "UC", "UCB"])`); an empty providers list permits all
-registered providers. Omitting U from a permission allowlist disables U for that permission. Registration
-does not authorize scope access or administration: hosts must enforce those policies themselves.
+ب. شاشة إسناد الأدوار للمستخدم:
+- عرض الإسنادات الحالية حسب الشركة والفرع، مع إضافة وإزالة وإدارة نطاق الإسناد.
+- اختيار شركة ثم فرع تابع لها أو «جميع فروع الشركة» كاختيار صريح.
+- منع التكرار والتصعيد والوصول إلى شركات/أدوار غير مسموحة، مع إظهار أثر تغيير النطاق.
+- روابط واضحة تفصل «صلاحيات الدور» عن «إسناد الدور للمستخدم».
 
-## 4. Runtime outcomes
+ج. تحسينات التكامل:
+- إذا احتاجت الواجهة استعراض الصلاحيات الفعالة ومصادرها، أضف خدمة ERP محمية لحسابها للمستخدم
+  والنطاق المستهدفين بدلاً من تزويرها من editor. لا تبدل principal العام أو نطاق الطلب بصورة غير آمنة.
+- استفد من نظام التدقيق الموجود لتسجيل المنح والسحب وإسنادات الأدوار وتغيير نطاقها، مع المنفذ والهدف
+  والنطاق والتغييرات والنتيجة. لا تعتمد على frontend للتدقيق.
+- لا توجد concurrency token في عقد Ramsha الحالي. لا تدّع حماية optimistic concurrency؛ إن كانت
+  مطلوبة فأضف guard موثوقاً داخل الـERP، وإلا وضّح سلوك آخر حفظ للتغييرات المسماة وأعد تحميل الحالة.
+- لا تضف كاشاً عاماً للأدوار الفعالة. أي كاش تضيفه يجب عزله بالمستخدم والشركة والفرع وإبطاله عند
+  تعديل المنح وصلاحيات الأدوار وإسناداتها، بما في ذلك أثر إسناد الشركة على قرارات فروعها.
 
-For a user assigned Cashier at A/branch1 and SalesManager at B/all branches:
-
-| Current scope | Effective roles |
-| --- | --- |
-| A / branch1 | Cashier |
-| A / branch2 | None from these assignments |
-| A / all branches | None from these assignments |
-| B / any branch | SalesManager |
-| B / all branches | SalesManager |
-
-Within a valid scope, effective permissions are the union of applicable R, UC, UCB and optionally U
-grants. Missing grants return None, not Deny. Removing one grant does not revoke access supplied by
-another provider/role. Explicit negative grants are NOT implemented by this example or the current
-boolean assignment store.
-
-Use the host's normal permission authorization policies. When calling the checker explicitly, use
-`IsAssignedAsync(principal, permissionName)`; this example does not use the currently unimplemented
-single-string checker overload. Selecting company-only does not make a single-branch role usable for
-an all-branches report. A report over just the user's permitted branches is a separate filtered mode.
-For cross-branch writes, validate every affected target and its scope.
-
-No cross-request permission cache is introduced. If the ERP adds caching, keys must include user,
-company, branch and permission as appropriate, and invalidation must cover role permissions, scoped
-role membership and direct grants. Company-wide changes also affect child-branch decisions.
+نفّذ العمل داخل تنظيم المشروع الحالي، ثم سلّم ملخص الملفات والربط والقرارات المتعلقة بالأدوار
+ومفاتيحها وU العامة وأمان الإدارة. لا تكتفِ بصفحة شكلية أو بيانات mock، ولا تعِد بناء موديول الصلاحيات.

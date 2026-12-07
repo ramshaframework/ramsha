@@ -77,6 +77,36 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("/api/permissions/providers")]
+    [InlineData("/api/permissions/editor?providerName=R&providerKey=Cashier")]
+    [InlineData("/api/permissions/definitions")]
+    [InlineData("/api/permissions?providerName=U&providerKey=user-1")]
+    [InlineData("/api/permissions/products?providerName=U&providerKey=user-1")]
+    public async Task Management_read_routes_require_authentication(string path)
+    {
+        using var client = _server.CreateClient();
+        using var response = await client.GetAsync(path);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+    }
+
+    [Fact]
+    public async Task Editor_and_providers_have_literal_routes_and_bind_target_without_conflicting_with_permission_names()
+    {
+        _service.Setup(s => s.GetProvidersAsync(It.IsAny<CancellationToken>())).ReturnsAsync([new("R", 2)]);
+        _service.Setup(s => s.GetEditorAsync("R", "role/a b", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new PermissionEditorDto("R", "role/a b", []));
+        using var client = Client();
+        using var providers = await client.GetAsync("/api/permissions/providers");
+        Assert.Equal(HttpStatusCode.OK, providers.StatusCode);
+        using var editor = await client.GetAsync("/api/permissions/editor?providerName=R&providerKey=role%2Fa%20b");
+        Assert.Equal(HttpStatusCode.OK, editor.StatusCode);
+        var dto = await editor.Content.ReadFromJsonAsync<PermissionEditorDto>();
+        Assert.Equal("role/a b", dto!.ProviderKey);
+        _service.Verify(s => s.GetEditorAsync("R", "role/a b", It.IsAny<CancellationToken>()), Times.Once);
+        _service.Verify(s => s.GetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
     private HttpClient Client()
     {
         var client = _server.CreateClient();

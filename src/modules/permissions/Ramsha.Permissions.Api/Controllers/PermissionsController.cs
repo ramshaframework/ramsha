@@ -7,6 +7,7 @@ using Ramsha.Permissions.Shared;
 
 namespace Ramsha.Permissions.Api;
 
+[Authorize]
 public class PermissionsController(IPermissionsService permissionsService) : RamshaApiController
 {
     [HttpPost("{permissionName}")]
@@ -36,6 +37,14 @@ public class PermissionsController(IPermissionsService permissionsService) : Ram
     public async Task<IActionResult> RevokeAsync(string permissionName, string providerName, string providerKey)
     => RamshaResult(await permissionsService.RevokeAsync(permissionName, providerName, providerKey));
 
+
+    [HttpGet("providers")]
+    public async Task<ActionResult<IReadOnlyList<PermissionProviderDto>>> GetProviders(CancellationToken cancellationToken = default)
+        => Ok(await permissionsService.GetProvidersAsync(cancellationToken));
+
+    [HttpGet("editor")]
+    public async Task<ActionResult<PermissionEditorDto>> GetEditor(string providerName, string providerKey, CancellationToken cancellationToken = default)
+        => Ok(await permissionsService.GetEditorAsync(providerName, providerKey, cancellationToken));
 
     [HttpGet("definitions")]
     public async Task<ActionResult<IReadOnlyList<PermissionDefinitionDto>>> GetDefinitions(CancellationToken cancellationToken = default)

@@ -87,7 +87,7 @@ public class PermissionDefinitionTests
             options.ValueResolvers.Add<RoleResolver>();
         }
 
-        return new ServiceCollection()
+        return new ServiceCollection().AllowPermissionManagementForTests()
             .AddSingleton<IOptions<RamshaPermissionOptions>>(Options.Create(options))
             .AddSingleton<Definitions>()
             .AddSingleton<UserResolver>()

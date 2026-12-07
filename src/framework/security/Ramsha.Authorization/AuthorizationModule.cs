@@ -20,7 +20,8 @@ public class AuthorizationModule : RamshaModule
 
         context.Configure<RamshaPermissionOptions>(options =>
         {
-            options.ValueResolvers.Add<UserPermissionValueResolver>();
+            options.ValueResolvers.TryAdd<UserPermissionValueResolver>();
+            options.ValueResolvers.TryAdd<RolePermissionValueResolver>();
         });
     }
 }

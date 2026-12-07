@@ -1,5 +1,6 @@
 
 using Ramsha.Authorization;
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Localization.Abstractions;
 using Ramsha.Common.Application;
 using Ramsha.Permissions.Contracts;
@@ -21,23 +22,29 @@ public class PermissionsService(
 
     public async Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey)
     {
+        await Authorize(new(PermissionManagementOperation.UpdateAssignments, providerName, providerKey, [new(permissionName, true)]));
+        ValidateScope(providerName, providerKey);
         return await permissionManager.AssignAsync(permissionName, providerName, providerKey);
     }
 
     public async Task<RamshaResult<List<PermissionInfo>>> GetAllAsync(string providerName, string providerKey)
     {
+        await Authorize(new(PermissionManagementOperation.ReadAssignments, providerName, providerKey));
+        ValidateScope(providerName, providerKey);
         return await permissionManager.GetAllAsync(providerName, providerKey);
     }
 
     public async Task<RamshaResult<PermissionInfo>> GetAsync(string permissionName, string providerName, string providerKey)
     {
+        await Authorize(new(PermissionManagementOperation.ReadAssignments, providerName, providerKey));
+        ValidateScope(providerName, providerKey);
         return await permissionManager.GetAsync(permissionName, providerName, providerKey);
 
     }
 
     public async Task<IReadOnlyList<PermissionDefinitionDto>> GetDefinitionsAsync(CancellationToken cancellationToken = default)
     {
-        cancellationToken.ThrowIfCancellationRequested();
+        await Authorize(new(PermissionManagementOperation.ReadCatalog), cancellationToken);
         var defs = await definitionManager.GetPermissionsAsync();
         var groups = (await definitionManager.GetGroupsAsync()).ToDictionary(g => g.Name, StringComparer.Ordinal);
         // Resolve per response, not while building the singleton definition catalog.
@@ -67,18 +74,68 @@ public class PermissionsService(
             .ToList();
     }
 
-    public Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default)
+    public async Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        return permissionManager.UpdateAsync(request.ProviderName, request.ProviderKey, request.Permissions, cancellationToken);
+        var changes = request.Permissions?.ToArray();
+        await Authorize(new(PermissionManagementOperation.UpdateAssignments, request.ProviderName, request.ProviderKey, changes), cancellationToken);
+        ValidateScope(request.ProviderName, request.ProviderKey);
+        return await permissionManager.UpdateAsync(request.ProviderName, request.ProviderKey, changes!, cancellationToken);
     }
 
     public async Task<IRamshaResult> RevokeAsync(string permissionName, string providerName, string providerKey)
     {
+        await Authorize(new(PermissionManagementOperation.UpdateAssignments, providerName, providerKey, [new(permissionName, false)]));
+        ValidateScope(providerName, providerKey);
         return await permissionManager.RevokeAsync(permissionName, providerName, providerKey);
 
     }
-    // Source-compatible construction without a DI provider still returns localization keys.
+    public async Task<IReadOnlyList<PermissionProviderDto>> GetProvidersAsync(CancellationToken cancellationToken = default)
+    {
+        await Authorize(new(PermissionManagementOperation.ReadCatalog), cancellationToken);
+        var definitions = await definitionManager.GetPermissionsAsync();
+        return providerResolversManager.PermissionResolvers.Select(p => new PermissionProviderDto(p.GetProviderName(),
+            definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(p.GetProviderName())))).ToList();
+    }
+
+    public async Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)
+    {
+        await Authorize(new(PermissionManagementOperation.ReadAssignments, providerName, providerKey), cancellationToken);
+        ValidateScope(providerName, providerKey);
+        var groups = await definitionManager.GetGroupsAsync();
+        // Manager reads exact provider/key assignments in one query, not one query per permission.
+        var grants = (await permissionManager.GetAllAsync(providerName, providerKey))
+            .Where(p => p.IsAssigned).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        cancellationToken.ThrowIfCancellationRequested();
+        var services = localizationServices ?? ServiceProvider ?? NoLocalizationServices.Instance;
+        string? Text(ILocalizableString? value, string? literal) => value?.Localize(services) ?? literal;
+        PermissionEditorItemDto Item(PermissionDefinition p) => new(p.Name,
+            Text(p.LocalizableDisplayName, p.DisplayName), Text(p.LocalizableDescription, p.Description),
+            grants.Contains(p.Name), p.Providers.Count == 0 || p.Providers.Contains(providerName),
+            p.Children.Select(Item).ToList());
+        return new(providerName, providerKey, groups.Select(g => new PermissionEditorGroupDto(g.Name,
+            Text(g.LocalizableDisplayName, g.DisplayName), Text(g.LocalizableDescription, g.Description),
+            g.Permissions.Select(Item).ToList())).ToList());
+    }
+
+    private async Task Authorize(PermissionManagementResource resource, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var services = localizationServices ?? ServiceProvider;
+        var access = services?.GetService<IPermissionManagementAuthorizer>();
+        // A manually constructed service without an authorization dependency must never bypass management security.
+        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403, "Permission management authorization is not configured.");
+        await access.AuthorizeAsync(resource, cancellationToken);
+    }
+
+    private void ValidateScope(string providerName, string providerKey)
+    {
+        if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey) ||
+            !providerResolversManager.PermissionResolvers.Any(p => p.GetProviderName() == providerName))
+            throw new RamshaErrorException((RamshaResultStatus)400, "A registered provider and non-empty provider key are required.");
+    }
+
+    // Metadata localization can fall back to keys; authorization above must still be configured.
     private sealed class NoLocalizationServices : IServiceProvider
     {
         public static readonly NoLocalizationServices Instance = new();

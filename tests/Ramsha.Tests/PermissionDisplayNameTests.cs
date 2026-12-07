@@ -28,6 +28,15 @@ public class PermissionDisplayNameTests
             {
                 CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
                 var definitions = await app.GetDefinitionsAsync();
+                var editor = await app.GetEditorAsync("U", "alice");
+                var editorGroup = Assert.Single(editor.Groups);
+                Assert.Equal(label, editorGroup.DisplayName);
+                Assert.Equal(label + " group help", editorGroup.Description);
+                var editorParent = editorGroup.Permissions.Single(p => p.Name == "LocalizedPermissions.Read");
+                Assert.Equal(label + " read", editorParent.DisplayName);
+                Assert.Equal(label + " read help", editorParent.Description);
+                Assert.Equal(label + " create help", Assert.Single(editorParent.Children).Description);
+                Assert.DoesNotContain("LocalizableDescription", JsonSerializer.Serialize(editor));
                 foreach (var (name, suffix) in new[] { ("LocalizedPermissions.Read", " read"),
                     ("LocalizedPermissions.Create", " create"), ("LocalizedPermissions.Batch", " batch") })
                 {
@@ -73,9 +82,9 @@ public class PermissionDisplayNameTests
         Assert.Equal("literal action", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").DisplayName);
         Assert.Equal("literal help", definitions.Single(d => d.Name == "LocalizedPermissions.Literal").Description);
         Assert.Equal("PermissionLabels.MissingHelp", definitions.Single(d => d.Name == "LocalizedPermissions.Missing").Description);
-        // Existing three-argument manual construction remains usable without property injection.
+        // Manual construction uses the same configured authorization and localization services.
         var direct = new PermissionsService(services.GetRequiredService<IPermissionManager>(),
-            services.GetRequiredService<IPermissionDefinitionManager>(), services.GetRequiredService<PermissionProviderResolversManager>());
+            services.GetRequiredService<IPermissionDefinitionManager>(), services.GetRequiredService<PermissionProviderResolversManager>(), services);
         Assert.Equal("PermissionLabels.Read", (await direct.GetDefinitionsAsync()).Single(d => d.Name == item.Name).DisplayName);
         Assert.Equal("PermissionLabels.ReadHelp", (await direct.GetDefinitionsAsync()).Single(d => d.Name == item.Name).Description);
     }
@@ -136,14 +145,16 @@ public class PermissionDisplayNameTests
         var options = new RamshaPermissionOptions();
         options.DefinitionProviders.Add<Definitions>();
         options.ValueResolvers.Add<PermissionDefinitionTests.UserResolver>();
-        var services = new ServiceCollection()
+        var assignments = new Mock<IPermissionManager>();
+        assignments.Setup(m => m.GetAllAsync(It.IsAny<string>(), It.IsAny<string>())).ReturnsAsync([]);
+        var services = new ServiceCollection().AllowPermissionManagementForTests()
             .AddSingleton<IOptions<RamshaPermissionOptions>>(Options.Create(options))
             .AddSingleton<Definitions>()
             .AddSingleton<PermissionDefinitionTests.UserResolver>()
             .AddSingleton<IPermissionDefinitionStore, InMemoryPermissionDefinitionStore>()
             .AddSingleton<IPermissionDefinitionManager, PermissionDefinitionManager>()
             .AddSingleton<PermissionProviderResolversManager>()
-            .AddSingleton(Mock.Of<IPermissionManager>())
+            .AddSingleton(assignments.Object)
             .AddTransient<PermissionsService>();
         if (localized)
         {

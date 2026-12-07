@@ -26,7 +26,7 @@ public sealed class PermissionUpdateTests : IDisposable
     {
         var options = new RamshaPermissionOptions();
         options.ValueResolvers.Add<UserResolver>();
-        _services = new ServiceCollection().AddSingleton(_workManager.Object)
+        _services = new ServiceCollection().AllowPermissionManagementForTests().AddSingleton(_workManager.Object)
             .AddSingleton<UserResolver>().BuildServiceProvider();
         var resolvers = new PermissionProviderResolversManager(_services, Options.Create(options));
         _manager = new PermissionManager(_repository.Object, _definitions.Object, resolvers) { ServiceProvider = _services };
@@ -155,16 +155,45 @@ public sealed class PermissionUpdateTests : IDisposable
     }
 
     [Fact]
-    public async Task Application_service_forwards_the_entire_request()
+    public async Task Application_service_forwards_a_snapshot_of_the_entire_request()
     {
         var manager = new Mock<IPermissionManager>();
         var request = new UpdatePermissionsRequest("U", "user-1", [new("valid", true)]);
-        manager.Setup(m => m.UpdateAsync("U", "user-1", request.Permissions, It.IsAny<CancellationToken>()))
+        manager.Setup(m => m.UpdateAsync("U", "user-1", It.IsAny<IReadOnlyList<PermissionInput>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RamshaResults.Success());
+        var options = new RamshaPermissionOptions(); options.ValueResolvers.Add<UserResolver>();
         var service = new Ramsha.Permissions.Application.PermissionsService(manager.Object, _definitions.Object,
-            new PermissionProviderResolversManager(_services, Options.Create(new RamshaPermissionOptions())));
+            new PermissionProviderResolversManager(_services, Options.Create(options)), _services);
         Assert.True((await service.UpdateAsync(request)).Succeeded);
-        manager.Verify(m => m.UpdateAsync("U", "user-1", request.Permissions, It.IsAny<CancellationToken>()), Times.Once);
+        manager.Verify(m => m.UpdateAsync("U", "user-1",
+            It.Is<IReadOnlyList<PermissionInput>>(p => p.SequenceEqual(request.Permissions) && !ReferenceEquals(p, request.Permissions)),
+            It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task Direct_assignment_catalog_uses_one_exact_scope_query_not_N_plus_one()
+    {
+        _workManager.Setup(w => w.Begin(It.IsAny<UnitOfWorkOptions>(), false)).Returns(_work.Object);
+        _definitions.Setup(d => d.GetPermissionsAsync()).ReturnsAsync([
+            new PermissionDefinition { Name = "p1" }, new PermissionDefinition { Name = "p2" }]);
+        _rows.AddRange([Row("p1"), Row("p1"), Row("p2", key: "other"), Row("p2", provider: "R")]);
+        var result = await _manager.GetAllAsync("U", "user-1");
+        Assert.True(result.Single(p => p.Name == "p1").IsAssigned);
+        Assert.False(result.Single(p => p.Name == "p2").IsAssigned);
+        _repository.Verify(r => r.GetListAsync(It.IsAny<Expression<Func<Permission, bool>>>(),
+            It.IsAny<IEnumerable<Expression<Func<Permission, object>>>>(), It.IsAny<CancellationToken>()), Times.Once);
+        _repository.Verify(r => r.FindAsync(It.IsAny<Expression<Func<Permission, bool>>>(),
+            It.IsAny<IEnumerable<Expression<Func<Permission, object>>>>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Single_write_routes_enforce_provider_restrictions_and_clean_all_duplicate_grants()
+    {
+        Assert.Equal(403, (int)(await _manager.AssignAsync("restricted", "U", "user-1")).Status);
+        AssertNoWrites();
+        _rows.AddRange([Row("restricted"), Row("restricted")]);
+        Assert.True((await _manager.RevokeAsync("restricted", "U", "user-1")).Succeeded);
+        Assert.Empty(_rows);
     }
 
     private void AssertNoWrites()

@@ -32,6 +32,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<IAuthorizationPolicyProvider, RamshaAuthorizationPolicyProvider>();
 
         services.AddScoped<PermissionProviderResolversManager>();
+        services.TryAddScoped<IRolePermissionKeyProvider, ClaimsRolePermissionKeyProvider>();
 
 
         var permissionResolverInterfaceType = typeof(IPermissionValueResolver);

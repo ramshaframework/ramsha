@@ -16,15 +16,13 @@ public class PermissionManager(
     {
         return await UnitOfWork(async () =>
          {
-             var permissions = await definitionManager.GetPermissionsAsync();
-             List<PermissionInfo> lines = [];
+            var permissions = await definitionManager.GetPermissionsAsync();
+            var rows = await assignmentRepository.GetListAsync(
+                p => p.ProviderName == providerName && p.ProviderKey == providerKey);
+            var granted = rows.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+            var lines = permissions.Select(p => new PermissionInfo(p.Name, granted.Contains(p.Name))).ToList();
 
-             foreach (var permission in permissions)
-             {
-                 lines.Add(await GetPermission(permission.Name, providerName, providerKey));
-             }
-
-             return lines;
+            return lines;
          });
     }
 
@@ -57,35 +55,8 @@ public class PermissionManager(
     }
 
 
-    public async Task<IRamshaResult> AssignAsync(string name, string providerName, string providerKey)
-    {
-        return await UnitOfWork<IRamshaResult>(async () =>
-          {
-              var permission = await definitionManager.GetPermissionAsync(name);
-
-              if (permission is null)
-              {
-                  return NotFound(message: $"no permission exist with this name: {name}");
-              }
-
-              var exist = await assignmentRepository.FindAsync(x => x.Name == name && x.ProviderKey == providerKey && x.ProviderName == providerName);
-
-
-              if (exist is null)
-              {
-                  var assignment = new Permission
-                  {
-                      Id = Guid.NewGuid(),
-                      ProviderName = providerName,
-                      Name = name,
-                      ProviderKey = providerKey
-                  };
-                  await assignmentRepository.AddAsync(assignment);
-              }
-
-              return Success();
-          });
-    }
+    public Task<IRamshaResult> AssignAsync(string name, string providerName, string providerKey)
+        => UpdateAsync(providerName, providerKey, [new(name, true)]);
 
     /// <summary>
     /// Applies desired direct assignments in an independent transaction. Permissions
@@ -167,25 +138,6 @@ public class PermissionManager(
         }
     }
 
-    public async Task<IRamshaResult> RevokeAsync(string name, string providerName, string providerKey)
-    {
-        return await UnitOfWork<IRamshaResult>(async () =>
-          {
-              var permission = await definitionManager.GetPermissionAsync(name);
-
-              if (permission is null)
-              {
-                  return NotFound(message: $"no permission exist with this name: {name}");
-              }
-
-              var exist = await assignmentRepository.FindAsync(x => x.Name == name && x.ProviderKey == providerKey && x.ProviderName == providerName);
-
-              if (exist is not null)
-              {
-                  await assignmentRepository.DeleteAsync(exist);
-              }
-
-              return Success();
-          });
-    }
+    public Task<IRamshaResult> RevokeAsync(string name, string providerName, string providerKey)
+        => UpdateAsync(providerName, providerKey, [new(name, false)]);
 }

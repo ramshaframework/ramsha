@@ -14,6 +14,10 @@ public interface IPermissionsService
     Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey);
     Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default);
     Task<IRamshaResult> RevokeAsync(string permissionName, string providerName, string providerKey);
+    Task<IReadOnlyList<PermissionProviderDto>> GetProvidersAsync(CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     Task<IReadOnlyList<PermissionDefinitionDto>> GetDefinitionsAsync(CancellationToken cancellationToken = default);
 
 }
