@@ -5,6 +5,31 @@
 الموديولات الحالية وCurrentCompany/CurrentBranch والمصادقة وعزل البيانات وdesign system قبل العمل.
 هذا prompt تكامل، لا يتضمن كود ERP جاهزاً ولا يطلب نقل مفهوم الشركات والفروع إلى framework.
 
+## Architecture والـassemblies — متطلب صريح
+
+اتبع نفس نمط موديول Translations الموجود فعلياً داخل ERP، وليس تقسيم طبقات موديولات framework.
+افحص Translations وTranslations.Contracts وانسخ نمط التنظيم والتسجيل والتبعيات المناسب، لا كوده.
+المطلوب بالضبط مشروعان/assemblyان فقط، بدون App. prefix في أسماء الـassemblies:
+
+1. Settings.Contracts، وكلاس الموديول AppSettingsContractsModule.
+   يضم عقود ERP الإضافية فقط وDTOs اللازمة للتكامل والترجمة/تعريفات الإعدادات التي تنتمي لهذه الطبقة
+   وفق نمط Translations.Contracts الحالي. استخدم عقود Ramsha الجاهزة ولا تعِد تعريفها محلياً.
+2. Settings، وكلاس الموديول AppSettingsModule.
+   يعتمد على Settings.Contracts ويضم implementations وruntime/management resolvers وتفويض الإدارة
+   وcontrollers والخدمات ودمج persistence وفق نفس نمط Translations الموجود في ERP.
+
+لا تنشئ Settings.Domain أو Settings.Application أو Settings.Persistence أو Settings.Api أو
+Settings.Shared كـassemblies إضافية. يمكن تنظيم المسؤوليات بمجلدات داخل المشروعين.
+إذا احتاج تكامل التخزين DbContext فاتبع نمط AppTranslationsDbContext في المشروع، وسمّه
+AppSettingsDbContext داخل Settings، أو أعد استخدام سياق ERP الذي يستضيف Settings بالفعل عند وجوده؛
+لا تضف DbContext أو جدولاً أو schema مكرراً لمجرد وجود موديول جديد. استخدم إعدادات replace/integration
+الخاصة بـRamsha وفق النمط الموجود، ولا تبنِ repository/store موازياً.
+
+اجعل AppSettingsModule يعتمد على AppSettingsContractsModule وعلى موديولات Ramsha اللازمة فقط،
+وسجّل التكامل في التطبيق بنفس أسلوب Translations الحالي. Contracts لا يعتمد على Settings implementation
+ولا على EF أو controllers. لا تطلب إعدادات طويلة من كل مستهلك ما دام الموديول يستطيع تسجيل تكامله.
+تنظيم frontend يبقى وفق بنية واجهات المشروع، ولا يعني شرط assemblyين إنشاء واجهة backend إضافية.
+
 ## ما لديك في Ramsha
 
 - التعريفات: ISettingDefinitionProvider، ISettingDefinitionContext، SettingDefinition، مجموعات صريحة
@@ -107,9 +132,11 @@ scope checks لا تحمل اسم إعداد؛ item checks تأتي قبل إخ�
 
 ## تنظيم وتسليم
 
-أنشئ موديول تكامل ERP مستقل وفق بنية المشروع الحالية وبأقل تبعيات لازمة، لا تعِد بناء module Ramsha
-أو adapters طويلة بلا حاجة. موارد Shared/Resources/AppResource.cs وShared/Resources/App/{ar,en}.json
-للمشترك، وModule.Shared يمدده عند الحاجة، بدون Localization folder موازٍ. أعد استخدام الترجمات الموجودة.
+التزم بالمشروعين Settings وSettings.Contracts والكلاسين AppSettingsModule وAppSettingsContractsModule
+بنفس نمط Translations، ولا تعِد بناء module Ramsha أو adapters طويلة بلا حاجة.
+موارد Shared/Resources/AppResource.cs وShared/Resources/App/{ar,en}.json للمشترك فقط. موارد موديول
+Settings توضع في Settings.Contracts بحسب نمط Translations.Contracts، مع تمديد AppResource عند الحاجة؛
+لا تنشئ Settings.Shared assembly أو Localization folder موازياً. أعد استخدام الترجمات الموجودة.
 الأسماء والمصادر مفاتيح ثابتة لا تُترجم. لا تغيّر مسارات configuration/localization canonical.
 
 لا تعدل أو تكرر migrations framework. نفّذ سياسة مشروع ERP إذا ظهرت حاجة حقيقية لتخزين خاص به؛
