@@ -39,6 +39,10 @@ public class SettingsDisplayNameTests
                 Assert.Equal("Plain group help", groups.Single(g => g.Name == "Plain").Description);
                 Assert.Equal(label + " child", groups.Single(g => g.Name == "Names.Child").DisplayName);
                 Assert.Equal("Plain group", groups.Single(g => g.Name == "Plain").DisplayName);
+                var editor = await app.GetEditorAsync("G", null, "Names", true);
+                Assert.Equal(label, editor.Groups.Single(g => g.Name == "Names").DisplayName);
+                Assert.Equal(label + " value help", editor.Settings.Single(s => s.Definition.Name == "Names.Value").Definition.Description);
+                Assert.All(editor.Settings, s => { Assert.False(s.HasOverride); Assert.Null(s.OverrideValue); });
                 var definitions = await app.GetDefinitionsAsync("Names", "G", null, true);
                 Assert.Equal(label + " value", definitions.Single(d => d.Name == "Names.Value").DisplayName);
                 Assert.Equal(label + " value help", definitions.Single(d => d.Name == "Names.Value").Description);

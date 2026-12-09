@@ -27,6 +27,13 @@ public class SettingsController(ISettingsService service) : RamshaApiController
         return service.GetAllAsync(providerName, providerKey, groupName, includeChildren);
     }
 
+    [HttpGet("providers")]
+    public Task<IReadOnlyList<SettingManagementProviderDto>> GetProvidersAsync() => service.GetProvidersAsync();
+
+    [HttpGet("editor")]
+    public Task<SettingEditorDto> GetEditorAsync(string providerName, string? providerKey, string? groupName = null, bool includeChildren = false)
+        => service.GetEditorAsync(providerName, providerKey, groupName, includeChildren);
+
     [HttpGet("groups")]
     public Task<List<SettingGroupDto>> GetGroupsAsync(string providerName, string? providerKey)
         => service.GetGroupsAsync(providerName, providerKey);

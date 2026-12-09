@@ -30,6 +30,11 @@ public interface ISettingsService
         => !includeChildren ? GetDefinitionsAsync(groupName, providerName, providerKey)
             : throw new NotSupportedException("This settings service does not support descendants.");
 
+    Task<IReadOnlyList<SettingManagementProviderDto>> GetProvidersAsync()
+        => throw new NotSupportedException("Provider discovery is not supported.");
+    Task<SettingEditorDto> GetEditorAsync(string providerName, string? providerKey, string? groupName = null, bool includeChildren = false)
+        => throw new NotSupportedException("The settings editor is not supported.");
+
     Task SetAsync(string settingName, SetSettingInfo dto);
 
     Task DeleteAsync(string settingName, string providerName, string? providerKey);

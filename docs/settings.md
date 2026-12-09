@@ -409,3 +409,10 @@ GET /api/settings/groups/SettingsDemo/definitions?providerName=G&includeChildren
 
 Use the usual SettingsDemo authentication headers. Only management catalog metadata carries descriptions;
 this does not add descriptions to setting-value/client-configuration responses.
+
+## Management editor and ERP integration
+
+The additive provider/editor APIs and replaceable target/item authorization contract are documented in
+[settings-management-editor.md](settings-management-editor.md). The no-code consumer handoff for an ERP
+module, Company/Branch integration and administration UX is in [erp-settings-management.md](erp-settings-management.md).
+No Company/Branch providers, bulk writer or new schema is added to framework defaults.
