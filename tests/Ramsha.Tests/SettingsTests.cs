@@ -811,7 +811,7 @@ public sealed class SettingsTests
         await Error(403, () => app.SetAsync("Number", Value("99", "Company", "b")));
         await Error(403, () => app.DeleteAsync("Number", "Company", "b"));
         authorizer.Verify(a => a.AuthorizeAsync(It.Is<SettingManagementResource>(r =>
-            r.Operation == SettingManagementOperation.Write && r.SettingName == "Number" && r.ProviderKey == "a")), Times.Once);
+            r.Operation == SettingManagementOperation.Write && r.SettingName == "Number" && r.ProviderKey == "a")), Times.Exactly(2)); // Write plus editor capability check.
     }
 
     public sealed class ExampleCompanyManagerResolver(ISettingManagerStore store) : SettingManagerResolver("Company", store)
