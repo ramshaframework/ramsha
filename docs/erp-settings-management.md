@@ -3,7 +3,8 @@
 نفّذ تكامل SettingsManagement داخل ERP كموديول مستقل وفق تنظيم المشروع، مع صفحة إدارة من الـnav.
 أعد استخدام Ramsha.SettingsManagement وعقوده وتخزينه، ولا تبنِ جدول قيم أو كتالوج موازياً. افحص
 الموديولات الحالية وCurrentCompany/CurrentBranch والمصادقة وعزل البيانات وdesign system قبل العمل.
-هذا prompt تكامل، لا يتضمن كود ERP جاهزاً ولا يطلب نقل مفهوم الشركات والفروع إلى framework.
+هذا prompt تكامل لا يطلب نقل مفهوم الشركات والفروع إلى framework. المثال أدناه يشرح تعريفات demo
+وتسجيلها فقط، وليس implementation للشركات والفروع.
 
 ## Architecture والـassemblies — متطلب صريح
 
@@ -41,6 +42,91 @@ AppSettingsDbContext داخل Settings، أو أعد استخدام سياق ERP
 - ISettingsService/SettingsService واجهة التطبيق المصرّح بها، وSettingsController HTTP.
 - Runtime read batching موجود للـU/G. مجرد اشتقاق management resolver مخصص لا يضمن fast-path batch؛
   طبق العقود الاختيارية المناسبة صراحة عند الحاجة مع احترام HasOverride وعدم فك الأسرار للإدارة.
+
+## تعريفات demo حقيقية داخل Contracts
+
+أضف تعريفات إعدادات تجريبية في طبقة Contracts لأي موديول مناسب موجود (أو Settings.Contracts)،
+وليس في implementation أو controller. اجعل الاسم والمساحة واضحين مثل Demo:Settings بحيث لا
+تتصادم مع إعدادات الإنتاج. تعريفات الموديولات تبقى عند الموديول المالك؛ لا تنقل كل تعريفات ERP
+إلى Settings.Contracts لمجرد أنه يحتوي واجهة الإدارة.
+
+أنشئ كلاساً يطبق ISettingDefinitionProvider ثم عرّف في Define مجموعات متداخلة وإعدادات typed.
+مثال توضيحي يستعمل AppResource المشترك؛ للتعريفات الفعلية استخدم مورد الموديول المالك المسجل
+وفق نمط موارد Translations.Contracts، مع تمديد AppResource بالطريقة المعتمدة عند الحاجة:
+
+```csharp
+using Ramsha.Settings;
+using Ramsha.Localization.Abstractions;
+// أضف using لمساحة AppResource الفعلية في ERP.
+
+public sealed class DemoSettingDefinitionProvider : ISettingDefinitionProvider
+{
+    private static ILocalizableString L(string key) => LocalizableString.Create<AppResource>(key);
+
+    public void Define(ISettingDefinitionContext context)
+    {
+        context.Group("Demo:Settings", group =>
+        {
+            group.DisplayName(L("DemoSettings:Title"))
+                .Description(L("DemoSettings:Description"));
+
+            group.Setting("Demo:Settings:PageSize", 25)
+                .DisplayName(L("DemoSettings:PageSize"))
+                .Description(L("DemoSettings:PageSizeHelp"))
+                .Providers(["U", "G", "C", "M"])
+                .UserEditable()
+                .ExposeToClient();
+
+            group.Group("Demo:Settings:Receipts", receipts =>
+            {
+                receipts.DisplayName(L("DemoSettings:Receipts"))
+                    .Description(L("DemoSettings:ReceiptsHelp"));
+
+                receipts.Setting("Demo:Settings:Receipts:Copies", 1)
+                    .DisplayName(L("DemoSettings:Copies"))
+                    .Description(L("DemoSettings:CopiesHelp"))
+                    .Providers(["Branch", "Company", "G", "C", "M"]);
+
+                receipts.Setting("Demo:Settings:Receipts:Enabled", true)
+                    .DisplayName(L("DemoSettings:Enabled"))
+                    .Description(L("DemoSettings:EnabledHelp"))
+                    .Providers(["Branch", "Company", "G", "C", "M"]);
+            });
+
+            group.Setting<string>("Demo:Settings:IntegrationSecret")
+                .DisplayName(L("DemoSettings:Secret"))
+                .Description(L("DemoSettings:SecretHelp"))
+                .Providers(["G"])
+                .Encrypt();
+        });
+    }
+}
+```
+
+سجّل الكلاس مرة واحدة في DI وأضفه إلى RamshaSettingsOptions.DefinitionProviders من BuildServices
+في كلاس الموديول Contracts المالك. إذا وضعت التعريفات في Settings.Contracts فمكان التسجيل
+AppSettingsContractsModule. مثال جزء التسجيل:
+
+```csharp
+context.Services.AddTransient<DemoSettingDefinitionProvider>();
+context.Configure<RamshaSettingsOptions>(options =>
+    options.DefinitionProviders.TryAdd<DemoSettingDefinitionProvider>());
+```
+
+أضف using لـMicrosoft.Extensions.DependencyInjection ولـRamsha.Settings وتبعيات module/assembly
+اللازمة وفق الموجود، ولا تضف dependency من Contracts إلى Settings implementation. تحقق من عدم
+تسجيل التعريف أو أسماء المجموعات مرتين عبر الاكتشاف التلقائي والتسجيل الصريح. أعد استخدام نمط
+resource registration/embedded JSON في الموديول الحالي، وأضف جميع مفاتيح المثال إلى ar/en.
+
+تعريف default لا يحتاج seed لسجل قيمة في DB. لا تكتب defaults كتخصيصات تلقائية؛ يجب أن تظهر
+hasOverride=false حتى يحفظ مستخدم مخول تخصيصاً. لا تستخدم سراً حقيقياً في المثال ولا default مشفراً
+أو plaintext للسر، ولا تجمع Encrypt مع ExposeToClient أو UserEditable. لا تجعل التجربة تغيّر قواعد
+أعمال ERP الحقيقية. PageSize وحده هنا مصنف صراحة للعميل لأنه تفضيل آمن؛ البقية ليست client-visible.
+
+يجب أن تتيح demo تجربة bool=false وnumber=0 وstring فارغ (أضف نص ReceiptPrefix تجريبياً)، ومجموعات
+متداخلة، وتخصيص عام وشركة وفرع، وreset وعرض حالة سر بدون إرجاعه. قراءة القيم الفعالة الموثوقة
+تكون عبر ISettingResolver أو ISettingGroupReader على الخادم؛ لا تعرض ناتجهما كاملاً كـHTTP لأنهما
+قد يقرآن أسراراً. ValueType ليس UI schema؛ لا تخترع خيارات enum لا يرسلها الخادم.
 
 ## نطاقات ERP
 
@@ -104,7 +190,26 @@ scope checks لا تحمل اسم إعداد؛ item checks تأتي قبل إخ�
 - لا يوجد API جاهز للقيمة الموروثة أو مصدرها لهدف إداري arbitrary؛ لا تختلقهما. إذا احتاجهما العمل
   لاحقاً صمّم عقد قراءة هدف صريحاً ومصرحاً به، وليس تبديل سياق المدير العام.
 
-## UI/UX
+## UI/UX — واجهة جميلة وحديثة وسهلة الاستخدام مطلب أساسي
+
+لا أريد صفحة إدارية خاماً أو جدول inputs مزدحماً. صمّم تجربة منتج احترافية وجميلة ومتناسقة مع
+نظام ERP: hierarchy بصري واضح، مسافات متوازنة، typography مقروءة، ألوان هادئة، ومعلومات النطاق
+في مكان ثابت. لا تغيّر مكتبة الواجهة أو تضف design system موازياً لمجرد التجميل.
+
+على desktop اجعل تنقل المجموعات في جانب ومحتوى الإعدادات في المساحة الرئيسية، وشريطاً واضحاً
+لاختيار المصدر والهدف وملخص النطاق. استخدم أقساماً/cards عند فائدتها بدون card لكل معلومة صغيرة.
+على mobile اجعل اختيار المجموعة عبر drawer/select مناسب، وحقولاً كاملة العرض دون scroll أفقي.
+لا تجعل أزرار الحفظ الثابتة تغطي المحتوى أو لوحة المفاتيح.
+
+اعرض أسماء مفهومة مثل «عام التطبيق / مستخدم / شركة / فرع» بدلاً من الرموز وحدها، مع إظهار
+الهدف دائماً. إظهار تخصيص موجود/لا تخصيص/سري مضبوط يكون بشارات ونص واضح لا بلون وحده.
+حفظ كل إعداد مستقل مع حالة loading/saved/error ومراجعة reset عند احتمال فقد قيمة؛ لا تعرض زر
+«حفظ الكل» يوهم بمعاملة ذرية غير مدعومة. لا تحفظ كل ضغطة كتابة بطلب منفصل.
+
+استخدم تجربة بسيطة ومباشرة للمستخدم غير التقني، مع help text مختصر وإفصاح تدريجي للتفاصيل
+التقنية بدلاً من إظهار providerKey وCLR type للجميع. حافظ على الوصول للبيانات التقنية عند الحاجة
+الإدارية دون أن تطغى على العمل اليومي. أضف transitions خفيفة فقط واحترم reduced-motion.
+
 
 صفحة مستقلة «إدارة الإعدادات» من nav، مع مصدر إدارة واختيار هدف مناسب (عام/مستخدم/شركة/فرع).
 استعمل selectors قابلة للبحث لا raw IDs، وحل الأهداف في backend مع التحقق من الوجود والملكية.
