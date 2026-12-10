@@ -1,0 +1,34 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Ramsha.Authorization;
+using Ramsha.Common.Domain;
+using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Domain;
+namespace Ramsha.Permissions.Application;
+public static class PermissionWorkspaceServiceCollectionExtensions
+{
+    public static IServiceCollection AddPermissionWorkspaceServices(this IServiceCollection services)
+    {
+        services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
+        services.TryAddTransient<IPermissionIdentityDirectory, DefaultPermissionIdentityDirectory>();
+        services.TryAddScoped<ScopedPermissionEvaluationCache>();
+        services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
+        services.AddSingleton<PermissionRevisionStore>();
+        services.Replace(ServiceDescriptor.Singleton<IPermissionRevisionInvalidator>(sp => sp.GetRequiredService<PermissionRevisionStore>()));
+        services.AddSingleton<IPermissionRevisionReader>(sp => sp.GetRequiredService<PermissionRevisionStore>());
+        services.AddScoped<RequestScopedPermissionStore>();
+        services.Replace(ServiceDescriptor.Scoped<IPermissionStore>(sp => sp.GetRequiredService<RequestScopedPermissionStore>()));
+        services.AddScoped<IPermissionBatchPreloader>(sp => sp.GetRequiredService<RequestScopedPermissionStore>());
+        services.AddScoped<WorkspacePermissionManagementAuthorizer>();
+        services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>()));
+        services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
+        services.AddScoped<IPermissionAuditService, PermissionAuditService>();
+        services.AddScoped<IPermissionGrantChangeHandler, PermissionGrantChangeHandler>();
+        services.AddScoped<IRolePermissionGrantMaintenance, RolePermissionGrantMaintenance>();
+        services.AddScoped<IDefaultAdminPermissionSeeder, DefaultAdminPermissionSeeder>();
+        services.AddScoped<IEffectivePermissionsService, EffectivePermissionsService>();
+        services.AddScoped<IPermissionTargetResolverService, PermissionTargetResolverService>();
+        services.Replace(ServiceDescriptor.Transient<IPermissionsService, AuditedPermissionsService>());
+        return services;
+    }
+}

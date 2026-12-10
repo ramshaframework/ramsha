@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Core;
@@ -128,6 +129,9 @@ public class PermissionManager(
                 }
             }
 
+            var handler = ServiceProvider.GetService<IPermissionGrantChangeHandler>();
+            if (handler is not null)
+                uow.OnCompleted(() => handler.OnCommittedAsync(new(providerName, providerKey, inputs), CancellationToken.None));
             await uow.CompleteAsync(cancellationToken);
             return Success();
         }

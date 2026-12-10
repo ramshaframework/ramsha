@@ -7,6 +7,7 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj" />
     <ProjectReference Include="../../src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
