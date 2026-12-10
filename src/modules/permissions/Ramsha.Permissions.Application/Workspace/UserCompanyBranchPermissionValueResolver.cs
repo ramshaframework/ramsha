@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Permissions.Shared;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Authorization;
@@ -9,14 +10,15 @@ namespace Ramsha.Permissions.Application;
 /// Never grants in a company-only (<c>BranchId == null</c>) scope or across branches.
 /// Missing grants return <see cref="PermissionStatus.None"/>.
 /// </summary>
-public sealed class UserCompanyBranchPermissionValueResolver(
-    IPermissionStore store,
-    ICurrentOrganization currentOrganization,
-    ScopedPermissionEvaluationCache evaluationCache)
+public sealed class UserCompanyBranchPermissionValueResolver(IServiceProvider services)
     : PermissionValueResolver(PermissionProviderNames.UserCompanyBranch)
 {
     public override async Task<PermissionStatus> ResolveAsync(PermissionResolveContext context)
     {
+        var evaluationCache = services.GetService<ScopedPermissionEvaluationCache>();
+        var currentOrganization = services.GetService<ICurrentOrganization>();
+        var store = services.GetService<IPermissionStore>();
+        if (evaluationCache is null || currentOrganization is null || store is null) return PermissionStatus.None;
         if (!PrincipalUserIdHelper.TryGetAuthenticatedUserId(context.Principal, out var userId))
             return PermissionStatus.None;
         var companyId = currentOrganization.CompanyId;

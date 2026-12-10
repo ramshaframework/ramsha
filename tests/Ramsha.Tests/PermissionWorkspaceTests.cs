@@ -174,6 +174,27 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
+    public async Task Audit_scope_filter_is_applied_before_take()
+    {
+        await using var database=new WorkspaceDatabase(); await database.Initialize(); var services=database.Services;
+        var company=Guid.NewGuid(); var foreign=Guid.NewGuid();
+        database.Access.Setup(x=>x.GetAccessibleCompaniesAsync(database.ActorId,It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[]{new OrganizationScopeCompanyInfo(company,"A","Allowed",true)});
+        database.Access.Setup(x=>x.HasAllBranchesAccessAsync(database.ActorId,company,It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        database.Access.Setup(x=>x.HasScopeAccessAsync(database.ActorId,company,null,It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        await services.GetRequiredService<IPermissionManager>().AssignAsync(PermissionWorkspacePermissions.Permissions.Default,"U",database.ActorId.ToString("D"));
+        var repository=services.GetRequiredService<IPermissionAuditRepository>();
+        for(var i=0;i<210;i++) await repository.AddAsync(new PermissionAuditLog(Guid.NewGuid(),DateTime.UtcNow,null,null,"foreign",null,null,null,null,null,foreign,null,null,true,null,null));
+        await repository.AddAsync(new PermissionAuditLog(Guid.NewGuid(),DateTime.UtcNow.AddDays(-1),null,null,"allowed",null,null,null,null,null,company,null,null,true,null,null));
+        await services.GetRequiredService<IUnitOfWorkManager>().Current!.SaveChangesAsync();
+        var result=await services.GetRequiredService<IPermissionAuditService>().GetListAsync(new(){Take=1});
+        Assert.True(result.Succeeded);
+        // The only older authorized row must survive a page full of newer foreign rows.
+        Assert.Contains("allowed",System.Text.Json.JsonSerializer.Serialize(result));
+        Assert.DoesNotContain("foreign",System.Text.Json.JsonSerializer.Serialize(result));
+    }
+
+    [Fact]
     public async Task Trusted_seeder_is_explicit_idempotent_and_respects_provider_eligibility()
     {
         await using var database = new WorkspaceDatabase(); await database.Initialize();
@@ -209,6 +230,8 @@ public class PermissionWorkspaceTests
             builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
             var identity = new Mock<IPermissionIdentityDirectory>();
             identity.Setup(x=>x.FindUserAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new PermissionIdentityUser(id,"user",null,false));
+            identity.Setup(x=>x.FindEffectiveRoleIdsAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<Guid?>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<Guid>());
+            identity.Setup(x=>x.FindRolesByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<PermissionIdentityRole>());
             Access.Setup(x=>x.GetAccessibleCompaniesAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeCompanyInfo>());
             Access.Setup(x=>x.GetAccessibleBranchesAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeBranchInfo>());
             builder.Services.Replace(ServiceDescriptor.Singleton(identity.Object));
