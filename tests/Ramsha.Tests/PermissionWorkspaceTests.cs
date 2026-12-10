@@ -1,0 +1,210 @@
+using System.Linq.Expressions;
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
+using Moq;
+using Ramsha.Authorization;
+using Ramsha.Common.Domain;
+using Ramsha.EntityFrameworkCore;
+using Ramsha.Identity.Domain;
+using Ramsha.Organization.Contracts;
+using Ramsha.Permissions;
+using Ramsha.Permissions.Application;
+using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Domain;
+using Ramsha.Permissions.Organization;
+using Ramsha.Permissions.Persistence;
+using Ramsha.Permissions.Shared;
+using Ramsha.Security.Claims;
+using Ramsha.UnitOfWork.Abstractions;
+
+namespace Ramsha.Tests;
+
+public class PermissionWorkspaceTests
+{
+    [Fact]
+    public void Scope_codec_is_canonical_and_preserves_exact_role_names()
+    {
+        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        var key = ScopedPermissionKey.BuildUserCompanyBranch(user, company, branch);
+        Assert.True(ScopedPermissionKey.TryParseUserCompanyBranch(key, out var u, out var c, out var b));
+        Assert.Equal((user, company, branch), (u,c,b));
+        Assert.False(ScopedPermissionKey.TryParseUserCompanyBranch(key + "|extra:value", out _, out _, out _));
+        Assert.False(ScopedPermissionKey.TryParseUserCompanyBranch(key.ToUpperInvariant(), out _, out _, out _));
+        Assert.False(ScopedPermissionKey.TryParseUserCompany(key, out _, out _));
+        Assert.Equal("SalesManager", ScopedPermissionKey.BuildRole("SalesManager"));
+    }
+
+    [Fact]
+    public async Task Plain_permissions_does_not_activate_workspace_or_scoped_providers()
+    {
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddPermissions());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
+        Assert.False(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.Null(services.GetService<IEffectivePermissionsService>());
+        Assert.Null(services.GetService<IPermissionGrantChangeHandler>());
+        Assert.DoesNotContain(services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers, x => x.GetProviderName() is "UC" or "UCB");
+    }
+
+    [Fact]
+    public async Task Organization_integration_registers_directory_scope_providers_role_policy_and_maintenance_manager()
+    {
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationPermissions());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
+        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.OrganizationScopes);
+        Assert.IsType<IdentityPermissionDirectory<RamshaIdentityUser, RamshaIdentityRole>>(services.GetRequiredService<IPermissionIdentityDirectory>());
+        Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
+        Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
+        Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
+    }
+
+    [Fact]
+    public async Task Preload_groups_targets_and_does_not_cache_failed_or_cancelled_queries()
+    {
+        var rows = new List<Permission> { new() { Name = "one", ProviderName = "U", ProviderKey = "a" } };
+        var repository = new Mock<IPermissionRepository>(); var calls = 0; var fail = true;
+        repository.Setup(x => x.ReadOnlyListAsync(It.IsAny<Expression<Func<Permission,bool>>>(), null, It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<Permission,bool>> predicate, IEnumerable<Expression<Func<Permission,object>>>? _, CancellationToken token) =>
+            {
+                calls++; if (fail) throw new OperationCanceledException(token);
+                return Task.FromResult<IReadOnlyList<Permission>>(rows.Where(predicate.Compile()).ToArray());
+            });
+        var store = new RequestScopedPermissionStore(repository.Object);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => store.PreloadAsync([("U", "a"), ("U", "empty")]));
+        fail = false; await store.PreloadAsync([("U", "a"), ("U", "empty")]);
+        Assert.True(await store.IsAssignedAsync("one", "U", "a"));
+        Assert.False(await store.IsAssignedAsync("one", "U", "empty")); Assert.Equal(2, calls);
+        store.Clear(); Assert.True(await store.IsAssignedAsync("one", "U", "a")); Assert.Equal(3, calls);
+    }
+
+    [Fact]
+    public async Task Manager_commits_clear_cached_grants_bump_revision_and_record_audit()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        var services = database.Services; var user = database.ActorId;
+        var manager = services.GetRequiredService<IPermissionManager>();
+        var store = services.GetRequiredService<IPermissionStore>(); var revision = services.GetRequiredService<IPermissionRevisionReader>();
+        var before = await revision.GetRevisionAsync(user, null);
+        Assert.False(await store.IsAssignedAsync("test:read", "U", user.ToString("D")));
+        Assert.True((await manager.AssignAsync("test:read", "U", user.ToString("D"))).Succeeded);
+        Assert.True(await store.IsAssignedAsync("test:read", "U", user.ToString("D")));
+        Assert.NotEqual(before, await revision.GetRevisionAsync(user, null));
+        var audit = await services.GetRequiredService<IPermissionAuditRepository>().ReadOnlyListAsync();
+        Assert.Single(audit); Assert.True(audit[0].Succeeded); Assert.Equal(user, audit[0].TargetUserId);
+        Assert.True((await manager.RevokeAsync("test:read", "U", user.ToString("D"))).Succeeded);
+        Assert.False(await store.IsAssignedAsync("test:read", "U", user.ToString("D")));
+    }
+
+    [Fact]
+    public async Task Direct_user_global_authority_is_required_and_self_escalation_is_rejected()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        var services = database.Services; var authorizer = services.GetRequiredService<IPermissionManagementAuthorizer>();
+        var key = database.OtherId.ToString("D");
+        await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(PermissionManagementOperation.UpdateAssignments,"U",key,[new("test:read",true)])));
+        await database.GrantGlobalManagement();
+        await authorizer.AuthorizeAsync(new(PermissionManagementOperation.UpdateAssignments,"U",key,[new("test:read",true)]));
+        await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(PermissionManagementOperation.UpdateAssignments,"U",database.ActorId.ToString("D"),[new("test:read",true)])));
+    }
+
+    [Fact]
+    public async Task Bootstrap_claim_is_not_an_authorization_bypass_and_failure_is_audited()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        ((ClaimsIdentity)database.Actor.Identity!).AddClaim(new("ramsha:permissions:manage", "true"));
+        var service = database.Services.GetRequiredService<IPermissionsService>();
+        await Assert.ThrowsAsync<RamshaErrorException>(() => service.AssignAsync("test:read", "U", database.OtherId.ToString("D")));
+        var rows = await database.Services.GetRequiredService<IPermissionAuditRepository>().ReadOnlyListAsync();
+        Assert.Single(rows); Assert.False(rows[0].Succeeded);
+    }
+
+    [Fact]
+    public async Task Role_maintenance_preserves_role_name_keys_and_merges_duplicates_only_on_commit()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        var manager = database.Services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync("test:read", "R", "Old"); await manager.AssignAsync("test:read", "R", "New");
+        var maintenance = database.Services.GetRequiredService<IRolePermissionGrantMaintenance>();
+        Assert.True(await maintenance.HasRoleNameGrantsAsync("Old"));
+        Assert.Equal(1, await maintenance.RenameRoleGrantsAsync("Old", "New"));
+        Assert.False(await maintenance.HasRoleNameGrantsAsync("Old"));
+        var grants = await database.Services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
+        Assert.Single(grants); Assert.Equal("New", grants[0].ProviderKey);
+        Assert.Equal(1, await maintenance.DeleteRoleGrantsAsync("New"));
+    }
+
+    [Fact]
+    public async Task Snapshot_uses_real_checker_and_requires_all_branches_for_branchless_scope()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        await database.Services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "U", database.ActorId.ToString("D"));
+        var snapshots = database.Services.GetRequiredService<IEffectivePermissionsService>();
+        var result = await snapshots.GetForCurrentUserAsync(database.Actor, new() { Permissions = ["test:read", "unknown"] }, null, null);
+        Assert.True(result.Succeeded);
+        var company = Guid.NewGuid();
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.ActorId,company,null,It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var denied = await snapshots.GetForCurrentUserAsync(database.Actor,new(){CompanyId=company},null,null);
+        Assert.False(denied.Succeeded); Assert.Equal(RamshaResultStatus.Forbidden,denied.Status);
+    }
+
+    [Fact]
+    public async Task Trusted_seeder_is_explicit_idempotent_and_respects_provider_eligibility()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        var seeder = database.Services.GetRequiredService<IDefaultAdminPermissionSeeder>();
+        var first = await seeder.SeedAsync(database.ActorId,"Admin");
+        Assert.True(first.UserPermissionsAdded > 0); Assert.True(first.RolePermissionsAdded > 0);
+        var second = await seeder.SeedAsync(database.ActorId,"Admin"); Assert.Equal(new DefaultAdminPermissionSeedResult(0,0),second);
+        var rows = await database.Services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
+        Assert.DoesNotContain(rows,p=>p.ProviderName=="R"&&p.Name==PermissionWorkspacePermissions.Permissions.ManageGlobal);
+    }
+
+    public sealed class Definitions : IPermissionDefinitionProvider
+    {
+        public void Define(IPermissionDefinitionContext context) => context.Group("workspaceTests",group=>group.Permission("test:read"));
+    }
+    private sealed class WorkspaceDatabase : IAsyncDisposable
+    {
+        private readonly SqliteConnection connection = new("Data Source=:memory:");
+        private readonly WebApplication app;
+        private readonly IServiceScope scope;
+        private IUnitOfWork? unit;
+        private IDisposable? principal;
+        public IServiceProvider Services => scope.ServiceProvider;
+        public Guid ActorId { get; } = Guid.NewGuid(); public Guid OtherId { get; } = Guid.NewGuid();
+        public ClaimsPrincipal Actor { get; }
+        public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
+        public WorkspaceDatabase()
+        {
+            Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
+            var builder = WebApplication.CreateBuilder();
+            builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
+            builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionWorkspaceDbContext>().UseSqlite(connection).Options);
+            builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
+            var identity = new Mock<IPermissionIdentityDirectory>();
+            identity.Setup(x=>x.FindUserAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new PermissionIdentityUser(id,"user",null,false));
+            Access.Setup(x=>x.GetAccessibleCompaniesAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeCompanyInfo>());
+            Access.Setup(x=>x.GetAccessibleBranchesAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeBranchInfo>());
+            builder.Services.Replace(ServiceDescriptor.Singleton(identity.Object));
+            builder.Services.Replace(ServiceDescriptor.Singleton(Access.Object));
+            builder.Services.AddTransient<Definitions>(); builder.Services.Configure<RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<Definitions>());
+            app=builder.Build(); scope=app.Services.CreateScope();
+        }
+        public Task Initialize()
+        {
+            connection.Open();
+            Services.GetRequiredService<PermissionWorkspaceDbContext>().Database.EnsureCreated();
+            principal=Services.GetRequiredService<IPrincipalAccessor>().Change(Actor);
+            unit=Services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            return Task.CompletedTask;
+        }
+        public async Task GrantGlobalManagement() => Assert.True((await Services.GetRequiredService<IPermissionManager>().AssignAsync(
+            PermissionWorkspacePermissions.Permissions.ManageGlobal,"U",ActorId.ToString("D"))).Succeeded);
+        public async ValueTask DisposeAsync() { unit?.Dispose(); principal?.Dispose(); scope.Dispose(); await app.DisposeAsync(); await connection.DisposeAsync(); }
+    }
+}
