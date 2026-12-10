@@ -5,7 +5,6 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -26,16 +25,14 @@ public class IdentityServiceReplacementTests
     [Fact]
     public async Task Builder_replacements_reach_real_generic_controllers_and_default_aliases()
     {
-        using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
-        {
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            services.AddRamsha(r => r.AddIdentity(identity => identity
-                .ReplaceUserService<ConsumerUsers>().ReplaceRoleService<ConsumerRoles>()));
-        }).Configure(app =>
-        {
-            app.UseRouting(); app.UseEndpoints(endpoints => endpoints.MapControllers());
-        }));
-        using var client = server.CreateClient();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddRamsha(r => r.AddIdentity(identity => identity
+            .ReplaceUserService<ConsumerUsers>().ReplaceRoleService<ConsumerRoles>()));
+        await using var app = builder.Build();
+        app.MapControllers();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
         var id = Guid.NewGuid();
         using var response = await client.GetAsync($"/api/users/{id}");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
@@ -43,7 +40,7 @@ public class IdentityServiceReplacementTests
         using var roleResponse = await client.GetAsync($"/api/roles/{id}");
         Assert.Equal(HttpStatusCode.OK, roleResponse.StatusCode);
         Assert.Equal("consumer-role", (await roleResponse.Content.ReadFromJsonAsync<RamshaIdentityRoleDto>())!.Name);
-        using var scope = server.Services.CreateScope();
+        using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         Assert.IsType<ConsumerUsers>(services.GetRequiredService<UserContract>());
         Assert.IsType<ConsumerRoles>(services.GetRequiredService<RoleContract>());
@@ -114,28 +111,26 @@ public class IdentityServiceReplacementTests
     [Fact]
     public async Task Custom_DTOs_and_key_bind_to_matching_generic_controllers_without_default_aliases()
     {
-        using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
-        {
-            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-            services.AddRamsha(r => r.AddIdentity(o => o.ReplaceUserService<StringUsers>().ReplaceRoleService<StringRoles>())
-                .PrepareOptions<RamshaTypeReplacementOptions>(o =>
-                {
-                    o.ReplaceIdentityEntities<StringUser, StringRole, string>();
-                    o.ReplaceBase<RamshaIdentityUserDto, CustomUserDto>();
-                    o.ReplaceBase<CreateRamshaIdentityUserDto, CustomCreateUser>();
-                    o.ReplaceBase<UpdateRamshaIdentityUserDto, CustomUpdateUser>();
-                    o.ReplaceBase<RamshaIdentityRoleDto, CustomRoleDto>();
-                }));
-        }).Configure(app =>
-        {
-            app.UseRouting(); app.UseEndpoints(endpoints => endpoints.MapControllers());
-        }));
-        using var client = server.CreateClient();
+        var builder = WebApplication.CreateBuilder();
+        builder.WebHost.UseTestServer();
+        builder.Services.AddRamsha(r => r.AddIdentity(o => o.ReplaceUserService<StringUsers>().ReplaceRoleService<StringRoles>())
+            .PrepareOptions<RamshaTypeReplacementOptions>(o =>
+            {
+                o.ReplaceIdentityEntities<StringUser, StringRole, string>();
+                o.ReplaceBase<RamshaIdentityUserDto, CustomUserDto>();
+                o.ReplaceBase<CreateRamshaIdentityUserDto, CustomCreateUser>();
+                o.ReplaceBase<UpdateRamshaIdentityUserDto, CustomUpdateUser>();
+                o.ReplaceBase<RamshaIdentityRoleDto, CustomRoleDto>();
+            }));
+        await using var app = builder.Build();
+        app.MapControllers();
+        await app.StartAsync();
+        using var client = app.GetTestClient();
         var user = await client.GetFromJsonAsync<CustomUserDto>("/api/users/user-42");
         Assert.Equal("user-42", user!.Id); Assert.Equal("custom", user.Department);
         var role = await client.GetFromJsonAsync<CustomRoleDto>("/api/roles/role-42");
         Assert.Equal("role-42", role!.Id); Assert.Equal("custom", role.Category);
-        using var scope = server.Services.CreateScope();
+        using var scope = app.Services.CreateScope();
         Assert.Null(scope.ServiceProvider.GetService<IRamshaIdentityUserService>());
         Assert.Null(scope.ServiceProvider.GetService<IRamshaIdentityRoleService>());
         await ValidateIdentity(scope.ServiceProvider);
@@ -228,6 +223,29 @@ public class IdentityServiceReplacementTests
     }
 
     [Fact]
+    public async Task Alias_facade_and_generic_backend_use_the_same_request_scope()
+    {
+        var services = new ServiceCollection();
+        services.AddScoped<CallCounter>();
+        services.AddTransient<UserBackend, ScopedBackendUsers>();
+        services.PrepareOptions<RamshaIdentityServiceOptions>(o => o.ReplaceUserService<DelegatingUsers>());
+        services.AddRamshaIdentityApplicationServices();
+        using var root = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true });
+        var scopeIds = new List<Guid>();
+        for (var i = 0; i < 2; i++)
+        {
+            using var scope = root.CreateScope();
+            var counter = scope.ServiceProvider.GetRequiredService<CallCounter>();
+            var value = await scope.ServiceProvider.GetRequiredService<IRamshaIdentityUserService>().Get(Guid.NewGuid());
+            Assert.Equal(counter.Id.ToString(), value.Value!.Id);
+            Assert.Equal(1, counter.Users);
+            Assert.Equal(1, counter.BackendUsers);
+            scopeIds.Add(counter.Id);
+        }
+        Assert.NotEqual(scopeIds[0], scopeIds[1]);
+    }
+
+    [Fact]
     public void Role_contract_mismatch_also_reports_configured_key_type()
     {
         var services = new ServiceCollection();
@@ -275,7 +293,21 @@ public class IdentityServiceReplacementTests
         public override Task<RamshaResult<RamshaIdentityRoleDto>> Get(Guid id)
             => Task.FromResult<RamshaResult<RamshaIdentityRoleDto>>(new RamshaIdentityRoleDto { Id = id.ToString(), Name = "consumer-role" });
     }
-    public class CallCounter { public int Users; public int Roles; }
+    public class CallCounter
+    {
+        public Guid Id { get; } = Guid.NewGuid();
+        public int Users;
+        public int Roles;
+        public int BackendUsers;
+    }
+    public class ScopedBackendUsers(CallCounter counter) : UserBackend(null!, null!)
+    {
+        public override Task<RamshaResult<RamshaIdentityUserDto>> Get(Guid id)
+        {
+            counter.BackendUsers++;
+            return Task.FromResult<RamshaResult<RamshaIdentityUserDto>>(new RamshaIdentityUserDto { Id = counter.Id.ToString() });
+        }
+    }
     public class DelegatingUsers(CallCounter counter) : RamshaIdentityUserService
     {
         public override Task<RamshaResult<RamshaIdentityUserDto>> Get(Guid id) { counter.Users++; return base.Get(id); }

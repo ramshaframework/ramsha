@@ -12,6 +12,7 @@ using Microsoft.Extensions.Logging;
 using Ramsha;
 using Ramsha.Identity.Application;
 using Ramsha.Identity.Contracts;
+using Ramsha.Identity.Domain;
 
 public sealed class AppUserService(ILogger<AppUserService> logger)
     : RamshaIdentityUserService

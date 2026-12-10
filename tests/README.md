@@ -121,3 +121,13 @@ lazy/inline metadata, stale choices, HTTP paging/no-store and ordinary-setting
 compatibility. `SettingOptionsDatabaseTests.cs` additionally exercises a real
 SQLite warehouse catalog (scoped source, target filtering, off-page membership,
 disable/delete changes). Setting overrides use the real SQLite store/UoW path.
+
+### Identity service replacement
+
+`IdentityServiceReplacementTests` covers the simple user/role facades, default
+non-generic aliases, configured generic controllers over HTTP, customized DTOs,
+entity types and keys, legacy compatibility, non-recursive base delegation, every
+forwarded operation, scoped dependencies, and early configuration/init diagnostics.
+It also checks that loading the Identity assembly does not require Identity
+services in unrelated hosts. This is service-composition coverage, not a claim
+that Identity's separate production-security hardening has been completed.
