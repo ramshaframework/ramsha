@@ -20,3 +20,10 @@ public interface IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId> :
 }
 
 public interface IRamshaIdentityRoleServiceBase;
+
+/// <summary>Convenience contract for the default DTOs and Guid key.
+/// Available only while that default contract is selected; entity types may still be customized.</summary>
+public interface IRamshaIdentityRoleService
+    : IRamshaIdentityRoleService<RamshaIdentityRoleDto, CreateRamshaIdentityRoleDto, UpdateRamshaIdentityRoleDto, Guid>
+{
+}

@@ -23,6 +23,7 @@
     <ProjectReference Include="../../src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj" />
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
     <ProjectReference Include="../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <ProjectReference Include="../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>
