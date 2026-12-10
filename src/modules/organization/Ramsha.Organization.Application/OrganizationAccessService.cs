@@ -67,7 +67,7 @@ public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> glo
     private Guid CurrentUserId()
     {
         if (principal.Principal?.Identities.Any(x => x.IsAuthenticated) != true ||
-            !Guid.TryParse(principal.Principal.FindFirstValue(ClaimTypes.NameIdentifier), out var id) || id == Guid.Empty)
+            !Guid.TryParse(principal.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) || id == Guid.Empty)
             throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
         return id;
     }

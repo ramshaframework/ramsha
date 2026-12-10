@@ -61,6 +61,16 @@ where TDbContext : RamshaEFDbContext<TDbContext>
             var entityBuilder = modelBuilder.Entity(entityClrType);
 
             filterApplier.ApplyFilters(providers.Concat(GetBuiltInFilters()), entityClrType, entityBuilder, (TDbContext)this);
+            // Include original ownership in UPDATE/DELETE predicates. Query filters alone
+            // cannot protect detached/attached entities from cross-scope writes.
+            if (typeof(ICompanyOwned).IsAssignableFrom(entityClrType))
+                entityBuilder.Property(nameof(ICompanyOwned.CompanyId)).IsConcurrencyToken();
+            if (typeof(IBranchOwned).IsAssignableFrom(entityClrType))
+            {
+                if (!typeof(ICompanyOwned).IsAssignableFrom(entityClrType))
+                    throw new InvalidOperationException("Branch-owned entities must also implement ICompanyOwned.");
+                entityBuilder.Property(nameof(IBranchOwned.BranchId)).IsConcurrencyToken();
+            }
 
         }
 

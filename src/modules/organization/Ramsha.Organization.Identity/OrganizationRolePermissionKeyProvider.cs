@@ -14,7 +14,7 @@ public sealed class OrganizationRolePermissionKeyProvider(ICurrentOrganization c
     public async Task<IReadOnlyList<string>> GetRoleKeysAsync(ClaimsPrincipal principal)
     {
         if (!principal.Identities.Any(x => x.IsAuthenticated) ||
-            !Guid.TryParse(principal.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || userId == Guid.Empty ||
+            !Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) || userId == Guid.Empty ||
             current.CompanyId is not { } companyId || !await identity.IsActiveUserAsync(userId)) return [];
         var branchId = current.BranchId;
         if (branchId.HasValue ? !await access.HasScopeAccessAsync(userId, companyId, branchId)

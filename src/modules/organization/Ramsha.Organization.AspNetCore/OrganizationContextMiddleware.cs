@@ -20,7 +20,7 @@ public sealed class OrganizationContextMiddleware(RequestDelegate next)
             await next(http); return;
         }
         if (http.User.Identities.Any(i => i.IsAuthenticated) != true ||
-            !Guid.TryParse(http.User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) || userId == Guid.Empty)
+            !Guid.TryParse(http.User.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var userId) || userId == Guid.Empty)
         { await Reject(http, 401, "Authentication is required."); return; }
         if (!Read(http, CompanyHeader, out var companyId))
         { await Reject(http, 400, "A single valid X-Company-Id is required."); return; }

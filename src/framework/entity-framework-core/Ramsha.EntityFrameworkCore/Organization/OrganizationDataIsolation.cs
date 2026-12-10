@@ -51,7 +51,7 @@ public class CompanyOwnedInterceptor(ICurrentOrganization current, IOptions<Orga
             var company = current.RequireCompanyId();
             if (entry.State == EntityState.Added) entry.Entity.CompanyId ??= company;
             if (entry.Entity.CompanyId != company || entry.State != EntityState.Added &&
-                entry.Property(nameof(ICompanyOwned.CompanyId)).OriginalValue is Guid original && original != company)
+                !Equals(entry.Property(nameof(ICompanyOwned.CompanyId)).OriginalValue, company))
                 throw new RamshaErrorException((RamshaResultStatus)403, "Cross-company ownership changes are not allowed.");
         }
     }
