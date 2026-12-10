@@ -1,8 +1,9 @@
 <Project>
   <PropertyGroup>
-    <RamshaVersion>26.11.25</RamshaVersion>
+    <RamshaVersion>26.11.26</RamshaVersion>
   </PropertyGroup>
 </Project>
+
 
 
 
