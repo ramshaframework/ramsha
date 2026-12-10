@@ -177,3 +177,24 @@ should use `IPermissionManagementAuthorizer` / `IScopedRoleAssignmentAuthorizer`
 Keep only app-specific permissions, presentation and genuine ERP rules in the
 app projects. The old narrow `IAppPermissionsDbContext` is unnecessary when it
 only duplicated the framework grant/audit sets.
+
+### Application-owned management names
+
+The legacy root `identity:permissions` remains the default to preserve existing grants.
+Other applications can configure the root before building the service provider:
+
+```csharp
+builder.Services.Configure<PermissionWorkspaceOptions>(options =>
+{
+    options.PermissionName = "security:permissions";
+    options.GlobalOnlyPermissions.Clear();
+    options.GlobalOnlyPermissions.UnionWith(new[] { "security:users", "security:roles", "translations:manage" });
+});
+```
+
+Definitions and both workspace/Organization authorization use the configured root and its
+explicit `:manage`, `:manageGlobal`, `:manageRoleAssignments` children. The configured
+`:manageGlobal` capability is always global-only, even when the collection is cleared.
+The collection is application-owned; add any other application's privileged capabilities
+(e.g. Organization administration) here rather than coupling the framework to their names.
+Changing the root does not rename persisted grants or silently migrate role keys.

@@ -140,7 +140,7 @@ cancellationToken
             [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
             cancellationToken);
         // ManageGlobal is defined with provider ["U"] only, so scoped grants can never satisfy it.
-        return (await grants.ReadOnlyListAsync(p => p.ProviderName == "U" && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == PermissionWorkspacePermissions.Permissions.ManageGlobal, cancellationToken: cancellationToken)).Count > 0;
+        return (await grants.ReadOnlyListAsync(p => p.ProviderName == "U" && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName, cancellationToken: cancellationToken)).Count > 0;
     }
     public async Task<ActorPermissionCapabilities> EvaluateActorCapabilitiesAsync(
         ClaimsPrincipal actor,
@@ -172,7 +172,7 @@ cancellationToken
             var hasAllBranches = await evaluationCache.HasAllBranchesAccessAsync(actorId, company.Id, cancellationToken);
             if (hasAllBranches)
             {
-                if  (await  HasScopedPermissionAsync(actor,  actorId,  company.Id,  null,  PermissionWorkspacePermissions.Permissions.Manage,
+                if  (await  HasScopedPermissionAsync(actor,  actorId,  company.Id,  null,  options.Value.ManagePermissionName,
 cancellationToken))
                 {
                     canManageCompany = true;
@@ -180,9 +180,9 @@ cancellationToken))
                     canReadScoped = true;
                     break;
                 }
-                if (await HasScopedPermissionAsync(actor, actorId, company.Id, null, PermissionWorkspacePermissions.Permissions.ManageRoleAssignments,
+                if (await HasScopedPermissionAsync(actor, actorId, company.Id, null, options.Value.ManageRoleAssignmentsPermissionName,
 cancellationToken) ||
-                    await  HasScopedPermissionAsync(actor,  actorId,  company.Id,  null,  PermissionWorkspacePermissions.Permissions.Default,
+                    await  HasScopedPermissionAsync(actor,  actorId,  company.Id,  null,  options.Value.PermissionName,
 cancellationToken))
                 {
                     canReadScoped = true;
@@ -195,7 +195,7 @@ cancellationToken))
                 foreach (var branch in branches)
                 {
                     cancellationToken.ThrowIfCancellationRequested();
-                    if (await HasScopedPermissionAsync(actor, actorId, company.Id, branch.Id, PermissionWorkspacePermissions.Permissions.Manage,
+                    if (await HasScopedPermissionAsync(actor, actorId, company.Id, branch.Id, options.Value.ManagePermissionName,
 cancellationToken)
     )
                     {
@@ -205,8 +205,8 @@ cancellationToken)
                     }
                     if (!canReadScoped &&
                         (await  HasScopedPermissionAsync(actor,  actorId,  company.Id,  branch.Id,
-PermissionWorkspacePermissions.Permissions.ManageRoleAssignments, cancellationToken) ||
-                         await HasScopedPermissionAsync(actor, actorId, company.Id, branch.Id, PermissionWorkspacePermissions.Permissions.Default,
+options.Value.ManageRoleAssignmentsPermissionName, cancellationToken) ||
+                         await HasScopedPermissionAsync(actor, actorId, company.Id, branch.Id, options.Value.PermissionName,
 cancellationToken)))
                     {
                         canReadScoped = true;
@@ -240,11 +240,11 @@ cancellationToken)))
             : await evaluationCache.HasScopeAccessAsync(actorId, companyId, branchId, cancellationToken);
         if (!allowedMembership)
             return false;
-        return  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  PermissionWorkspacePermissions.Permissions.Default,
+        return  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.PermissionName,
 cancellationToken)
-            ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  PermissionWorkspacePermissions.Permissions.Manage,
+            ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.ManagePermissionName,
 cancellationToken)
-            || await HasScopedPermissionAsync(actor, actorId, companyId, branchId, PermissionWorkspacePermissions.Permissions.ManageRoleAssignments,
+            || await HasScopedPermissionAsync(actor, actorId, companyId, branchId, options.Value.ManageRoleAssignmentsPermissionName,
 cancellationToken);
     }
 
@@ -262,7 +262,7 @@ cancellationToken);
             : await evaluationCache.HasScopeAccessAsync(actorId, companyId, branchId, cancellationToken);
         if (!allowedMembership)
             return false;
-        return  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  PermissionWorkspacePermissions.Permissions.Manage,
+        return  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.ManagePermissionName,
 cancellationToken);
     }
     public async Task AuthorizeRoleAssignmentWriteAsync(
@@ -286,9 +286,9 @@ cancellationToken);
             if (!allowedMembership)
                 throw Forbidden("You do not have organization scope access to manage role assignments here.");
             var canAssign =
-                await HasScopedPermissionAsync(actor, actorId, companyId, branchId, PermissionWorkspacePermissions.Permissions.ManageRoleAssignments,
+                await HasScopedPermissionAsync(actor, actorId, companyId, branchId, options.Value.ManageRoleAssignmentsPermissionName,
 cancellationToken)
-                ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  PermissionWorkspacePermissions.Permissions.Manage,
+                ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.ManagePermissionName,
 cancellationToken);
             if (!canAssign)
                 throw Forbidden("You do not have permission to manage scoped role assignments in this scope.");
@@ -492,7 +492,7 @@ cancellationToken);
             cancellationToken);
         var key = ScopedPermissionKey.BuildUser(actorId);
         return await grants.AnyAsync(p => p.ProviderName == "U" && p.ProviderKey == key &&
-            (p.Name == PermissionWorkspacePermissions.Permissions.Default || p.Name == PermissionWorkspacePermissions.Permissions.Manage), cancellationToken);
+            (p.Name == options.Value.PermissionName || p.Name == options.Value.ManagePermissionName), cancellationToken);
     }
     private async Task<bool> HasScopedPermissionAsync(
         ClaimsPrincipal actor,
@@ -518,7 +518,7 @@ cancellationToken);
             return;
         foreach (var permission in permissionNames)
         {
-            if (options.Value.GlobalOnlyPermissions.Contains(permission))
+            if (permission == options.Value.ManageGlobalPermissionName || options.Value.GlobalOnlyPermissions.Contains(permission))
                 throw Forbidden($"Permission '{permission}' can only be delegated by a global permission administrator.");
         }
         using var _ = currentOrganization.Change(companyId, branchId);

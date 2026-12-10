@@ -1,8 +1,9 @@
+using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Localization.Abstractions;
 using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Application;
-public sealed class PermissionWorkspaceDefinitionProvider : IPermissionDefinitionProvider
+public sealed class PermissionWorkspaceDefinitionProvider(IOptions<PermissionWorkspaceOptions> options) : IPermissionDefinitionProvider
 {
     public void Define(IPermissionDefinitionContext context)
     {
@@ -10,11 +11,11 @@ public sealed class PermissionWorkspaceDefinitionProvider : IPermissionDefinitio
         context.Group("permissionWorkspace", group =>
         {
             group.DisplayName(L("Permissions"));
-            group.Permission(PermissionWorkspacePermissions.Permissions.Default).DisplayName(L("Permissions")).Children(children =>
+            group.Permission(options.Value.PermissionName).DisplayName(L("Permissions")).Children(children =>
             {
-                children.Permission(PermissionWorkspacePermissions.Permissions.Manage).DisplayName(L("ManagePermissions"));
-                children.Permission(PermissionWorkspacePermissions.Permissions.ManageGlobal).DisplayName(L("ManageGlobalPermissions")).WithProviders(["U"]);
-                children.Permission(PermissionWorkspacePermissions.Permissions.ManageRoleAssignments).DisplayName(L("ManageRoleAssignments"));
+                children.Permission(options.Value.ManagePermissionName).DisplayName(L("ManagePermissions"));
+                children.Permission(options.Value.ManageGlobalPermissionName).DisplayName(L("ManageGlobalPermissions")).WithProviders(["U"]);
+                children.Permission(options.Value.ManageRoleAssignmentsPermissionName).DisplayName(L("ManageRoleAssignments"));
             });
         });
     }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
@@ -8,7 +9,7 @@ using Ramsha.Security.Claims;
 namespace Ramsha.Permissions.Organization;
 public sealed class PermissionOrganizationManagementAuthorizer(WorkspacePermissionManagementAuthorizer workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
-    IOrganizationScopeAccessValidator access) : IOrganizationManagementAuthorizer
+    IOrganizationScopeAccessValidator access, IOptions<PermissionWorkspaceOptions> options) : IOrganizationManagementAuthorizer
 {
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
@@ -23,8 +24,8 @@ public sealed class PermissionOrganizationManagementAuthorizer(WorkspacePermissi
         if (member)
         {
             using var scope = current.Change(companyId, branchId);
-            if (await checker.IsAssignedAsync(actor, PermissionWorkspacePermissions.Permissions.ManageRoleAssignments) ||
-                await checker.IsAssignedAsync(actor, PermissionWorkspacePermissions.Permissions.Manage)) return;
+            if (await checker.IsAssignedAsync(actor, options.Value.ManageRoleAssignmentsPermissionName) ||
+                await checker.IsAssignedAsync(actor, options.Value.ManagePermissionName)) return;
         }
         throw new RamshaErrorException(RamshaResultStatus.Forbidden);
     }
