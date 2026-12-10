@@ -22,6 +22,22 @@ namespace Ramsha.Tests;
 public partial class OrganizationTests
 {
     [Fact]
+    public async Task Merely_loading_organization_assemblies_does_not_enable_them()
+    {
+        _ = typeof(OrganizationService).Assembly;
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
+        Assert.False(sp.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
+        Assert.IsType<DefaultOrganizationScopeAccessValidator>(sp.GetRequiredService<IOrganizationScopeAccessValidator>());
+        Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.Null(sp.GetService<IOrganizationService>());
+        Assert.Null(sp.GetService<IOrganizationRoleAssignmentService>());
+        Assert.DoesNotContain(sp.GetServices<Ramsha.AspNetCore.IRamshaPipelineContributor>(),
+            c => c is Ramsha.Organization.AspNetCore.OrganizationPipelineContributor);
+        Assert.Null(await sp.GetRequiredService<IPermissionDefinitionStore>().GetPermissionAsync(OrganizationPermissions.Companies.Default));
+    }
+
+    [Fact]
     public async Task Enabling_Organization_registers_services_definitions_controllers_but_not_Identity_roles()
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganization());
@@ -44,6 +60,38 @@ public partial class OrganizationTests
         Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.IsAssignableFrom<IOrganizationRoleDirectory>(sp.GetRequiredService<IUserExistenceChecker>());
         Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
+    }
+
+    [Fact]
+    public async Task Direct_management_service_call_checks_permission_before_touching_data()
+    {
+        var authorizer = new Mock<IOrganizationManagementAuthorizer>();
+        authorizer.Setup(x => x.AuthorizeAsync(OrganizationPermissions.Companies.Create, null, null, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden, "Denied"));
+        var companies = new Mock<IRepository<Company>>(MockBehavior.Strict);
+        var service = new OrganizationService(companies.Object, Mock.Of<IRepository<CompanyGroup>>(), Mock.Of<IRepository<Branch>>(),
+            authorizer.Object, Mock.Of<IUnitOfWorkManager>(), new NullPermissionRevisionInvalidator());
+        await Assert.ThrowsAsync<RamshaErrorException>(() => service.CreateCompanyAsync(new("A", "Company")));
+        companies.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Trusted_seeder_enlists_user_lookup_and_is_idempotent()
+    {
+        using var services = new ServiceCollection().AddScoped<Ramsha.UnitOfWork.UnitOfWork>()
+            .AddSingleton<ICurrentUnitOfWork, Ramsha.UnitOfWork.CurrentUnitOfWork>()
+            .AddScoped<IUnitOfWorkManager, Ramsha.UnitOfWork.UnitOfWorkManager>().BuildServiceProvider();
+        using var scope = services.CreateScope(); var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var user = Guid.NewGuid(); var users = new Mock<IUserExistenceChecker>();
+        users.Setup(x => x.ExistsAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(() => work.Current is not null);
+        var rows = new List<GlobalOrganizationAccess>(); var repository = ReadRepository(rows);
+        repository.Setup(x => x.AddAsync(It.IsAny<GlobalOrganizationAccess>(), false, It.IsAny<CancellationToken>()))
+            .ReturnsAsync((GlobalOrganizationAccess row, bool _, CancellationToken __) => { rows.Add(row); return row; });
+        var revisions = new Mock<IPermissionRevisionInvalidator>();
+        var seeder = new GlobalOrganizationAccessSeeder(repository.Object, users.Object, work, revisions.Object);
+        Assert.True(await seeder.EnsureGlobalAccessAsync(user));
+        Assert.False(await seeder.EnsureGlobalAccessAsync(user)); Assert.Single(rows);
+        revisions.Verify(x => x.BumpUserAsync(user, CancellationToken.None), Times.Once);
     }
 
     // Live in-memory query doubles honor the actual repository predicates and

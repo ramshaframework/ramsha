@@ -8,12 +8,23 @@ public class GlobalOrganizationAccessSeeder(IRepository<GlobalOrganizationAccess
 {
     public async Task<bool> EnsureGlobalAccessAsync(Guid userId, CancellationToken cancellationToken = default)
     {
-        if (userId == Guid.Empty || !await users.ExistsAsync(userId, cancellationToken)) return false;
+        if (userId == Guid.Empty) return false;
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
-        if (await repository.AnyAsync(x => x.UserId == userId, cancellationToken)) return false;
-        await repository.AddAsync(new GlobalOrganizationAccess(userId), cancellationToken: cancellationToken);
-        unit.OnCompleted(() => revisions.BumpUserAsync(userId, CancellationToken.None));
-        await unit.CompleteAsync(cancellationToken);
-        return true;
+        try
+        {
+            // The Identity directory also needs an enlisted context. Start the UoW
+            // before checking it, so installation tooling can call this API directly.
+            if (!await users.ExistsAsync(userId, cancellationToken)) return false;
+            if (await repository.AnyAsync(x => x.UserId == userId, cancellationToken)) return false;
+            await repository.AddAsync(new GlobalOrganizationAccess(userId), cancellationToken: cancellationToken);
+            unit.OnCompleted(() => revisions.BumpUserAsync(userId, CancellationToken.None));
+            await unit.CompleteAsync(cancellationToken);
+            return true;
+        }
+        catch
+        {
+            if (!unit.IsCompleted) await unit.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
 }
