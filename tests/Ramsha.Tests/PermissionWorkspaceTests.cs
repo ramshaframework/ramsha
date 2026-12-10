@@ -245,6 +245,39 @@ public class PermissionWorkspaceTests
             database.ActorId,database.OtherId,Guid.NewGuid(),"Elevated",company,branch,true));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shared_scoped_target_policy_preserves_all_branches_ceiling_and_stale_grant_revocation(bool branchScoped)
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        var services = database.Services; var company = Guid.NewGuid(); Guid? branch = branchScoped ? Guid.NewGuid() : null;
+        database.Access.Setup(x => x.GetCompanyAsync(company, It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationScopeCompanyInfo(company, "A", "A", true));
+        if (branch.HasValue)
+            database.Access.Setup(x => x.GetBranchAsync(company, branch.Value, It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationScopeBranchInfo(branch.Value, company, "B", "B", true));
+        database.Access.Setup(x => x.HasScopeAccessAsync(It.IsAny<Guid>(), company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var manager = services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync(PermissionWorkspacePermissions.Permissions.Manage, "U", database.ActorId.ToString("D"));
+        await manager.AssignAsync("test:read", "U", database.ActorId.ToString("D"));
+        var service = services.GetRequiredService<IPermissionsService>();
+        var provider = branchScoped ? "UCB" : "UC";
+        var key = branch.HasValue ? ScopedPermissionKey.BuildUserCompanyBranch(database.OtherId, company, branch.Value)
+            : ScopedPermissionKey.BuildUserCompany(database.OtherId, company);
+        if (!branchScoped)
+        {
+            // Mere company membership must not permit company-wide delegation.
+            await Assert.ThrowsAsync<RamshaErrorException>(() => service.AssignAsync("test:read", provider, key));
+            database.Access.Setup(x => x.HasAllBranchesAccessAsync(database.ActorId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+            services.GetRequiredService<IPermissionEvaluationCacheInvalidator>().Clear();
+        }
+        Assert.True((await service.AssignAsync("test:read", provider, key)).Succeeded);
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.OtherId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+        services.GetRequiredService<IPermissionEvaluationCacheInvalidator>().Clear();
+        await Assert.ThrowsAsync<RamshaErrorException>(() => service.AssignAsync("test:read", provider, key));
+        Assert.True((await service.RevokeAsync("test:read", provider, key)).Succeeded);
+        Assert.False(await services.GetRequiredService<IPermissionStore>().IsAssignedAsync("test:read", provider, key));
+    }
+
     [Fact]
     public async Task Trusted_seeder_is_explicit_idempotent_and_respects_provider_eligibility()
     {
