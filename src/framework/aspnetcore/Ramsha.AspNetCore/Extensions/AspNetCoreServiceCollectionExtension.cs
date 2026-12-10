@@ -33,6 +33,10 @@ namespace Microsoft.Extensions.DependencyInjection
                 services.AddScoped(pipelineContributorInterfaceType, contributor);
             }
 
+            // The core pipeline is required even if the first assembly-discovery
+            // snapshot was taken before this assembly was loaded.
+            services.TryAddEnumerable(ServiceDescriptor.Scoped<IRamshaPipelineContributor, AspNetCorePipelineContributor>());
+
             services.AddTransient<IRamshaCookieService, RamshaCookieService>();
 
             services.AddSingleton<IRamshaRequestLocalizationOptionsProvider, RamshaRequestLocalizationOptionsProvider>();
