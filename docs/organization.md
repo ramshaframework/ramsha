@@ -17,6 +17,44 @@ connection fallback). Apply **your own** migration. The module registers
 `IOrganizationDbContext` / `OrganizationDbContext`, all organization repositories,
 API controllers, permissions and Arabic/English localization.
 
+### ERP-owned replacement context (same pattern as AppIdentityDbContext)
+
+Keep `AppOrganizationDbContext` inside ERP's **Organization** project, separate
+from `AppIdentityDbContext` and any general application context. It implements
+`IOrganizationDbContext` and derives from `RamshaEFDbContext<AppOrganizationDbContext>`
+(or the application's existing compatible `DbContextBase<AppOrganizationDbContext>`).
+Declare all seven built-in DbSets from `IOrganizationDbContext`, plus `Departments`.
+Apply `ConfigureOrganization()` and the ERP Department mapping **before** the base
+`OnModelCreating` call. Keep existing table/schema names when migrating old data.
+
+Register in **AppOrganizationModule.BuildServices**, after the dependency on
+`OrganizationModule` (or `OrganizationIdentityModule`) has registered its services:
+
+```csharp
+context.Services.AddRamshaDbContext<AppOrganizationDbContext>(options =>
+{
+    options.AddDefaultRepositories(includeAllEntities: true);
+    options.ReplaceDbContext<IOrganizationDbContext>();
+});
+```
+
+If ERP already uses `ConfigureCommonPersistenceModule<TContext>` for
+`AppIdentityDbContext`, use the same helper for `AppOrganizationDbContext`, passing
+`ReplaceDbContext<IOrganizationDbContext>()` in its `dbContextBuilder` callback.
+Do not register the context twice. Built-in repositories use the replaceable
+`IOrganizationDbContext` contract, so module services and ERP Department services
+operate on the replacement context. Replacement is by **interface**, not class
+inheritance from `OrganizationDbContext`.
+
+No Organization DbSets/mappings/replacement registration are needed in the general
+`AppDbContext`. Keep ERP at two module projects, **Organization** and
+**Organization.Contracts**; the context lives in the first, not a third project.
+
+### Alternative: existing shared application context
+
+For applications that deliberately choose a shared context (not ERP's preferred
+separate-context arrangement):
+
 To include the model in an existing application DbContext, implement
 `IOrganizationDbContext`, call `builder.ConfigureOrganization()` in
 `OnModelCreating`, and use Ramsha's existing `ReplaceDbContext<IOrganizationDbContext>()`

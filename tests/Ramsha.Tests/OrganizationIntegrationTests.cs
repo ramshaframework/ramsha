@@ -94,6 +94,58 @@ public partial class OrganizationTests
         revisions.Verify(x => x.BumpUserAsync(user, CancellationToken.None), Times.Once);
     }
 
+    [Fact]
+    public async Task App_organization_context_replaces_built_in_context_for_all_organization_repositories()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Configuration["ConnectionStrings:Organization"] = "Data Source=:memory:";
+        builder.Services.AddRamsha(r => r.AddOrganization());
+        builder.Services.AddScoped(_ => new DbContextOptionsBuilder<ReplacementOrganizationContext>()
+            .UseSqlite("Data Source=:memory:").Options);
+        builder.Services.AddRamshaDbContext<ReplacementOrganizationContext>(options =>
+        {
+            options.AddDefaultRepositories(includeAllEntities: true);
+            options.ReplaceDbContext<IOrganizationDbContext>();
+        });
+        await using var app = builder.Build();
+        using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
+        var work = services.GetRequiredService<IUnitOfWorkManager>();
+        using var unit = work.Begin(new UnitOfWorkOptions());
+        var context = await services.GetRequiredService<IDbContextProvider<IOrganizationDbContext>>().GetDbContextAsync();
+        Assert.IsType<ReplacementOrganizationContext>(context);
+        var db = (ReplacementOrganizationContext)context;
+        await db.Database.OpenConnectionAsync();
+        await db.Database.EnsureCreatedAsync();
+        // A concrete OrganizationDbContext-backed repository would fail here: no
+        // provider is configured for it. Every module repository must share db.
+        Assert.Equal(0, await services.GetRequiredService<IRepository<Company>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<Branch>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<CompanyGroup>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<GlobalOrganizationAccess>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<UserCompanyAccess>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<UserBranchAccess>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<Company, Guid>>().CountAsync());
+        await unit.CompleteAsync();
+    }
+
+    public sealed class ReplacementOrganizationContext(DbContextOptions<ReplacementOrganizationContext> options)
+        : RamshaEFDbContext<ReplacementOrganizationContext>(options), IOrganizationDbContext
+    {
+        public DbSet<Company> Companies => Set<Company>();
+        public DbSet<Branch> Branches => Set<Branch>();
+        public DbSet<CompanyGroup> CompanyGroups => Set<CompanyGroup>();
+        public DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses => Set<GlobalOrganizationAccess>();
+        public DbSet<UserCompanyAccess> UserCompanyAccesses => Set<UserCompanyAccess>();
+        public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
+        public DbSet<OrganizationRoleAssignment> OrganizationRoleAssignments => Set<OrganizationRoleAssignment>();
+        protected override void OnModelCreating(ModelBuilder builder)
+        {
+            builder.ConfigureOrganization();
+            base.OnModelCreating(builder);
+        }
+    }
+
     // Live in-memory query doubles honor the actual repository predicates and
     // reflect changes immediately, unlike canned positive membership responses.
     private static Mock<IRepository<T>> ReadRepository<T>(List<T> rows) where T : class, IEntity

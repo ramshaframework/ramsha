@@ -8,6 +8,9 @@ public class OrganizationPersistenceModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.AddOrganizationDataIsolation();
-        context.Services.AddRamshaDbContext<IOrganizationDbContext, OrganizationDbContext>(o => o.AddDefaultRepositories(includeAllEntities: true));
+        // Bind built-in repositories to the replaceable contract, not the concrete
+        // default context. AppOrganizationDbContext can then own this entire model.
+        context.Services.AddRamshaDbContext<IOrganizationDbContext, OrganizationDbContext>(
+            o => o.AddDefaultRepositories<IOrganizationDbContext>(includeAllEntities: true));
     }
 }
