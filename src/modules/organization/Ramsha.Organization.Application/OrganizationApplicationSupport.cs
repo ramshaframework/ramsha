@@ -33,15 +33,15 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
         try
         {
-        var result = await action();
-        unit.OnCompleted(async () =>
-        {
-            if (userId.HasValue) await revisions.BumpUserAsync(userId.Value, CancellationToken.None);
-            if (companyId.HasValue) await revisions.BumpCompanyAsync(companyId.Value, CancellationToken.None);
-            if (!userId.HasValue && !companyId.HasValue) await revisions.BumpGlobalAsync(CancellationToken.None);
-        });
-        await unit.CompleteAsync(ct);
-        return result;
+            var result = await action();
+            unit.OnCompleted(async () =>
+            {
+                if (userId.HasValue) await revisions.BumpUserAsync(userId.Value, CancellationToken.None);
+                if (companyId.HasValue) await revisions.BumpCompanyAsync(companyId.Value, CancellationToken.None);
+                if (!userId.HasValue && !companyId.HasValue) await revisions.BumpGlobalAsync(CancellationToken.None);
+            });
+            await unit.CompleteAsync(ct);
+            return result;
         }
         catch
         {

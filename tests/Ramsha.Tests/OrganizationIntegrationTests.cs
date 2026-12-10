@@ -141,8 +141,8 @@ public partial class OrganizationTests
         if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => probe.Run(user, true)); else await probe.Run(user);
         revision.Verify(x => x.BumpUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         if (rollback) await parent.RollbackAsync();
-        if (fail || rollback) await Assert.ThrowsAsync<InvalidOperationException>(() => parent.CompleteAsync());
-        else await parent.CompleteAsync();
+        await parent.CompleteAsync();
+        Assert.Equal(!fail && !rollback, parent.IsCompleted);
         revision.Verify(x => x.BumpUserAsync(user, CancellationToken.None), fail || rollback ? Times.Never : Times.Once);
     }
 

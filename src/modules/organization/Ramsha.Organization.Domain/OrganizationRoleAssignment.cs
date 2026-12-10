@@ -6,7 +6,7 @@ namespace Ramsha.Organization.Domain;
 public class OrganizationRoleAssignment : Entity<Guid>
 {
     protected OrganizationRoleAssignment() { }
-    public OrganizationRoleAssignment(Guid userId, Guid roleId, Guid companyId, Guid? branchId, DateTimeOffset? expiresAtUtc = null)
+    public OrganizationRoleAssignment(Guid userId, Guid roleId, Guid companyId, Guid? branchId = null, DateTimeOffset? expiresAtUtc = null)
     {
         if (userId == Guid.Empty || roleId == Guid.Empty || companyId == Guid.Empty || branchId == Guid.Empty)
             throw new ArgumentException("Invalid scoped role assignment.");
