@@ -129,6 +129,7 @@ public partial class OrganizationTests
         await unit.CompleteAsync();
     }
 
+    [ConnectionString("Organization")]
     public sealed class ReplacementOrganizationContext(DbContextOptions<ReplacementOrganizationContext> options)
         : RamshaEFDbContext<ReplacementOrganizationContext>(options), IOrganizationDbContext
     {
