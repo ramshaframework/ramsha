@@ -31,6 +31,9 @@ public partial class OrganizationTests
         Assert.IsType<DefaultOrganizationScopeAccessValidator>(sp.GetRequiredService<IOrganizationScopeAccessValidator>());
         Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.Null(sp.GetService<IOrganizationService>());
+        Assert.Null(sp.GetService<OrganizationService>());
+        Assert.Null(sp.GetService<OrganizationAccessService>());
+        Assert.Null(sp.GetService<OrganizationRoleAssignmentService>());
         Assert.Null(sp.GetService<IOrganizationRoleAssignmentService>());
         // Discovery is allowed to find the contributor, but the module must not
         // activate middleware unless Organization has actually been enabled.

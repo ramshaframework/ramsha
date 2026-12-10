@@ -33,7 +33,7 @@ public class OrganizationIdentityModule : RamshaModule
             context.Services.AddScoped(typeof(IUserExistenceChecker), sp => sp.GetRequiredService(directory));
         }
         context.Services.Replace(ServiceDescriptor.Scoped<IRolePermissionKeyProvider, OrganizationRolePermissionKeyProvider>());
-        context.Services.AddRamshaService<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
+        context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
     }
 }
 public sealed class IdentityOrganizationDirectory<TUser, TRole>(UserManager<TUser> users, RoleManager<TRole> roles)

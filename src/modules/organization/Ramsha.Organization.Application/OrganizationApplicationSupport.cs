@@ -22,7 +22,7 @@ public class OrganizationManagementAuthorizer(IPrincipalAccessor principal, IPer
     }
 }
 public abstract class OrganizationApplicationServiceBase(IOrganizationManagementAuthorizer authorizer,
-    IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions) : RamshaService
+    IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
 {
     protected Task Authorize(string permission, CancellationToken ct, Guid? companyId = null, Guid? branchId = null)
         => authorizer.AuthorizeAsync(permission, companyId, branchId, ct);
@@ -61,7 +61,7 @@ public class OrganizationApplicationModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.TryAddTransient<IOrganizationManagementAuthorizer, OrganizationManagementAuthorizer>();
-        context.Services.AddRamshaService<IOrganizationService, OrganizationService>();
-        context.Services.AddRamshaService<IOrganizationAccessService, OrganizationAccessService>();
+        context.Services.TryAddTransient<IOrganizationService, OrganizationService>();
+        context.Services.TryAddTransient<IOrganizationAccessService, OrganizationAccessService>();
     }
 }
