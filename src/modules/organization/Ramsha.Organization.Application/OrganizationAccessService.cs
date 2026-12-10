@@ -6,7 +6,6 @@ using Ramsha.Security.Claims;
 using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
-[ExplicitRegistration]
 public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> global, IRepository<UserCompanyAccess> memberships,
     IRepository<UserBranchAccess> branchMemberships, IUserExistenceChecker users,
     IOrganizationScopeAccessValidator access, IPrincipalAccessor principal,

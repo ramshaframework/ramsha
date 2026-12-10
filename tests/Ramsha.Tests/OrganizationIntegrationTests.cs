@@ -32,8 +32,12 @@ public partial class OrganizationTests
         Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.Null(sp.GetService<IOrganizationService>());
         Assert.Null(sp.GetService<IOrganizationRoleAssignmentService>());
-        Assert.DoesNotContain(sp.GetServices<Ramsha.AspNetCore.IRamshaPipelineContributor>(),
-            c => c is Ramsha.Organization.AspNetCore.OrganizationPipelineContributor);
+        // Discovery is allowed to find the contributor, but the module must not
+        // activate middleware unless Organization has actually been enabled.
+        var inactivePipeline = new RamshaAppPipeline<IApplicationBuilder>();
+        var inactiveContext = new Ramsha.AspNetCore.RamshaPipelineContext(inactivePipeline, sp);
+        new Ramsha.Organization.AspNetCore.OrganizationPipelineContributor().Configure(inactiveContext);
+        Assert.Empty(inactivePipeline.GetEntries());
         Assert.Null(await sp.GetRequiredService<IPermissionDefinitionStore>().GetPermissionAsync(OrganizationPermissions.Companies.Default));
     }
 
@@ -42,6 +46,17 @@ public partial class OrganizationTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganization());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
+        var pipeline = new RamshaAppPipeline<IApplicationBuilder>();
+        var pipelineContext = new Ramsha.AspNetCore.RamshaPipelineContext(pipeline, sp);
+        var contributors = sp.GetServices<Ramsha.AspNetCore.IRamshaPipelineContributor>().ToArray();
+        Assert.Single(contributors.OfType<Ramsha.Organization.AspNetCore.OrganizationPipelineContributor>());
+        foreach (var contributor in contributors) contributor.Configure(pipelineContext);
+        var entries = pipeline.GetEntries().Select(x => x.Name).ToList();
+        var organizationIndex = entries.IndexOf("ramsha_organization_context");
+        Assert.True(organizationIndex > entries.IndexOf(Ramsha.AspNetCore.AspNetCorePipelineEntries.Routing));
+        Assert.True(organizationIndex > entries.IndexOf(Ramsha.AspNetCore.AspNetCorePipelineEntries.Authentication));
+        Assert.True(organizationIndex < entries.IndexOf(Ramsha.AspNetCore.AspNetCorePipelineEntries.Authorization));
+        Assert.Equal(1, entries.Count(x => x == "ramsha_organization_context"));
         Assert.IsType<OrganizationService>(sp.GetRequiredService<IOrganizationService>());
         Assert.IsType<OrganizationScopeAccessValidator>(sp.GetRequiredService<IOrganizationScopeAccessValidator>());
         Assert.True(sp.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);

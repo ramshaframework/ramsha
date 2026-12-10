@@ -4,7 +4,6 @@ using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
-[ExplicitRegistration]
 public class OrganizationService(IRepository<Company> companies, IRepository<CompanyGroup> groups,
     IRepository<Branch> branches, IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work,
     IPermissionRevisionInvalidator revisions) : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationService

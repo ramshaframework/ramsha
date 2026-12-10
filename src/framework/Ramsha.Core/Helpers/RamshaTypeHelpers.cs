@@ -35,11 +35,11 @@ public class RamshaTypeHelpers
         //     RamshaAssemblyHelpers.LoadAllDlls();
         //     return RamshaAssemblyHelpers.GetAssembliesWithAccessTo(typeof(TAssemblyMarker))
         //          .SelectMany(a => a.GetTypes())
-        //    .Where(t => t.IsClass && !t.IsAbstract && baseType.IsAssignableFrom(t) && !t.IsDefined(typeof(ExplicitRegistrationAttribute), false))
+        //    .Where(t => t.IsClass && !t.IsAbstract && baseType.IsAssignableFrom(t))
         //    .ToArray();
         return RamshaAssemblyHelpers.GetAssembliesWithAccessTo(typeof(TAssemblyMarker))
      .SelectMany(a => a.GetTypes())
-     .Where(t => t.IsClass && !t.IsAbstract && baseType.IsAssignableFrom(t) && !t.IsDefined(typeof(ExplicitRegistrationAttribute), false))
+     .Where(t => t.IsClass && !t.IsAbstract && baseType.IsAssignableFrom(t))
      .ToArray();
     }
 

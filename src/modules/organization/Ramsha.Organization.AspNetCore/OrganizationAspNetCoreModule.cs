@@ -1,5 +1,4 @@
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.AspNetCore;
 using Ramsha.Organization.Domain;
 namespace Ramsha.Organization.AspNetCore;
@@ -9,11 +8,17 @@ public class OrganizationAspNetCoreModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.AddSingleton<OrganizationHttpEnabled>();
-        context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IRamshaPipelineContributor, OrganizationPipelineContributor>());
+        // Conventional discovery may already have registered this contributor.
+        // Keep it exactly once and after the core contributor, whose authorization
+        // entry must exist before we insert the organization middleware.
+        foreach (var registration in context.Services.Where(d =>
+            d.ServiceType == typeof(IRamshaPipelineContributor) &&
+            d.ImplementationType == typeof(OrganizationPipelineContributor)).ToArray())
+            context.Services.Remove(registration);
+        context.Services.AddScoped<IRamshaPipelineContributor, OrganizationPipelineContributor>();
     }
 }
 public sealed class OrganizationHttpEnabled;
-[ExplicitRegistration]
 public sealed class OrganizationPipelineContributor : IRamshaPipelineContributor
 {
     public void Configure(RamshaPipelineContext context)

@@ -36,7 +36,6 @@ public static class OrganizationPermissions
         public const string Manage = "organization:roleAssignments:manage";
     }
 }
-[ExplicitRegistration]
 public sealed class OrganizationPermissionDefinitionProvider : IPermissionDefinitionProvider
 {
     public void Define(IPermissionDefinitionContext context)

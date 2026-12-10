@@ -5,7 +5,6 @@ using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Identity;
 
-[ExplicitRegistration]
 public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssignment> assignments,
     IOrganizationRoleDirectory identity, IOrganizationScopeAccessValidator access,
     IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
