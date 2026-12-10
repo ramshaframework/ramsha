@@ -18,6 +18,9 @@ where TDbContext : RamshaEFDbContext<TDbContext>
     protected IGlobalQueryFilterManager GlobalDataFilterManager => ServiceProvider.GetLazyRequiredService<IGlobalQueryFilterManager>().Value;
     protected IUnitOfWorkManager UnitOfWorkManager => ServiceProvider.GetLazyService<IUnitOfWorkManager>().Value;
 
+    public ICurrentOrganization CurrentOrganization => ServiceProvider.GetRequiredService<ICurrentOrganization>();
+    public bool OrganizationDataIsolationEnabled => ServiceProvider.GetService<IOptions<OrganizationDataOptions>>()?.Value.Enabled == true;
+
     public bool IsFilterEnabled<TFilter>()
     where TFilter : class
     => GlobalDataFilterManager.IsEnabled<TFilter>();
@@ -30,6 +33,8 @@ where TDbContext : RamshaEFDbContext<TDbContext>
     protected virtual IEnumerable<IEFGlobalQueryFilterProvider<TDbContext>> GetBuiltInFilters()
     {
         yield return new SoftDeleteFilterProvider<TDbContext>();
+        yield return new CompanyEFGlobalFilter<TDbContext>();
+        yield return new BranchEFGlobalFilter<TDbContext>();
     }
 
     protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder)

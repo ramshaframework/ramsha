@@ -47,6 +47,7 @@ public static class ServiceCollectionExtensions
 .SelectMany(a => a.GetTypes())
 .Where(t => t.IsClass &&
            !t.IsAbstract &&
+           !t.IsDefined(typeof(ExplicitRegistrationAttribute), false) &&
            !t.IsGenericType &&
            typeof(RamshaService).IsAssignableFrom(t))
 .ToList();

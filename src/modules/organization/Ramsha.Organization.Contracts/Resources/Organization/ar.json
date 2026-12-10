@@ -1,0 +1,17 @@
+{
+  "Organization": "التنظيم",
+  "organization:companies": "الشركات",
+  "organization:companies:create": "إنشاء شركة",
+  "organization:companies:createBranch": "إنشاء فرع",
+  "organization:companies:deleteBranch": "حذف فرع",
+  "organization:companies:setMainBranch": "تعيين الفرع الرئيسي",
+  "organization:companies:assignGroup": "تعيين مجموعة الشركة",
+  "organization:companyGroups": "مجموعات الشركات",
+  "organization:companyGroups:create": "إنشاء مجموعة شركات",
+  "organization:companyGroups:delete": "حذف مجموعة شركات",
+  "organization:access": "الوصول التنظيمي",
+  "organization:access:manage": "إدارة وصول الشركات",
+  "organization:access:manageGlobal": "إدارة الوصول التنظيمي العام",
+  "organization:roleAssignments": "تعيينات الأدوار المقيدة",
+  "organization:roleAssignments:manage": "إدارة تعيينات الأدوار المقيدة"
+}

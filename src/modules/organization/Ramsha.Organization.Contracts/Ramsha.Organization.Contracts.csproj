@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../../common.props" />
+  <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+
+  </ItemGroup>
+  <ItemGroup><EmbeddedResource Include="Resources/Organization/*.json" LogicalName="Ramsha.Organization.Contracts.Resources.Organization.%(Filename)%(Extension)" /></ItemGroup>
+</Project>
