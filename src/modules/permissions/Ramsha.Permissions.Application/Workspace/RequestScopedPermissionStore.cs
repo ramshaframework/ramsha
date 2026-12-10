@@ -19,7 +19,7 @@ public sealed class RequestScopedPermissionStore(IPermissionRepository grants) :
             foreach (var keys in group.Select(x => x.ProviderKey).Chunk(200))
             {
                 var provider = group.Key;
-                var rows = await grants.ReadOnlyListAsync(p => p.ProviderName == provider && keys.Contains(p.ProviderKey), cancellationToken: cancellationToken);
+                var rows = await grants.ReadOnlyListAsync(p => p.ProviderName == provider && p.ProviderKey != null && keys.Contains(p.ProviderKey), cancellationToken: cancellationToken);
                 // Do not poison negative entries when the query fails/cancels.
                 foreach (var key in keys) cache[(provider, key)] = rows.Where(p => p.ProviderKey == key).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
             }

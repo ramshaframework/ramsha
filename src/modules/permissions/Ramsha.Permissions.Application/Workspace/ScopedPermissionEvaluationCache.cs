@@ -77,7 +77,8 @@ public sealed class ScopedPermissionEvaluationCache(
         }
         // Verify user's organization membership and branch-to-company ownership BEFORE
         // resolving any scoped role assignments.
-        if (!await HasScopeAccessAsync(userId, companyId, branchId, cancellationToken))
+        if (branchId.HasValue ? !await HasScopeAccessAsync(userId, companyId, branchId, cancellationToken)
+            : !await HasAllBranchesAccessAsync(userId, companyId, cancellationToken))
         {
             _roleKeys[key] = [];
             return [];
@@ -96,7 +97,7 @@ public sealed class ScopedPermissionEvaluationCache(
         // Preserve exact RoleName casing (Ordinal) to stay compatible with stored R grants.
 
         IReadOnlyList<string> distinct = rawNames
-            .Where(name => !string.IsNullOrWhiteSpace(name))
+            .Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name!)
             .Distinct(StringComparer.Ordinal)
             .ToArray();
         _roleKeys[key] = distinct;

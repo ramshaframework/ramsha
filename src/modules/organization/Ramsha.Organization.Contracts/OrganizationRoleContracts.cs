@@ -16,3 +16,10 @@ public interface IOrganizationRoleAssignmentService
     Task<OrganizationRoleAssignmentDto> UpdateAsync(Guid id, UpdateOrganizationRoleAssignment input, CancellationToken cancellationToken = default);
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Optional target-aware permission delegation and post-commit audit integration.</summary>
+public interface IOrganizationRoleAssignmentPolicy
+{
+    Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default);
+    Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto assignment, CancellationToken cancellationToken = default);
+}

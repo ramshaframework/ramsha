@@ -10,6 +10,8 @@ public static class PermissionWorkspaceServiceCollectionExtensions
     public static IServiceCollection AddPermissionWorkspaceServices(this IServiceCollection services)
     {
         services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
+        services.AddTransient<PermissionWorkspaceDefinitionProvider>();
+        services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
         services.TryAddTransient<IPermissionIdentityDirectory, DefaultPermissionIdentityDirectory>();
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());

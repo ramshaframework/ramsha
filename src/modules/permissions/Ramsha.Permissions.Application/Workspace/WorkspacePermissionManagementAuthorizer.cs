@@ -490,8 +490,9 @@ cancellationToken);
         await batchPreloader.PreloadAsync(
             [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
             cancellationToken);
-        return await permissionChecker.IsAssignedAsync(actor, PermissionWorkspacePermissions.Permissions.Default)
-            || await permissionChecker.IsAssignedAsync(actor, PermissionWorkspacePermissions.Permissions.Manage);
+        var key = ScopedPermissionKey.BuildUser(actorId);
+        return await grants.AnyAsync(p => p.ProviderName == "U" && p.ProviderKey == key &&
+            (p.Name == PermissionWorkspacePermissions.Permissions.Default || p.Name == PermissionWorkspacePermissions.Permissions.Manage), cancellationToken);
     }
     private async Task<bool> HasScopedPermissionAsync(
         ClaimsPrincipal actor,

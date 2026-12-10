@@ -7,7 +7,7 @@ namespace Ramsha.Organization.Identity;
 
 public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssignment> assignments,
     IOrganizationRoleDirectory identity, IOrganizationScopeAccessValidator access,
-    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
+    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationRoleAssignmentService
 {
     private static OrganizationRoleAssignmentDto Dto(OrganizationRoleAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
@@ -22,11 +22,12 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
         await Authorize(OrganizationPermissions.RoleAssignments.Manage, cancellationToken, input.CompanyId, input.BranchId);
         return await Mutate(async () =>
         {
+            await AuthorizePolicies(input.UserId, input.RoleId, input.CompanyId, input.BranchId, true, cancellationToken);
             await ValidateTarget(input.UserId, input.RoleId, input.CompanyId, input.BranchId, input.ExpiresAtUtc, cancellationToken);
             if (await assignments.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId && x.BranchId == input.BranchId, cancellationToken))
                 throw Conflict("Role assignment already exists for this exact scope.");
             var row = new OrganizationRoleAssignment(input.UserId, input.RoleId, input.CompanyId, input.BranchId, input.ExpiresAtUtc);
-            await assignments.AddAsync(row, cancellationToken: cancellationToken); return Dto(row);
+            await assignments.AddAsync(row, cancellationToken: cancellationToken); Notify("RoleAssignment.Create", row); return Dto(row);
         }, cancellationToken, input.UserId, input.CompanyId);
     }
     public virtual async Task<OrganizationRoleAssignmentDto> UpdateAsync(Guid id, UpdateOrganizationRoleAssignment input, CancellationToken cancellationToken = default)
@@ -37,8 +38,9 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
         return await Mutate(async () =>
         {
             var row = await assignments.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
+            await AuthorizePolicies(row.UserId, row.RoleId, row.CompanyId, row.BranchId, input.IsActive, cancellationToken);
             if (input.IsActive) await ValidateTarget(row.UserId, row.RoleId, row.CompanyId, row.BranchId, input.ExpiresAtUtc, cancellationToken);
-            row.Update(input.IsActive, input.ExpiresAtUtc); return Dto(row);
+            row.Update(input.IsActive, input.ExpiresAtUtc); Notify("RoleAssignment.Update", row); return Dto(row);
         }, cancellationToken, target.UserId, target.CompanyId);
     }
     public virtual async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -48,8 +50,25 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
         await Mutate(async () =>
         {
             var row = await assignments.FindAsync(x => x.Id == id, cancellationToken: cancellationToken);
-            if (row is not null) await assignments.DeleteAsync(row, cancellationToken: cancellationToken); return true;
+            if (row is not null)
+            {
+                await AuthorizePolicies(row.UserId, row.RoleId, row.CompanyId, row.BranchId, false, cancellationToken);
+                await assignments.DeleteAsync(row, cancellationToken: cancellationToken); Notify("RoleAssignment.Delete", row);
+            }
+            return true;
         }, cancellationToken, target.UserId, target.CompanyId);
+    }
+    private async Task AuthorizePolicies(Guid user, Guid role, Guid company, Guid? branch, bool activating, CancellationToken ct)
+    {
+        foreach (var policy in policies ?? []) await policy.AuthorizeWriteAsync(user, role, company, branch, activating, ct);
+    }
+    private void Notify(string operation, OrganizationRoleAssignment row)
+    {
+        var dto = Dto(row);
+        work.Current!.OnCompleted(async () =>
+        {
+            foreach (var policy in policies ?? []) await policy.OnCommittedAsync(operation, dto, CancellationToken.None);
+        });
     }
     private async Task ValidateTarget(Guid userId, Guid roleId, Guid companyId, Guid? branchId, DateTimeOffset? expiresAtUtc, CancellationToken ct)
     {

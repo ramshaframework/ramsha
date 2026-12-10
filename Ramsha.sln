@@ -209,6 +209,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Identit
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Persistence", "src\modules\organization\Ramsha.Organization.Persistence\Ramsha.Organization.Persistence.csproj", "{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Permissions.Organization", "src\modules\permissions\Ramsha.Permissions.Organization\Ramsha.Permissions.Organization.csproj", "{513EDE0D-3D27-5937-93DD-645B49718BBC}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -219,6 +221,10 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Release|Any CPU.Build.0 = Release|Any CPU
 		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
