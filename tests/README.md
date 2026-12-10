@@ -131,3 +131,13 @@ forwarded operation, scoped dependencies, and early configuration/init diagnosti
 It also checks that loading the Identity assembly does not require Identity
 services in unrelated hosts. This is service-composition coverage, not a claim
 that Identity's separate production-security hardening has been completed.
+
+### Dynamic Identity policies
+
+`IdentityPolicyTests.cs` uses the shared real SQLite Settings store/UoW fixture
+with Identity's actual password/user validators, hashing, and lockout/sign-in logic.
+It covers changed settings on an existing manager (create/add/change/reset password,
+unique email/username, confirmation, lockout), global-only private definitions,
+configuration/default/reset precedence, rejection before both manager/store writes,
+nested/concurrent snapshot isolation, and module DI with replaced entity types.
+See `docs/identity-settings.md` for policy names, defaults and extension behavior.
