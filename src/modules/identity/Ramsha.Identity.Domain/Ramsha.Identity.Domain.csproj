@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\..\framework\common\Ramsha.Common.Domain\Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../Ramsha.Identity.Contracts/Ramsha.Identity.Contracts.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Shared\Ramsha.Identity.Shared.csproj" />
   </ItemGroup>
 

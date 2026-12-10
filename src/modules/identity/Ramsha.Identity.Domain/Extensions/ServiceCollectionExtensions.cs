@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Identity.Shared;
+using Ramsha.Settings;
 
 namespace Ramsha.Identity.Domain;
 
@@ -14,6 +15,10 @@ public static class ServiceCollectionExtensions
         var entitiesTypes = typesOptions.GetRamshaIdentityEntitiesTypes();
         var keyType = typesOptions.GetIdentityIdOrBase();
 
+        services.TryAddScoped<IIdentityPolicyProvider, IdentityPolicyProvider>();
+        services.TryAddScoped<IdentityPolicyExecutor>();
+        services.TryAddEnumerable(ServiceDescriptor.Transient<ISettingValueValidator, IdentitySettingValueValidator>());
+
         // register userManager
         var ramshaUserManagerType = typeof(RamshaIdentityUserManager<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
 
@@ -21,7 +26,12 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped(typeof(RamshaIdentityUserManager<>));
         services.TryAddScoped(typeof(RamshaIdentityUserManager<,>));
 
-        services.TryAddScoped(typeof(UserManager<>).MakeGenericType(entitiesTypes.UserType), provider => provider.GetService(ramshaUserManagerType));
+        var userManagerType = typeof(UserManager<>).MakeGenericType(entitiesTypes.UserType);
+        // AddIdentityCore installs the plain manager before us. Replace only that
+        // default; explicit application registrations remain authoritative.
+        var defaultManager = services.LastOrDefault(d => d.ServiceType == userManagerType);
+        if (defaultManager?.ImplementationType == userManagerType) services.Remove(defaultManager);
+        services.TryAddScoped(userManagerType, provider => provider.GetRequiredService(ramshaUserManagerType));
 
         // register roleManager
         var ramshaRoleManagerType = typeof(RamshaIdentityRoleManager<,,,>).MakeGenericType(entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType);

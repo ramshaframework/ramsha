@@ -2,6 +2,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Common.Domain;
 using Ramsha.Identity.Shared;
+using Ramsha.Identity.Contracts;
 
 namespace Ramsha.Identity.Domain;
 
@@ -13,6 +14,7 @@ public class IdentityDomainModule : RamshaModule
         base.Register(context);
         context
        .DependsOn<IdentitySharedModule>()
+        .DependsOn<IdentityContractsModule>()
         .DependsOn<CommonDomainModule>();
     }
 

@@ -77,11 +77,12 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         var scope = Scope(providerName, providerKey);
         var definition = await Definition(settingName, providerName);
-        if (definition.Options is not null)
+        var validators = serviceProvider.GetServices<ISettingValueValidator>().ToArray();
+        if (definition.Options is not null || validators.Length > 0)
         {
             var value = jsonSettingValue is null || jsonSettingValue.Trim() == "null" ? null : SettingValues.Parse(jsonSettingValue, definition);
-            await (serviceProvider.GetService<ISettingOptionsService>() ?? new SettingOptionsService(serviceProvider))
-                .ValidateAsync(definition, value, providerName, scope.Key);
+            await SettingValueValidation.ValidateAsync(definition, value, providerName, scope.Key,
+                serviceProvider.GetService<ISettingOptionsService>() ?? new SettingOptionsService(serviceProvider), validators);
         }
         await scope.Resolver.SetAsync(definition, jsonSettingValue, scope.Key, replaceExist);
     }

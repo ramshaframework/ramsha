@@ -78,7 +78,7 @@ public class RamshaIdentityUserManager<TUser, TRole, TId, TUserRole, TRoleClaim,
         IdentityErrorDescriber errors,
         IServiceProvider services,
         ILogger<RamshaIdentityUserManager<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>> logger,
-        IIdentityRoleRepository<TRole, TId> roleRepository) : UserManager<TUser>(store,
+        IIdentityRoleRepository<TRole, TId> roleRepository) : RamshaPolicyUserManager<TUser>(store,
             optionsAccessor,
             passwordHasher,
             userValidators,
@@ -112,7 +112,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 
 
-    public virtual async Task<IdentityResult> CreateAsync(TUser user, string password, bool validatePassword)
+    public virtual Task<IdentityResult> CreateAsync(TUser user, string password, bool validatePassword)
+        => WithPolicyAsync(() => CreateCoreAsync(user, password, validatePassword));
+
+    private async Task<IdentityResult> CreateCoreAsync(TUser user, string password, bool validatePassword)
     {
         var result = await UpdatePasswordHash(user, password, validatePassword);
         if (!result.Succeeded)
@@ -214,7 +217,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
     }
 
 
-    public virtual async Task<bool> ValidateUserNameAsync(string userName, Guid? userId = null)
+    public virtual Task<bool> ValidateUserNameAsync(string userName, Guid? userId = null)
+        => WithPolicyAsync(() => ValidateUserNameCoreAsync(userName, userId));
+
+    private async Task<bool> ValidateUserNameCoreAsync(string userName, Guid? userId)
     {
         if (string.IsNullOrWhiteSpace(userName))
         {
@@ -236,6 +242,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
     }
 
     public virtual Task<string> GetRandomUserNameAsync(int length)
+        => WithPolicyAsync(() => GetRandomUserNameCoreAsync(length));
+
+    private Task<string> GetRandomUserNameCoreAsync(int length)
     {
         var allowedUserNameCharacters = Options.User.AllowedUserNameCharacters;
         if (string.IsNullOrWhiteSpace(allowedUserNameCharacters))
@@ -253,7 +262,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         return Task.FromResult(randomUserName);
     }
 
-    public virtual async Task<RamshaResult<string>> GetUserNameFromEmailAsync(string email)
+    public virtual Task<RamshaResult<string>> GetUserNameFromEmailAsync(string email)
+        => WithPolicyAsync(() => GetUserNameFromEmailCoreAsync(email));
+
+    private async Task<RamshaResult<string>> GetUserNameFromEmailCoreAsync(string email)
     {
         const int maxTryCount = 20;
         var tryCount = 0;
