@@ -41,7 +41,9 @@ internal static class IdentityServiceRegistration
         // Always retain the original generic implementation. Facade base calls
         // use a separate keyed binding, never the selected public contract (which
         // would recurse into the facade itself).
-        services.AddRamshaService(backend.ImplementationType);
+        // Use the explicit two-argument overload (TryAdd), preserving an existing
+        // concrete registration just like the original application registration.
+        services.AddRamshaService(backend.ImplementationType, customServiceInterface: null);
         services.AddKeyedTransient(backend.InterfaceType, key,
             (provider, _) => provider.GetRequiredService(backend.ImplementationType));
         services.AddRamshaService(selected, backend.InterfaceType);
@@ -55,11 +57,13 @@ internal static class IdentityServiceRegistration
 
 /// <summary>Checks construction in the real startup scope, without calling CRUD,
 /// creating a second container, or making database queries itself.</summary>
-internal sealed class IdentityServiceValidationContributor(IdentityServiceBindings bindings) : IInitHookContributor
+internal sealed class IdentityServiceValidationContributor(IdentityServiceBindings? bindings = null) : IInitHookContributor
 {
     public Task OnInitialize(InitContext context)
     {
-        foreach (var binding in bindings.Items)
+        // Ramsha discovers init-contributor types across loaded assemblies,
+        // including hosts which have not enabled Identity at all.
+        foreach (var binding in bindings?.Items ?? [])
         {
             try
             {

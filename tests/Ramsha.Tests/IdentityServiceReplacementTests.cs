@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Controllers;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using Moq;
@@ -26,8 +27,11 @@ public class IdentityServiceReplacementTests
     public async Task Builder_replacements_reach_real_generic_controllers_and_default_aliases()
     {
         using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
+        {
+            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
             services.AddRamsha(r => r.AddIdentity(identity => identity
-                .ReplaceUserService<ConsumerUsers>().ReplaceRoleService<ConsumerRoles>()))).Configure(app =>
+                .ReplaceUserService<ConsumerUsers>().ReplaceRoleService<ConsumerRoles>()));
+        }).Configure(app =>
         {
             app.UseRouting(); app.UseEndpoints(endpoints => endpoints.MapControllers());
         }));
@@ -54,12 +58,15 @@ public class IdentityServiceReplacementTests
     [Fact]
     public async Task Base_calls_use_original_generic_backend_not_the_replacement_again()
     {
-        var services = Services(o => o.ReplaceUserService<DelegatingUsers>().ReplaceRoleService<DelegatingRoles>());
+        var services = new ServiceCollection();
         services.AddSingleton(new CallCounter());
-        // Replace just the original concrete implementations with deterministic
-        // backends. Keep the framework's keyed registration/facade wiring intact.
+        // Existing concrete registrations must retain the original TryAdd
+        // behavior; don't override them while wiring the facade's backend.
         services.AddSingleton<UserBackend>(new LegacyUsers());
         services.AddSingleton<RoleBackend>(new LegacyRoles());
+        services.PrepareOptions<RamshaIdentityServiceOptions>(o => o
+            .ReplaceUserService<DelegatingUsers>().ReplaceRoleService<DelegatingRoles>());
+        services.AddRamshaIdentityApplicationServices();
         using var root = services.BuildServiceProvider();
         using var scope = root.CreateScope();
         var user = await scope.ServiceProvider.GetRequiredService<UserContract>().Get(Guid.NewGuid());
@@ -108,6 +115,8 @@ public class IdentityServiceReplacementTests
     public async Task Custom_DTOs_and_key_bind_to_matching_generic_controllers_without_default_aliases()
     {
         using var server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
+        {
+            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
             services.AddRamsha(r => r.AddIdentity(o => o.ReplaceUserService<StringUsers>().ReplaceRoleService<StringRoles>())
                 .PrepareOptions<RamshaTypeReplacementOptions>(o =>
                 {
@@ -116,7 +125,8 @@ public class IdentityServiceReplacementTests
                     o.ReplaceBase<CreateRamshaIdentityUserDto, CustomCreateUser>();
                     o.ReplaceBase<UpdateRamshaIdentityUserDto, CustomUpdateUser>();
                     o.ReplaceBase<RamshaIdentityRoleDto, CustomRoleDto>();
-                }))).Configure(app =>
+                }));
+        }).Configure(app =>
         {
             app.UseRouting(); app.UseEndpoints(endpoints => endpoints.MapControllers());
         }));
@@ -196,6 +206,49 @@ public class IdentityServiceReplacementTests
         Assert.Equal(15, backend.Invocations.Count);
         Assert.All(backend.Invocations.GroupBy(i => i.Method.Name), group => Assert.Single(group));
     }
+
+    [Fact]
+    public async Task Generic_facade_forwards_every_role_operation()
+    {
+        var backend = new Mock<RoleContract>();
+        backend.SetReturnsDefault(Task.FromResult<IRamshaResult>(RamshaResults.Success()));
+        backend.SetReturnsDefault(Task.FromResult<RamshaResult<RamshaIdentityRoleDto>>(new RamshaIdentityRoleDto()));
+        backend.SetReturnsDefault(Task.FromResult<RamshaResult<List<RamshaIdentityRoleDto>>>(new List<RamshaIdentityRoleDto>()));
+        backend.SetReturnsDefault(Task.FromResult<RamshaResult<string>>("created"));
+        var services = Services(o => o.ReplaceRoleService<RamshaIdentityRoleService>());
+        var key = services.Last(d => d.ServiceType == typeof(RoleContract) && d.IsKeyedService).ServiceKey;
+        services.AddKeyedSingleton<RoleContract>(key, backend.Object);
+        using var root = services.BuildServiceProvider();
+        var facade = root.GetRequiredService<RoleContract>();
+        var id = Guid.NewGuid();
+        await facade.Get(id); await facade.GetList(id); await facade.Create(new());
+        await facade.Update(id, new()); await facade.Delete(id);
+        Assert.Equal(5, backend.Invocations.Count);
+        Assert.All(backend.Invocations.GroupBy(i => i.Method.Name), group => Assert.Single(group));
+    }
+
+    [Fact]
+    public void Role_contract_mismatch_also_reports_configured_key_type()
+    {
+        var services = new ServiceCollection();
+        services.PrepareOptions<RamshaTypeReplacementOptions>(o => o.ReplaceIdentityEntities<StringUser, StringRole, string>());
+        services.PrepareOptions<RamshaIdentityServiceOptions>(o => o.ReplaceRoleService<ConsumerRoles>());
+        var error = Assert.Throws<RamshaException>(() => services.AddRamshaIdentityApplicationServices());
+        Assert.Contains(nameof(ConsumerRoles), error.Message);
+        Assert.Contains("System.String", error.Message);
+    }
+
+    [Fact]
+    public async Task Loading_Identity_assembly_does_not_require_Identity_services_in_unrelated_hosts()
+    {
+        var builder = WebApplication.CreateBuilder(new WebApplicationOptions { EnvironmentName = "Development" });
+        builder.Services.AddRamsha(r => r.AddModule<UnrelatedModule>());
+        await using var app = builder.Build(); // ValidateOnBuild also checks discovered hook constructors.
+        Assert.DoesNotContain(app.Services.GetRequiredService<IOptions<RamshaHooksOptions>>().Value.InitHookContributors,
+            t => t.Name == "IdentityServiceValidationContributor");
+    }
+
+    public sealed class UnrelatedModule : RamshaModule { }
 
     private static ServiceCollection Services(Action<RamshaIdentityServiceOptions> configure)
     {
