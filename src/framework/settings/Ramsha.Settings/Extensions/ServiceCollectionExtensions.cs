@@ -16,6 +16,7 @@ public static class ServiceCollectionExtensions
         services.AddSingleton<NoneSettingStore>();
         services.TryAddTransient<ISettingStore>(p => p.GetRequiredService<NoneSettingStore>());
 
+        services.TryAddTransient<ISettingOptionsService, SettingOptionsService>();
         services.AddTransient<ISettingResolver, SettingResolver>();
         services.TryAddTransient<IClientSettingsReader, ClientSettingsReader>();
         services.TryAddTransient<ISettingGroupReader, SettingGroupReader>();
@@ -55,4 +56,21 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+    /// <summary>Registers a scoped runtime/DB source; definitions reference its concrete type.</summary>
+    public static IServiceCollection AddSettingOptionsProvider<TProvider>(this IServiceCollection services)
+        where TProvider : class, ISettingOptionsProvider
+    {
+        services.TryAddScoped<TProvider>();
+        return services;
+    }
+
+    /// <summary>Maps a Contracts-owned source abstraction to its scoped implementation.</summary>
+    public static IServiceCollection AddSettingOptionsProvider<TSource, TProvider>(this IServiceCollection services)
+        where TSource : class, ISettingOptionsProvider
+        where TProvider : class, TSource
+    {
+        services.TryAddScoped<TSource, TProvider>();
+        return services;
+    }
+
 }

@@ -77,6 +77,12 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         var scope = Scope(providerName, providerKey);
         var definition = await Definition(settingName, providerName);
+        if (definition.Options is not null)
+        {
+            var value = jsonSettingValue is null || jsonSettingValue.Trim() == "null" ? null : SettingValues.Parse(jsonSettingValue, definition);
+            await (serviceProvider.GetService<ISettingOptionsService>() ?? new SettingOptionsService(serviceProvider))
+                .ValidateAsync(definition, value, providerName, scope.Key);
+        }
         await scope.Resolver.SetAsync(definition, jsonSettingValue, scope.Key, replaceExist);
     }
 
@@ -84,6 +90,6 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         var definition = await Definition(settingName, providerName);
         SettingValues.CheckType<T>(definition);
-        await SetAsync(settingName, JsonSerializer.Serialize(settingValue, definition.ValueType), providerName, providerKey, replaceExist);
+        await SetAsync(settingName, SettingValues.Serialize(settingValue, definition), providerName, providerKey, replaceExist);
     }
 }

@@ -20,6 +20,57 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     private ISettingManagementAuthorizer Access => services.GetService<ISettingManagementAuthorizer>()
         ?? new SettingManagementAuthorizer(principal, currentUser, authorization);
 
+    private ISettingOptionsService OptionService => services.GetService<ISettingOptionsService>() ?? new SettingOptionsService(services);
+
+    private SettingOptionDto OptionDto(SettingOption option)
+        => new((System.Text.Json.JsonElement)option.Value,
+            option.LocalizableDisplayName?.Localize(services) ?? option.DisplayName ?? option.Value.ToString()!,
+            option.LocalizableDescription?.Localize(services) ?? option.Description,
+            option.Order, option.IsEnabled, option.IsStale);
+
+    private async Task<SettingDefinitionDto> DefinitionDto(SettingDefinition d, string providerName, string providerKey)
+    {
+        SettingOptionsDto? metadata = null;
+        if (d.Options is { } options)
+        {
+            var loaded = options.Source == SettingOptionsSource.Static || options.InlineLimit > 0;
+            var page = !loaded ? new SettingOptionsPage([], true)
+                : options.Source == SettingOptionsSource.Static
+                    ? new SettingOptionsPage(SettingOptionRules.Normalize(d, options.Items))
+                    : await OptionService.GetAsync(d, providerName, providerKey, new(Take: options.InlineLimit));
+            metadata = new(options.SelectionMode.ToString(), options.Source.ToString(), options.SourceKey,
+                options.AllowEmpty, page.Items.Select(OptionDto).ToArray(), loaded, page.HasMore);
+        }
+        return new(d.Name, d.GroupName, d.ValueType.FullName ?? d.ValueType.Name,
+            d.IsEncrypted ? null : SettingValues.ForTransport(d.DefaultValue, d),
+            d.LocalizableDescription?.Localize(services) ?? d.Description,
+            d.IsEncrypted, d.IsVisibleToClients, d.IsUserEditable, d.Providers.ToArray())
+        {
+            DisplayName = d.LocalizableDisplayName?.Localize(services) ?? d.DisplayName,
+            Options = metadata
+        };
+    }
+
+    public async Task<SettingOptionsPageDto> GetOptionsAsync(string settingName, string providerName, string? providerKey,
+        string? search = null, int skip = 0, int take = 50, CancellationToken cancellationToken = default)
+    {
+        var scope = await Scope(providerName, providerKey);
+        var definition = await Definition(settingName, providerName, scope.Admin);
+        await ItemAccess(definition, providerName, scope.Key, SettingManagementOperation.Read);
+        var page = await OptionService.GetAsync(definition, providerName, scope.Key, new(search, skip, take), cancellationToken);
+        return new(page.Items.Select(OptionDto).ToArray(), page.HasMore);
+    }
+
+    public async Task<IReadOnlyList<SettingOptionDto>> LookupOptionsAsync(string settingName, string providerName,
+        string? providerKey, IReadOnlyList<System.Text.Json.JsonElement> values, CancellationToken cancellationToken = default)
+    {
+        var scope = await Scope(providerName, providerKey);
+        var definition = await Definition(settingName, providerName, scope.Admin);
+        await ItemAccess(definition, providerName, scope.Key, SettingManagementOperation.Read);
+        return (await OptionService.LookupAsync(definition, providerName, scope.Key, values, cancellationToken))
+            .Select(OptionDto).ToArray();
+    }
+
     private async Task<(bool Admin, string Key, ISettingManagerResolver Resolver)> Scope(string provider, string? key,
         SettingManagementOperation operation = SettingManagementOperation.Read, string? groupName = null)
     {
@@ -118,7 +169,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
                 hasOverride = definition.IsEncrypted
                     ? await scope.Resolver.HasValueAsync(definition, scope.Key) : stored is not null;
             }
-            result.Add(new(definition.Name, definition.IsEncrypted ? null : stored ?? definition.DefaultValue)
+            result.Add(new(definition.Name, definition.IsEncrypted ? null : SettingValues.ForTransport(stored ?? definition.DefaultValue, definition))
             {
                 IsSecret = definition.IsEncrypted, GroupName = definition.GroupName, HasOverride = hasOverride
             });
@@ -153,11 +204,10 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         var scope = await Scope(providerName, providerKey, groupName: groupName);
         await RequireGroup(groupName);
         var selected = includeChildren ? await definitions.GetByGroupAsync(groupName, true) : await definitions.GetByGroupAsync(groupName);
-        return (await Readable(selected, providerName, scope.Key, scope.Admin))
-            .Select(d => new SettingDefinitionDto(d.Name, d.GroupName, d.ValueType.FullName ?? d.ValueType.Name,
-                d.IsEncrypted ? null : d.DefaultValue, d.LocalizableDescription?.Localize(services) ?? d.Description, d.IsEncrypted, d.IsVisibleToClients,
-                d.IsUserEditable, d.Providers.ToArray())
-            { DisplayName = d.LocalizableDisplayName?.Localize(services) ?? d.DisplayName }).ToList();
+        var result = new List<SettingDefinitionDto>();
+        foreach (var definition in await Readable(selected, providerName, scope.Key, scope.Admin))
+            result.Add(await DefinitionDto(definition, providerName, scope.Key));
+        return result;
     }
 
     public async Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey)
@@ -166,7 +216,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         var definition = await Definition(settingName, providerName, scope.Admin);
         await ItemAccess(definition, providerName, scope.Key, SettingManagementOperation.Read);
         // Secrets are write-only at the application boundary, even for administrators.
-        return definition.IsEncrypted ? null : await manager.GetValueAsync(settingName, providerName, scope.Key);
+        return definition.IsEncrypted ? null : SettingValues.ForTransport(await manager.GetValueAsync(settingName, providerName, scope.Key), definition);
     }
 
     public async Task SetAsync(string settingName, SetSettingInfo dto)
@@ -224,11 +274,8 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
                 try { await ItemAccess(d, providerName, scope.Key, op); return true; }
                 catch (RamshaErrorException error) when ((int)error.Status == 403) { return false; }
             }
-            var dto = new SettingDefinitionDto(d.Name, d.GroupName, d.ValueType.FullName ?? d.ValueType.Name,
-                d.IsEncrypted ? null : d.DefaultValue, d.LocalizableDescription?.Localize(services) ?? d.Description,
-                d.IsEncrypted, d.IsVisibleToClients, d.IsUserEditable, d.Providers.ToArray())
-                { DisplayName = d.LocalizableDisplayName?.Localize(services) ?? d.DisplayName };
-            items.Add(new(dto, d.IsEncrypted ? null : stored, present,
+            var dto = await DefinitionDto(d, providerName, scope.Key);
+            items.Add(new(dto, d.IsEncrypted ? null : SettingValues.ForTransport(stored, d), present,
                 await Can(SettingManagementOperation.Write), present && await Can(SettingManagementOperation.Reset)));
         }
         var catalog = await definitions.GetGroupsAsync();

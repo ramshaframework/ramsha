@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddRamshaDomainManager<ISettingManager, SettingManager>();
 
+        services.TryAddTransient<ISettingOptionsService, SettingOptionsService>();
         services.AddTransient<ISettingManagerStore, SettingManagerStore>();
         services.AddTransient<GlobalSettingValueResolver>();
         services.AddTransient<UserSettingValueResolver>();

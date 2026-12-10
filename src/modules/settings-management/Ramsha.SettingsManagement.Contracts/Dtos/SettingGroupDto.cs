@@ -13,4 +13,5 @@ public record SettingDefinitionDto(
     bool IsSecret, bool IsVisibleToClients, bool IsUserEditable, IReadOnlyList<string> Providers)
 {
     public string? DisplayName { get; init; }
+    public SettingOptionsDto? Options { get; init; }
 }

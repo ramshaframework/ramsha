@@ -38,7 +38,7 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Tests;
 
-public sealed class SettingsTests
+public sealed partial class SettingsTests
 {
     [Fact]
     public void Protection_is_owned_by_the_AspNetCore_layer_not_domain_api_or_persistence()
@@ -839,7 +839,7 @@ public sealed class SettingsTests
             SettingDefinition.Create<string>("Secret"), SettingDefinition.Create("Static", "static")];
         public ISettingManager Manager => Services.GetRequiredService<ISettingManager>();
         public ISettingManagerStore Store => Services.GetRequiredService<ISettingManagerStore>();
-        public Database(Dictionary<string, string?>? configuration = null, DbCommandInterceptor? interceptor = null, ISettingManagementAuthorizer? authorizer = null)
+        public Database(Dictionary<string, string?>? configuration = null, DbCommandInterceptor? interceptor = null, ISettingManagementAuthorizer? authorizer = null, Action<IServiceCollection>? configure = null)
         {
             this.interceptor = interceptor;
             connection.Open();
@@ -889,6 +889,7 @@ public sealed class SettingsTests
             });
             services.AddTransient<IDbContextProvider<ISettingsManagementDbContext>, ContextProvider>();
             services.AddTransient<ISettingRepository>(sp => new EFSettingRepository { ServiceProvider = sp });
+            configure?.Invoke(services);
             Services = services.BuildServiceProvider();
             using var context = Open(); context.Database.EnsureCreated();
         }

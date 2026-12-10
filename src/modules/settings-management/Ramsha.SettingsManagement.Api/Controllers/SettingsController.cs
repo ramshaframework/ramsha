@@ -42,6 +42,17 @@ public class SettingsController(ISettingsService service) : RamshaApiController
     public Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey, bool includeChildren = false)
         => service.GetDefinitionsAsync(groupName, providerName, providerKey, includeChildren);
 
+    [HttpGet("{settingName}/options")]
+    public Task<SettingOptionsPageDto> GetOptionsAsync(string settingName, string providerName, string? providerKey,
+        string? search = null, int skip = 0, int take = 50, CancellationToken cancellationToken = default)
+        => service.GetOptionsAsync(settingName, providerName, providerKey, search, skip, take, cancellationToken);
+
+    // Read-only batch lookup; POST keeps potentially large selected-ID arrays out of the URL.
+    [HttpPost("{settingName}/options/lookup")]
+    public Task<IReadOnlyList<SettingOptionDto>> LookupOptionsAsync(string settingName, [FromQuery] string providerName,
+        [FromQuery] string? providerKey, [FromBody] System.Text.Json.JsonElement[] values, CancellationToken cancellationToken = default)
+        => service.LookupOptionsAsync(settingName, providerName, providerKey, values, cancellationToken);
+
     [HttpGet("{settingName}")]
     public Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey)
     {

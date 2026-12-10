@@ -416,3 +416,7 @@ The additive provider/editor APIs and replaceable target/item authorization cont
 [settings-management-editor.md](settings-management-editor.md). The no-code consumer handoff for an ERP
 module, Company/Branch integration and administration UX is in [erp-settings-management.md](erp-settings-management.md).
 No Company/Branch providers, bulk writer or new schema is added to framework defaults.
+
+## Option / enum settings
+
+See [Option settings](settings-options.md) for typed Single/Multi definitions, static enums, scoped dynamic sources, validation, and management search/lookup endpoints.

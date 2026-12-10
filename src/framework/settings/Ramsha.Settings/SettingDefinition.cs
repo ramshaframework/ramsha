@@ -17,6 +17,8 @@ public class SettingDefinition
     public bool IsEncrypted { get; set; }
     /// <summary>Allows an authenticated user to manage only their own U override.</summary>
     public bool IsUserEditable { get; set; }
+    /// <summary>Null for ordinary settings; explicit single/multi option metadata otherwise.</summary>
+    public SettingOptionsDefinition? Options { get; set; }
     public List<string> Providers { get; set; } = [];
 
 
