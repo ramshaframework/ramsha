@@ -195,6 +195,35 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
+    public async Task Delegated_manager_is_limited_to_target_scope_held_grants_and_non_self_targets()
+    {
+        await using var database=new WorkspaceDatabase(scoped:true); await database.Initialize(); var services=database.Services;
+        var company=Guid.NewGuid(); var branch=Guid.NewGuid();
+        database.Access.Setup(x=>x.GetCompanyAsync(company,It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationScopeCompanyInfo(company,"A","A",true));
+        database.Access.Setup(x=>x.GetBranchAsync(company,branch,It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationScopeBranchInfo(branch,company,"B","B",true));
+        database.Access.Setup(x=>x.HasScopeAccessAsync(It.IsAny<Guid>(),company,branch,It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var manager=services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync(PermissionWorkspacePermissions.Permissions.Manage,"U",database.ActorId.ToString("D"));
+        await manager.AssignAsync("test:read","U",database.ActorId.ToString("D"));
+        var service=services.GetRequiredService<IPermissionsService>();
+        var key=ScopedPermissionKey.BuildUserCompanyBranch(database.OtherId,company,branch);
+        Assert.True((await service.AssignAsync("test:read","UCB",key)).Succeeded);
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>service.AssignAsync("test:unheld","UCB",key));
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>service.AssignAsync("test:read","UCB",ScopedPermissionKey.BuildUserCompanyBranch(database.ActorId,company,branch)));
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>service.AssignAsync("test:read","U",database.OtherId.ToString("D")));
+        var principal=new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,database.OtherId.ToString("D"))],"test"));
+        var current=services.GetRequiredService<ICurrentOrganization>(); var checker=services.GetRequiredService<IPermissionChecker>();
+        using(current.Change(company,branch)) Assert.True(await checker.IsAssignedAsync(principal,"test:read"));
+        using(current.Change(company,Guid.NewGuid())) Assert.False(await checker.IsAssignedAsync(principal,"test:read"));
+        using(current.Change(company)) Assert.False(await checker.IsAssignedAsync(principal,"test:read"));
+        // A stale/shared R row must not bypass the delegated assignment ceiling.
+        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name=PermissionWorkspacePermissions.Permissions.ManageGlobal,ProviderName="R",ProviderKey="Elevated"});
+        await services.GetRequiredService<IUnitOfWorkManager>().Current!.SaveChangesAsync();
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>services.GetRequiredService<IScopedRoleAssignmentAuthorizer>().AuthorizeWriteAsync(
+            database.ActorId,database.OtherId,Guid.NewGuid(),"Elevated",company,branch,true));
+    }
+
+    [Fact]
     public async Task Trusted_seeder_is_explicit_idempotent_and_respects_provider_eligibility()
     {
         await using var database = new WorkspaceDatabase(); await database.Initialize();
@@ -221,13 +250,19 @@ public class PermissionWorkspaceTests
         public Guid ActorId { get; } = Guid.NewGuid(); public Guid OtherId { get; } = Guid.NewGuid();
         public ClaimsPrincipal Actor { get; }
         public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
-        public WorkspaceDatabase()
+        public WorkspaceDatabase(bool scoped = false)
         {
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
             var builder = WebApplication.CreateBuilder();
             builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionWorkspaceDbContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
+            if(scoped)
+            {
+                builder.Services.AddScoped<UserCompanyPermissionValueResolver>();
+                builder.Services.AddScoped<UserCompanyBranchPermissionValueResolver>();
+                builder.Services.Configure<RamshaPermissionOptions>(o=>{o.ValueResolvers.TryAdd<UserCompanyPermissionValueResolver>();o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();});
+            }
             var identity = new Mock<IPermissionIdentityDirectory>();
             identity.Setup(x=>x.FindUserAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new PermissionIdentityUser(id,"user",null,false));
             identity.Setup(x=>x.FindEffectiveRoleIdsAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<Guid?>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<Guid>());
