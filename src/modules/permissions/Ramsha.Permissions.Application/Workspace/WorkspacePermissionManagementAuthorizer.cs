@@ -134,9 +134,6 @@ cancellationToken
         Guid actorId,
         CancellationToken cancellationToken = default)
     {
-        await batchPreloader.PreloadAsync(
-            [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
-            cancellationToken);
         // ManageGlobal is defined with provider ["U"] only, so scoped grants can never satisfy it.
         return await grants.AnyAsync(p => p.ProviderName == PermissionProviderNames.User && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName, cancellationToken);
     }
@@ -157,7 +154,7 @@ cancellationToken
                 .ToArray();
             return new ActorPermissionCapabilities(actorId, false, true, true, all);
         }
-        var canReadGlobal = await HasDirectGlobalReadAsync(actor, actorId, cancellationToken);
+        var canReadGlobal = await HasDirectGlobalReadAsync(actorId, cancellationToken);
         var canManageCompany = false;
         var canManageBranch = false;
         var canReadScoped = canReadGlobal;
@@ -347,7 +344,7 @@ cancellationToken);
                 }
                 else
                 {
-                    if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actor, actorId, cancellationToken))
+                    if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actorId, cancellationToken))
                         throw Forbidden("You do not have permission to read global user (U) grants.");
                 }
                 return;
@@ -388,7 +385,7 @@ cancellationToken);
                 }
                 else
                 {
-                    if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actor, actorId, cancellationToken))
+                    if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actorId, cancellationToken))
                         throw Forbidden("You do not have permission to read shared role (R) grants.");
                 }
                 return;
@@ -453,13 +450,9 @@ cancellationToken);
     }
 
     private async Task<bool> HasDirectGlobalReadAsync(
-        ClaimsPrincipal actor,
         Guid actorId,
         CancellationToken cancellationToken)
     {
-        await batchPreloader.PreloadAsync(
-            [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
-            cancellationToken);
         var key = ScopedPermissionKey.BuildUser(actorId);
         return await grants.AnyAsync(p => p.ProviderName == "U" && p.ProviderKey == key &&
             (p.Name == options.Value.PermissionName || p.Name == options.Value.ManagePermissionName), cancellationToken);

@@ -1,3 +1,7 @@
+using Microsoft.Extensions.Options;
+using Moq;
+using Ramsha.Common.Domain;
+using Ramsha.Security.Claims;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.Extensions.DependencyInjection;
@@ -38,6 +42,39 @@ public class ModuleBoundaryTests
         Assert.Same(typeof(OrganizationPermissionsModule).Assembly, typeof(UserCompanyBranchPermissionValueResolver).Assembly);
         Assert.DoesNotContain(typeof(PermissionOrganizationManagementAuthorizer).GetConstructors().Single().GetParameters(),
             p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
+    }
+
+    [Fact]
+    public async Task Organization_adapter_accepts_contract_replacement_and_restores_the_callers_scope()
+    {
+        var actorId = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        var workspace = new Mock<IScopedRoleAssignmentAuthorizer>(MockBehavior.Strict);
+        workspace.Setup(x => x.GetCurrentActorAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new ScopedRoleAssignmentActor(actorId, "actor"));
+        workspace.Setup(x => x.EvaluateCapabilitiesAsync(actorId, It.IsAny<CancellationToken>())).ReturnsAsync(new ScopedRoleAssignmentCapabilities(false, true));
+        workspace.Setup(x => x.CanReadScopeAsync(actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var principal = new Mock<IPrincipalAccessor>();
+        var actor = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actorId.ToString("D"))], "test"));
+        principal.SetupGet(x => x.Principal).Returns(actor);
+        var access = new Mock<IOrganizationScopeAccessValidator>();
+        access.Setup(x => x.HasScopeAccessAsync(actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var checker = new Mock<IPermissionChecker>(); var current = new CurrentOrganization();
+        var options = new PermissionWorkspaceOptions { PermissionName = "custom:permissions" };
+        checker.Setup(x => x.IsAssignedAsync(actor, options.ManageRoleAssignmentsPermissionName)).Returns(() =>
+        {
+            Assert.Equal(company, current.CompanyId); Assert.Equal(branch, current.BranchId);
+            return Task.FromResult(true);
+        });
+        var adapter = new PermissionOrganizationManagementAuthorizer(workspace.Object, principal.Object, checker.Object, current, access.Object, Options.Create(options));
+        using (current.Change(Guid.NewGuid()))
+        {
+            var original = current.CompanyId;
+            await adapter.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Manage, company, branch);
+            Assert.Equal(original, current.CompanyId); Assert.Null(current.BranchId);
+        }
+        await adapter.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, company, branch);
+        await Assert.ThrowsAsync<RamshaErrorException>(() => adapter.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Manage, company, Guid.NewGuid()));
+        await Assert.ThrowsAsync<RamshaErrorException>(() => adapter.AuthorizeAsync(OrganizationPermissions.Access.ManageGlobal));
+        workspace.Verify(x => x.GetCurrentActorAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
     }
 
     [Fact]

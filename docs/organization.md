@@ -243,3 +243,16 @@ ERP-specific Department entities, mappings, services, permissions and onboarding
 handlers remain in those two ERP projects. Reuse framework memberships, scope,
 interceptors and APIs; do not duplicate Company/Branch or consumer-side scope
 adapters in Identity.
+
+
+### Module responsibility boundaries
+
+- Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
+- Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses `IOrganizationRoleDirectory`, not Identity managers; the existing public namespace is retained for source compatibility.
+- `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for active, unexpired role links and company-wide/exact-branch scope matching. It does not confer access: callers still validate active users and membership before querying.
+- Organization.Identity supplies the Identity directory, enables the assignment service/controller and replaces runtime R keys. Loading Organization alone still does not activate scoped Identity roles or their API.
+- Permissions owns grants and management/audit behavior. Permissions.Organization is the optional composition boundary for UC/UCB resolvers, Identity directory projection, role lifecycle grant maintenance and delegation policy. The resolvers keep their existing public names but no longer live in the base Permissions.Application assembly.
+- Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
+- The base Permissions module no longer registers workspace evaluation caches or its identity directory default merely to satisfy type discovery. Only workspace activation registers them; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.
+
+Public routes, DTOs, grant keys and database mappings are unchanged. There are no migrations, UserRole conversions or new projects in this refactoring.

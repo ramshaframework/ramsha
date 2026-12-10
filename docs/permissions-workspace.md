@@ -35,7 +35,7 @@ required by the Organization adapter; custom/non-Identity systems can implement
 | `EffectivePermissionsService`, target resolver, audit service | Permissions.Application |
 | audited canonical-service decorator, grant lifecycle maintenance, explicit admin-grant seeder | Permissions.Application |
 | target-aware management authorizer (formerly `ErpPermissionManagementAuthorizer`) | Permissions.Application |
-| UC/UCB resolvers (enabled by Organization composition only) | Permissions.Application |
+| UC/UCB resolvers (enabled by Organization composition only) | Permissions.Organization |
 | effective/target/audit workspace endpoints | Permissions.Api |
 | Identity directory adapter, role-manager lifecycle integration, scoped assignment delegation/audit bridge | Permissions.Organization |
 | company/branch memberships, scoped assignment relation and R runtime role keys | Organization / Organization.Identity |
