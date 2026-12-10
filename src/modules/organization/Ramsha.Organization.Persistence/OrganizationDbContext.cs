@@ -77,6 +77,11 @@ public static class OrganizationModelBuilderExtensions
             e.Property(x => x.ScopeKey).HasMaxLength(36).IsRequired();
             e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId, x.ScopeKey }).IsUnique();
             e.HasIndex(x => new { x.UserId, x.CompanyId, x.BranchId });
+            // UTC ticks support indexed expiry comparisons on SQLite as well as
+            // SQL Server/PostgreSQL; DateTimeOffset ordering is not portable.
+            e.Property(x => x.ExpiresAtUtc).HasConversion(
+                value => value.HasValue ? value.Value.UtcTicks : (long?)null,
+                value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => new { x.CompanyId, x.BranchId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });

@@ -18,7 +18,7 @@ using Ramsha.Security.Claims;
 
 namespace Ramsha.Tests;
 
-public class OrganizationTests
+public partial class OrganizationTests
 {
     [Fact]
     public async Task Ambient_scope_is_nested_idempotent_and_isolated_between_async_flows()

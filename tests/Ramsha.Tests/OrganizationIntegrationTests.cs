@@ -1,0 +1,170 @@
+using System.Linq.Expressions;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
+using Ramsha.Authorization;
+using Ramsha.Common.Domain;
+using Ramsha.EntityFrameworkCore;
+using Ramsha.Identity;
+using Ramsha.Organization.Api;
+using Ramsha.Organization.Application;
+using Ramsha.Organization.Contracts;
+using Ramsha.Organization.Domain;
+using Ramsha.Organization.Identity;
+using Ramsha.Organization.Persistence;
+using Ramsha.UnitOfWork.Abstractions;
+
+namespace Ramsha.Tests;
+
+public partial class OrganizationTests
+{
+    [Fact]
+    public async Task Enabling_Organization_registers_services_definitions_controllers_but_not_Identity_roles()
+    {
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganization());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
+        Assert.IsType<OrganizationService>(sp.GetRequiredService<IOrganizationService>());
+        Assert.IsType<OrganizationScopeAccessValidator>(sp.GetRequiredService<IOrganizationScopeAccessValidator>());
+        Assert.True(sp.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
+        Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.Null(sp.GetService<IOrganizationRoleAssignmentService>());
+        var permission = await sp.GetRequiredService<IPermissionDefinitionStore>().GetPermissionAsync(OrganizationPermissions.Access.ManageGlobal);
+        Assert.NotNull(permission); Assert.Equal(new[] { "U" }, permission.Providers);
+        Assert.Contains(sp.GetRequiredService<ApplicationPartManager>().ApplicationParts, x => x.Name == typeof(CompaniesController).Assembly.GetName().Name);
+    }
+
+    [Fact]
+    public async Task Explicit_Identity_adapter_registers_scoped_roles_and_existing_user_lookup()
+    {
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
+        Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.IsAssignableFrom<IOrganizationRoleDirectory>(sp.GetRequiredService<IUserExistenceChecker>());
+        Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
+    }
+
+    // Live in-memory query doubles honor the actual repository predicates and
+    // reflect changes immediately, unlike canned positive membership responses.
+    private static Mock<IRepository<T>> ReadRepository<T>(List<T> rows) where T : class, IEntity
+    {
+        var repository = new Mock<IRepository<T>>();
+        repository.Setup(x => x.AnyAsync(It.IsAny<Expression<Func<T, bool>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<T, bool>> predicate, CancellationToken _) => Task.FromResult(rows.Any(predicate.Compile())));
+        repository.Setup(x => x.ReadOnlyAsync(It.IsAny<Expression<Func<T, bool>>>(), It.IsAny<IEnumerable<Expression<Func<T, object>>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<T, bool>> predicate, IEnumerable<Expression<Func<T, object>>>? _, CancellationToken __) => Task.FromResult(rows.FirstOrDefault(predicate.Compile())));
+        repository.Setup(x => x.ReadOnlyListAsync(It.IsAny<Expression<Func<T, bool>>>(), It.IsAny<IEnumerable<Expression<Func<T, object>>>>(), It.IsAny<CancellationToken>()))
+            .Returns((Expression<Func<T, bool>> predicate, IEnumerable<Expression<Func<T, object>>>? _, CancellationToken __) => Task.FromResult<IReadOnlyList<T>>(rows.Where(predicate.Compile()).ToArray()));
+        return repository;
+    }
+
+    [Fact]
+    public async Task Live_membership_distinguishes_company_membership_from_all_branches_and_revocation()
+    {
+        var user = Guid.NewGuid(); var company = new Company("a", "A"); var other = new Company("b", "B");
+        var branch = new Branch(company.Id, "1", "One"); var second = new Branch(company.Id, "2", "Two"); var foreign = new Branch(other.Id, "3", "Three");
+        var members = new List<UserCompanyAccess> { new(user, company.Id, BranchAccessMode.SelectedBranches) };
+        var branches = new List<UserBranchAccess> { new(user, company.Id, branch.Id) }; var global = new List<GlobalOrganizationAccess>();
+        var access = new OrganizationScopeAccessValidator(ReadRepository(new List<Company> { company, other }).Object,
+            ReadRepository(new List<Branch> { branch, second, foreign }).Object, ReadRepository(global).Object,
+            ReadRepository(members).Object, ReadRepository(branches).Object);
+        Assert.True(await access.HasScopeAccessAsync(user, company.Id, null));
+        Assert.False(await access.HasAllBranchesAccessAsync(user, company.Id));
+        Assert.True(await access.HasScopeAccessAsync(user, company.Id, branch.Id));
+        Assert.False(await access.HasScopeAccessAsync(user, company.Id, second.Id));
+        Assert.False(await access.HasScopeAccessAsync(user, company.Id, foreign.Id));
+        Assert.Single(await access.GetAccessibleCompaniesAsync(user)); Assert.Single(await access.GetAccessibleBranchesAsync(user, company.Id));
+        branches.Clear(); Assert.False(await access.HasScopeAccessAsync(user, company.Id, branch.Id));
+        members[0].ChangeBranchAccessMode(BranchAccessMode.AllBranches);
+        Assert.True(await access.HasAllBranchesAccessAsync(user, company.Id)); Assert.Equal(2, (await access.GetAccessibleBranchesAsync(user, company.Id)).Count);
+        members.Clear(); Assert.False(await access.HasAllBranchesAccessAsync(user, company.Id));
+        global.Add(new(user)); Assert.True(await access.HasAllBranchesAccessAsync(user, company.Id));
+        branch.SetActive(false); Assert.False(await access.HasScopeAccessAsync(user, company.Id, branch.Id));
+        company.SetActive(false); Assert.False(await access.HasScopeAccessAsync(user, company.Id, second.Id));
+    }
+
+    [Fact]
+    public async Task Scoped_role_keys_are_live_names_and_exact_scope_with_expiry_and_lockout()
+    {
+        var current = new CurrentOrganization(); var company = Guid.NewGuid(); var branch = Guid.NewGuid(); var userId = Guid.NewGuid();
+        var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid(); var otherRole = Guid.NewGuid();
+        var rows = new List<OrganizationRoleAssignment>
+        {
+            new(userId, companyRole, company), new(userId, branchRole, company, branch),
+            new(userId, otherRole, company, Guid.NewGuid()),
+            new(userId, Guid.NewGuid(), company, null, DateTimeOffset.UtcNow.AddDays(-1)),
+            new(userId, Guid.NewGuid(), Guid.NewGuid())
+        };
+        var identity = new Mock<IOrganizationRoleDirectory>(); var access = new Mock<IOrganizationScopeAccessValidator>();
+        identity.Setup(x => x.IsActiveUserAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var name = "Manager";
+        identity.Setup(x => x.FindRoleAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync(() => new OrganizationRoleInfo(companyRole, name));
+        identity.Setup(x => x.FindRoleAsync(branchRole, It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationRoleInfo(branchRole, "Clerk"));
+        access.Setup(x => x.HasScopeAccessAsync(userId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        access.Setup(x => x.HasAllBranchesAccessAsync(userId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, ReadRepository(rows).Object);
+        var user = User(userId);
+        using (current.Change(company)) Assert.Equal(new[] { "Manager" }, await provider.GetRoleKeysAsync(user));
+        using (current.Change(company,branch))
+        {
+            Assert.Equal(new[] { "Clerk", "Manager" }, (await provider.GetRoleKeysAsync(user)).OrderBy(x => x));
+            name = "Renamed"; Assert.Contains("Renamed", await provider.GetRoleKeysAsync(user));
+            rows[1].Update(false, null); Assert.Equal(new[] { "Renamed" }, await provider.GetRoleKeysAsync(user));
+            identity.Setup(x => x.FindRoleAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync((OrganizationRoleInfo?)null);
+            Assert.Empty(await provider.GetRoleKeysAsync(user));
+            identity.Setup(x => x.IsActiveUserAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            Assert.Empty(await provider.GetRoleKeysAsync(user));
+        }
+    }
+
+    private sealed class MutationProbe(IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
+        : OrganizationApplicationServiceBase(Mock.Of<IOrganizationManagementAuthorizer>(), work, revisions)
+    {
+        public Task<bool> Run(Guid user, bool fail = false) => Mutate(() => fail
+            ? Task.FromException<bool>(new InvalidOperationException("mutation failed")) : Task.FromResult(true), CancellationToken.None, user);
+    }
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task Revisions_wait_for_real_completion_and_never_run_on_failure_or_rollback(bool fail, bool rollback)
+    {
+        using var services = new ServiceCollection().AddScoped<Ramsha.UnitOfWork.UnitOfWork>()
+            .AddSingleton<ICurrentUnitOfWork, Ramsha.UnitOfWork.CurrentUnitOfWork>()
+            .AddScoped<IUnitOfWorkManager, Ramsha.UnitOfWork.UnitOfWorkManager>().BuildServiceProvider();
+        using var scope = services.CreateScope(); var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
+        var revision = new Mock<IPermissionRevisionInvalidator>();
+        using var parent = work.Begin(new UnitOfWorkOptions { IsTransactional = true });
+        var probe = new MutationProbe(work, revision.Object); var user = Guid.NewGuid();
+        if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => probe.Run(user, true)); else await probe.Run(user);
+        revision.Verify(x => x.BumpUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        if (rollback) await parent.RollbackAsync();
+        if (fail || rollback) await Assert.ThrowsAsync<InvalidOperationException>(() => parent.CompleteAsync());
+        else await parent.CompleteAsync();
+        revision.Verify(x => x.BumpUserAsync(user, CancellationToken.None), fail || rollback ? Times.Never : Times.Once);
+    }
+
+    [Fact]
+    public async Task Organization_model_enforces_branch_company_and_portable_expiry_queries()
+    {
+        using var store = new Store(false);
+        var services = new ServiceCollection().AddOptions();
+        services.AddSingleton<EFGlobalQueryFilterApplier<OrganizationDbContext>>();
+        using var provider = services.BuildServiceProvider();
+        var options = new DbContextOptionsBuilder<OrganizationDbContext>().UseSqlite(store.Connection).Options;
+        using var db = new OrganizationDbContext(options) { ServiceProvider = provider };
+        // OwnedContext used a different model on this connection; recreate its tables.
+        await db.Database.EnsureDeletedAsync(); await db.Database.EnsureCreatedAsync();
+        var company = new Company("a", "A"); var other = new Company("b", "B"); var branch = new Branch(company.Id, "1", "One");
+        db.AddRange(company, other, branch); await db.SaveChangesAsync();
+        var user = Guid.NewGuid(); var role = Guid.NewGuid();
+        db.Add(new OrganizationRoleAssignment(user, role, company.Id, branch.Id, DateTimeOffset.UtcNow.AddDays(1))); await db.SaveChangesAsync();
+        var now = DateTimeOffset.UtcNow;
+        Assert.Single(await db.OrganizationRoleAssignments.Where(x => x.ExpiresAtUtc > now).ToListAsync());
+        db.Add(new UserCompanyAccess(user, other.Id, BranchAccessMode.SelectedBranches)); await db.SaveChangesAsync();
+        db.Add(new UserBranchAccess(user, other.Id, branch.Id));
+        await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+    }
+}

@@ -31,6 +31,8 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
         // Join ambient UoW when transactional; do not pretend a child Complete commits it.
         // Otherwise own an independent transaction (also works for jobs/direct calls).
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
+        try
+        {
         var result = await action();
         unit.OnCompleted(async () =>
         {
@@ -40,6 +42,14 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
         });
         await unit.CompleteAsync(ct);
         return result;
+        }
+        catch
+        {
+            // A caller may catch the service exception and try to complete its
+            // ambient unit. Never let partial membership changes be committed.
+            if (!unit.IsCompleted) await unit.RollbackAsync(CancellationToken.None);
+            throw;
+        }
     }
     protected static RamshaErrorException Missing(string what) => new((RamshaResultStatus)404, what + " was not found.");
     protected static RamshaErrorException Invalid(string message) => new((RamshaResultStatus)400, message);
