@@ -241,6 +241,49 @@ public sealed partial class SettingsTests
     }
 
     [Fact]
+    public async Task Item_denial_filters_inline_metadata_and_denies_search_lookup_before_source_execution()
+    {
+        var source = new WarehouseOptions { Items = [new("a", "Private label")] };
+        var authorizer = new Mock<ISettingManagementAuthorizer>();
+        authorizer.Setup(x => x.AuthorizeAsync(It.IsAny<SettingManagementResource>()))
+            .Returns((SettingManagementResource resource) => resource.SettingName is not null
+                ? throw new RamshaErrorException((RamshaResultStatus)403, "Denied item")
+                : Task.FromResult(new SettingManagementAccess(true)));
+        using var database = new Database(authorizer: authorizer.Object, configure: services => services.AddSingleton(source));
+        var definition = Choice<string?>("Inventory:Restricted", null, o => o.UseProvider<WarehouseOptions>().LoadInline(1));
+        database.Definitions.Add(definition); database.SignIn("delegated");
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        await Error(403, () => app.GetOptionsAsync(definition.Name, "G", null));
+        await Error(403, () => app.LookupOptionsAsync(definition.Name, "G", null, [JsonSerializer.SerializeToElement("a")]));
+        Assert.Empty(await app.GetDefinitionsAsync("Choices", "G", null));
+        Assert.Empty((await app.GetEditorAsync("G", null, "Choices")).Settings);
+        Assert.Empty(source.Contexts);
+    }
+
+    [Fact]
+    public async Task Dynamic_option_changes_and_company_targets_never_share_an_implicit_catalog_cache()
+    {
+        var source = new WarehouseOptions();
+        source.ScopedItems["a"] = [new("warehouse-a", "A")];
+        source.ScopedItems["b"] = [new("warehouse-b", "B")];
+        var authorizer = new Mock<ISettingManagementAuthorizer>();
+        authorizer.Setup(x => x.AuthorizeAsync(It.IsAny<SettingManagementResource>()))
+            .ReturnsAsync(new SettingManagementAccess(true));
+        using var database = new Database(authorizer: authorizer.Object, configure: services => services.AddSingleton(source));
+        database.Services.GetRequiredService<IOptions<SettingsManagementOptions>>().Value.ManagerResolvers.Add(typeof(ExampleCompanyManagerResolver));
+        var definition = Choice<string?>("Inventory:Scoped", null, o => o.UseProvider<WarehouseOptions>());
+        definition.Providers = ["Company"]; database.Definitions.Add(definition); database.SignIn("admin");
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        Assert.Equal("warehouse-a", Assert.Single((await app.GetOptionsAsync(definition.Name, "Company", "a")).Items).Value.GetString());
+        Assert.Equal("warehouse-b", Assert.Single((await app.GetOptionsAsync(definition.Name, "Company", "b")).Items).Value.GetString());
+        await app.SetAsync(definition.Name, Value("\"warehouse-a\"", "Company", "a"));
+        await Error(400, () => app.SetAsync(definition.Name, Value("\"warehouse-a\"", "Company", "b")));
+        source.ScopedItems["a"] = [new("warehouse-new", "New")];
+        Assert.Equal("warehouse-new", Assert.Single((await app.GetOptionsAsync(definition.Name, "Company", "a")).Items).Value.GetString());
+        await Error(400, () => app.SetAsync(definition.Name, Value("\"warehouse-a\"", "Company", "a")));
+    }
+
+    [Fact]
     public async Task Option_HTTP_routes_support_search_paging_lookup_metadata_and_no_store()
     {
         var source = new WarehouseOptions { Items = [new("a", "Alpha"), new("b", "Beta"), new("c", "Gamma")] };
@@ -313,13 +356,16 @@ public sealed partial class SettingsTests
     public sealed class WarehouseOptions : ISettingOptionsProvider
     {
         public IReadOnlyList<SettingOption> Items { get; set; } = [];
+        public Dictionary<string, IReadOnlyList<SettingOption>> ScopedItems { get; } = [];
+        private IReadOnlyList<SettingOption> For(SettingOptionsContext context)
+            => ScopedItems.GetValueOrDefault(context.ProviderKey ?? "") ?? Items;
         public List<SettingOptionsContext> Contexts { get; } = [];
         public int SearchCalls { get; private set; }
         public int LookupCalls { get; private set; }
         public Task<SettingOptionsPage> GetOptionsAsync(SettingOptionsContext context, SettingOptionsQuery query, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested(); Contexts.Add(context); SearchCalls++;
-            var items = Items.Where(x => query.Search is null || (x.DisplayName ?? x.Value.ToString()!)
+            var items = For(context).Where(x => query.Search is null || (x.DisplayName ?? x.Value.ToString()!)
                 .Contains(query.Search, StringComparison.OrdinalIgnoreCase)).Skip(query.Skip).Take(query.Take + 1).ToArray();
             return Task.FromResult(new SettingOptionsPage(items.Take(query.Take).ToArray(), items.Length > query.Take));
         }
@@ -327,7 +373,7 @@ public sealed partial class SettingsTests
         {
             cancellationToken.ThrowIfCancellationRequested(); Contexts.Add(context); LookupCalls++;
             var keys = values.Select(v => v.GetRawText()).ToHashSet(StringComparer.Ordinal);
-            return Task.FromResult<IReadOnlyList<SettingOption>>(Items.Where(item => keys.Contains(JsonSerializer.Serialize(item.Value))).ToArray());
+            return Task.FromResult<IReadOnlyList<SettingOption>>(For(context).Where(item => keys.Contains(JsonSerializer.Serialize(item.Value))).ToArray());
         }
     }
 }

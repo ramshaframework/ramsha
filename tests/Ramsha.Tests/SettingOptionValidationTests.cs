@@ -94,6 +94,21 @@ public class SettingOptionValidationTests
         var options = new SettingOptionsService(scope.ServiceProvider);
         Assert.Single((await options.GetAsync(definition, "G", "", new())).Items);
         await options.ValidateAsync(definition, "allowed", "G", "");
+        var unknown = Assert.Single(await options.LookupAsync(definition, "G", "", [JsonSerializer.SerializeToElement("missing")]));
+        Assert.True(unknown.IsStale);
+        Assert.Equal("missing", ((JsonElement)unknown.Value).GetString());
+        await Assert.ThrowsAsync<RamshaErrorException>(() => options.ValidateAsync(definition, "missing", "G", ""));
+    }
+
+    [Fact]
+    public async Task String_backed_enum_definitions_use_names_without_changing_the_declared_CLR_type()
+    {
+        var definition = SettingDefinition.Create("StringEnum", "Fifo");
+        new SettingDefinitionBuilder(definition).SingleOption(o => o.FromEnum<SettingsTests.Valuation>());
+        var options = new SettingOptionsService();
+        await options.ValidateAsync(definition, "Lifo", "G", "");
+        Assert.Equal("Lifo", SettingValues.Parse("\"Lifo\"", definition));
+        await Assert.ThrowsAsync<RamshaErrorException>(() => options.ValidateAsync(definition, "missing", "G", ""));
     }
 
     [Fact]

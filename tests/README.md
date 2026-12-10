@@ -110,3 +110,13 @@ See [settings integration and migration requirements](../docs/settings.md).
 The dedicated `SettingsManagement.AspNetCore` integration owns the default encryption
 adapter; tests ensure Domain/Persistence do not register it, API does not reference
 the settings Domain, and the full consumer module still resolves it automatically.
+
+### Setting options
+
+`SettingOptionsTests.cs` (the shared SQLite Settings fixture) and
+`SettingOptionValidationTests.cs` cover enum/manual Single/Multi choices, typed
+JSON round trips, nullable/reset/empty semantics, duplicates, dynamic batch lookup,
+DI source abstractions, target/item authorization, scope/culture isolation,
+lazy/inline metadata, stale choices, HTTP paging/no-store and ordinary-setting
+compatibility. Dynamic sources in these tests are deterministic fake catalogs;
+setting overrides use the real SQLite store/UoW path.

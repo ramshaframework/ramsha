@@ -114,3 +114,19 @@ Trusted ISettingManager remains a server API, not an untrusted client boundary.
 No Company/Branch runtime or management resolver is shipped by this change. No new persistence table,
 migration, bulk writer or runtime cache is introduced. See [erp-settings-management.md](erp-settings-management.md)
 for the no-code ERP agent handoff.
+
+## Option / enum definitions
+
+Definitions and editor items now include nullable `Options` metadata for Single /
+Multi selection, Static / Dynamic source, localized option items, and lazy/inline
+loading state. Existing ordinary settings return `Options = null`.
+
+- `GET /api/settings/{settingName}/options` searches/pages an authorized catalog.
+- `POST /api/settings/{settingName}/options/lookup` resolves selected JSON scalar
+  IDs (read-only) and marks unknown/deleted choices stale.
+- Both require the existing exact-target/item Read authorization and are no-store.
+- Saves still use the existing per-setting endpoint; null means reset, and Multi
+  `[]` means an explicit empty override. No bulk-save/effective-value API was added.
+
+See [Option / enum settings](settings-options.md) for definitions, provider DI,
+serialization, validation, paging, stale values and UI integration.
