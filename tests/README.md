@@ -118,5 +118,6 @@ the settings Domain, and the full consumer module still resolves it automaticall
 JSON round trips, nullable/reset/empty semantics, duplicates, dynamic batch lookup,
 DI source abstractions, target/item authorization, scope/culture isolation,
 lazy/inline metadata, stale choices, HTTP paging/no-store and ordinary-setting
-compatibility. Dynamic sources in these tests are deterministic fake catalogs;
-setting overrides use the real SQLite store/UoW path.
+compatibility. `SettingOptionsDatabaseTests.cs` additionally exercises a real
+SQLite warehouse catalog (scoped source, target filtering, off-page membership,
+disable/delete changes). Setting overrides use the real SQLite store/UoW path.

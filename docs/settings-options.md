@@ -190,7 +190,8 @@ cache is used to bypass target/transaction checks.
 
 Static defaults are checked against enabled choices during definition building.
 Dynamic defaults are trusted declarations; no runtime source is called at startup.
-All non-null new writes reject unknown or disabled choices with HTTP 400 including
+Configuration/custom runtime resolvers remain trusted value sources, not catalog
+validation endpoints. All non-null new management writes reject unknown or disabled choices with HTTP 400 including
 the setting name and invalid submitted value (secret setting values are redacted).
 Malformed shape, duplicates and oversized selections also fail before persistence.
 
@@ -270,3 +271,12 @@ culture, query/page/lookup IDs. Invalidate when source rows, enabled state, scop
 membership or access rights change; use a bounded TTL as a fallback, not the only
 security invalidation mechanism. Avoid caching validation results beyond the
 transaction/request without a reliable invalidation policy.
+
+## Verification
+
+`SettingOptionsTests`, `SettingOptionValidationTests` and
+`SettingOptionsDatabaseTests` cover the typed/static/dynamic flows. The DB-source
+integration test uses a real in-memory SQLite warehouse table, filters by the
+explicit company target before paging, validates a warehouse outside the first
+page, and observes disable/delete changes without a cross-request catalog cache.
+This table exists only in the test; no production warehouse schema is introduced.
