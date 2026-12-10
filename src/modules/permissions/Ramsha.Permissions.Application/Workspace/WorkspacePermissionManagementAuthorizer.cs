@@ -138,7 +138,7 @@ cancellationToken
             [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
             cancellationToken);
         // ManageGlobal is defined with provider ["U"] only, so scoped grants can never satisfy it.
-        return (await grants.ReadOnlyListAsync(p => p.ProviderName == "U" && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName, cancellationToken: cancellationToken)).Count > 0;
+        return await grants.AnyAsync(p => p.ProviderName == PermissionProviderNames.User && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName, cancellationToken);
     }
     public async Task<ActorPermissionCapabilities> EvaluateActorCapabilitiesAsync(
         ClaimsPrincipal actor,
@@ -397,77 +397,16 @@ cancellationToken);
             {
                 if (!ScopedPermissionKey.TryParseUserCompany(providerKey, out var targetUserId, out var companyId))
                     throw Invalid("Invalid UC provider key format. Resolve the target through the server.");
-                var user = await identityDirectory.FindUserAsync(targetUserId, cancellationToken);
-                if (user is null)
-                    throw NotFound("Target user was not found.");
-                var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
-                if (company is null || !company.IsActive)
-                    throw NotFound("Target company was not found or is inactive.");
-                if (isUpdate)
-                {
-                    if (!await CanUpdateScopeAsync(actor, actorId, companyId, null, cancellationToken))
-                        throw Forbidden("You do not have all-branches company permission management access for this company.");
-
-                    if (enablingNames.Length > 0)
-                    {
-                        if (user.IsLockedOut)
-                            throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
-                        if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, null, cancellationToken))
-                            throw Invalid("Target user is not a member of the specified company. Existing grants may still be revoked.");
-                        if (targetUserId == actorId)
-                            throw Forbidden("Self-escalation is not allowed: you cannot grant company permissions to yourself.");
-                        if (!hasManageGlobal)
-                        {
-                            await EnsureActorHoldsAllPermissionsInScopeAsync(
-                                actor, actorId, companyId, null, enablingNames, cancellationToken);
-                        }
-                    }
-                }
-                else
-                {
-                    if (!await CanReadScopeAsync(actor, actorId, companyId, null, cancellationToken))
-                        throw Forbidden("You do not have permission to read UC grants for this company.");
-                }
+                await AuthorizeScopedTargetAsync(actor, actorId, targetUserId, companyId, null,
+                    isUpdate, enablingNames, hasManageGlobal, cancellationToken);
                 return;
             }
             case PermissionProviderNames.UserCompanyBranch:
             {
                 if (!ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var targetUserId, out var companyId, out var branchId))
                     throw Invalid("Invalid UCB provider key format. Resolve the target through the server.");
-                var user = await identityDirectory.FindUserAsync(targetUserId, cancellationToken);
-                if (user is null)
-                    throw NotFound("Target user was not found.");
-                var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
-                if (company is null || !company.IsActive)
-                    throw NotFound("Target company was not found or is inactive.");
-                var branch = await orgAccessValidator.GetBranchAsync(companyId, branchId, cancellationToken);
-                if (branch is null || !branch.IsActive)
-                    throw NotFound("Target branch was not found, is inactive, or does not belong to the specified company.");
-                if (isUpdate)
-                {
-                    if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
-                        throw Forbidden("You do not have branch permission management access for this branch.");
-                    if (enablingNames.Length > 0)
-                    {
-                        if (user.IsLockedOut)
-                            throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
-                        if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, branchId, cancellationToken))
-                            throw Invalid("Target user does not have access to the specified branch. Existing grants may still be revoked.");
-                        if (targetUserId == actorId)
-                            throw Forbidden("Self-escalation is not allowed: you cannot grant branch permissions to yourself.");
-                        if (!hasManageGlobal)
-                        {
-                            await EnsureActorHoldsAllPermissionsInScopeAsync(
-                                actor, actorId, companyId, branchId, enablingNames, cancellationToken);
-                        }
-                    }
-
-                }
-                else
-                {
-                    if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
-                        throw Forbidden("You do not have permission to read UCB grants for this branch.");
-                }
+                await AuthorizeScopedTargetAsync(actor, actorId, targetUserId, companyId, branchId,
+                    isUpdate, enablingNames, hasManageGlobal, cancellationToken);
                 return;
             }
             default:
@@ -477,6 +416,42 @@ cancellationToken);
                 return;
         }
     }
+    private async Task AuthorizeScopedTargetAsync(
+        ClaimsPrincipal actor, Guid actorId, Guid targetUserId, Guid companyId, Guid? branchId,
+        bool isUpdate, IReadOnlyCollection<string> enablingNames, bool hasManageGlobal, CancellationToken cancellationToken)
+    {
+        var user = await identityDirectory.FindUserAsync(targetUserId, cancellationToken)
+            ?? throw NotFound("Target user was not found.");
+        var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
+        if (company is null || !company.IsActive)
+            throw NotFound("Target company was not found or is inactive.");
+        if (branchId.HasValue)
+        {
+            var branch = await orgAccessValidator.GetBranchAsync(companyId, branchId.Value, cancellationToken);
+            if (branch is null || !branch.IsActive)
+                throw NotFound("Target branch was not found, is inactive, or does not belong to the specified company.");
+        }
+        if (!isUpdate)
+        {
+            if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
+                throw Forbidden("You do not have permission to read grants in this scope.");
+            return;
+        }
+        // Branchless management still requires AllBranches, not mere company membership.
+        if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
+            throw Forbidden("You do not have permission management access in this scope.");
+        // Revoking stale grants does not require a currently active target membership.
+        if (enablingNames.Count == 0) return;
+        if (user.IsLockedOut)
+            throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
+        if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, branchId, cancellationToken))
+            throw Invalid("Target user does not have access to this scope. Existing grants may still be revoked.");
+        if (targetUserId == actorId)
+            throw Forbidden("Self-escalation is not allowed: you cannot grant scoped permissions to yourself.");
+        if (!hasManageGlobal)
+            await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, enablingNames, cancellationToken);
+    }
+
     private async Task<bool> HasDirectGlobalReadAsync(
         ClaimsPrincipal actor,
         Guid actorId,
