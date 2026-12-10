@@ -83,6 +83,10 @@ public class ModuleBoundaryTests
         _ = typeof(UserCompanyPermissionValueResolver).Assembly;
         var builder = WebApplication.CreateBuilder();
         builder.Host.UseDefaultServiceProvider(o => { o.ValidateOnBuild = true; o.ValidateScopes = true; });
+        // Other tests load the Translations store into the process-wide discovery
+        // catalog. Supply its repository double without enabling that unrelated module,
+        // so ValidateOnBuild still validates every Permissions/Organization descriptor.
+        builder.Services.AddSingleton(Mock.Of<Ramsha.Translations.Domain.ITranslationRepository>());
         builder.Services.AddRamsha(r => r.AddPermissions());
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(ScopedPermissionEvaluationCache));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionIdentityDirectory));
