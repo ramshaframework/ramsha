@@ -10,4 +10,7 @@
     <ProjectReference Include="..\Ramsha.Permissions.Shared\Ramsha.Permissions.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/PermissionsUi/*.json" LogicalName="Ramsha.Permissions.Contracts.Resources.PermissionsUi.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
+using Ramsha.Localization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
@@ -10,6 +11,11 @@ public static class PermissionWorkspaceServiceCollectionExtensions
     public static IServiceCollection AddPermissionWorkspaceServices(this IServiceCollection services)
     {
         services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
+        services.Configure<RamshaLocalizationOptions>(o =>
+        {
+            if (!o.Resources.ContainsKey("PermissionsUi")) o.Resources.Add<PermissionWorkspaceResource>()
+                .SetEmbeddedJson<PermissionWorkspaceResource>("Ramsha.Permissions.Contracts.Resources.PermissionsUi").ExposeToClient();
+        });
         services.AddTransient<PermissionWorkspaceDefinitionProvider>();
         services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
         services.TryAddTransient<IPermissionIdentityDirectory, DefaultPermissionIdentityDirectory>();

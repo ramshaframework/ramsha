@@ -1,0 +1,179 @@
+# Permissions workspace extraction
+
+The reusable services formerly registered by ERP `AppPermissionsModule` now live
+in **Ramsha.Permissions**. No ERP implementation project is referenced by Ramsha.
+Ordinary `AddPermissions()` behavior and its database contract are preserved.
+The extended workspace/audit schema and scoped management policy are opt-in:
+
+```csharp
+// General permission workspace, with an application-supplied identity directory:
+r.AddPermissionsWorkspace();
+
+// Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
+r.AddIdentity().AddOrganizationPermissions();
+```
+
+`AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
+package/namespace. It composes `PermissionsWorkspaceModule` and
+`OrganizationIdentityModule`; do not re-register the old ERP implementations.
+In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
+`AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
+separate app-owned modules and contexts. All replacement user/role classes are
+resolved from the existing prepared Identity replacement options. Guid IDs are
+required by the Organization adapter; custom/non-Identity systems can implement
+`IPermissionIdentityDirectory` with the general workspace.
+
+## Ownership
+
+| Former ERP service | Framework owner |
+| --- | --- |
+| workspace DTOs, identity-directory port, audit/revision/cache/lifecycle ports | Permissions.Contracts |
+| `PermissionProviderNames`, `ScopedPermissionKey` | Permissions.Shared |
+| `PermissionAuditLog`, audit repository and committed-grant hook | Permissions.Domain |
+| audit mappings/context and ordered filtered database paging | Permissions.Persistence |
+| `PermissionRevisionStore`, request grant preloader/store, evaluation cache | Permissions.Application |
+| `EffectivePermissionsService`, target resolver, audit service | Permissions.Application |
+| audited canonical-service decorator, grant lifecycle maintenance, explicit admin-grant seeder | Permissions.Application |
+| target-aware management authorizer (formerly `ErpPermissionManagementAuthorizer`) | Permissions.Application |
+| UC/UCB resolvers (enabled by Organization composition only) | Permissions.Application |
+| effective/target/audit workspace endpoints | Permissions.Api |
+| Identity directory adapter, role-manager lifecycle integration, scoped assignment delegation/audit bridge | Permissions.Organization |
+| company/branch memberships, scoped assignment relation and R runtime role keys | Organization / Organization.Identity |
+
+There is no `ExplicitRegistration` attribute or new discovery exclusion mechanism.
+Workspace service implementations are ordinary module-local DI registrations.
+
+## ERP keeps its own AppPermissionsDbContext
+
+Keep only **Permissions** + **Permissions.Contracts** in ERP. The first contains
+`AppPermissionsDbContext`; it does not need copies of the framework services.
+
+```csharp
+[ConnectionString("Permissions")]
+public sealed class AppPermissionsDbContext(DbContextOptions<AppPermissionsDbContext> options)
+    : DbContextBase<AppPermissionsDbContext>(options), IPermissionWorkspaceDbContext
+{
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<PermissionAuditLog> PermissionAuditLogs => Set<PermissionAuditLog>();
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        builder.ConfigurePermissions().ConfigurePermissionWorkspace();
+        base.OnModelCreating(builder);
+    }
+}
+```
+
+Register from `AppPermissionsModule.BuildServices` using the same ERP helper used
+for `AppIdentityDbContext` and `AppOrganizationDbContext`:
+
+```csharp
+context.Services.ConfigureCommonPersistenceModule<AppPermissionsDbContext>(
+    AppPermissionsDbContextProperties.DefaultSchema,
+    dbContextBuilder: options => options
+        .ReplaceDbContext<IPermissionsDbContext>()
+        .ReplaceDbContext<IPermissionWorkspaceDbContext>());
+```
+
+**Replace both contracts**: the grant repository uses `IPermissionsDbContext`,
+while audit uses `IPermissionWorkspaceDbContext`. No general AppDbContext merging
+is necessary. Keep the deployed table/schema/history names and review your own
+migration/baseline/data transfer. No migration files or schema application are
+included. Enabling workspace requires mapping/provisioning `PermissionAuditLogs`;
+plain Permissions apps do not gain a new required audit table.
+
+## Contracts and keys
+
+- `U` = user ID; `R` = **exact RoleName**, not RoleId.
+- `UC` = `user:{lowercase-D-guid}|company:{lowercase-D-guid}`.
+- `UCB` additionally appends `|branch:{lowercase-D-guid}`.
+- The server target resolver builds composite keys. Reject malformed, reordered,
+  noncanonical, empty or extra segments; never build composite keys in the UI.
+- The editor operates on the exact selected target, independently of active
+  session headers. Existing `/editor`, `/entry` and batch contracts are retained.
+- Management capability names retain the established colon names:
+  `identity:permissions`, `identity:permissions:manage`,
+  `identity:permissions:manageGlobal`,
+  `identity:permissions:manageRoleAssignments`.
+- The workspace owns those four definitions and their explicit child hierarchy;
+  **remove their duplicate definitions from ERP**. ERP may keep its other
+  Identity/business definitions, including its Users/Roles UI definitions.
+- Global management requires a **direct U grant**, independently of provider
+  restrictions supplied by a consumer definition. Scoped or role grants cannot
+  become global delegation authority. Business providers remain U/R/UC/UCB.
+
+## Authorization and invalidation
+
+The workspace authorizer is resource-aware and protects canonical management
+services as well as workspace functions. It validates actor and target liveness,
+branch ownership, exact role names, scope membership and delegation ceilings.
+Shared R grants and U grant writes require global authority. Scoped managers
+cannot grant unheld permissions, delegate reserved global capabilities, or grant
+new permissions/activate roles for themselves. Revoking stale grants remains
+possible without pretending their target still has a valid membership.
+`PermissionWorkspaceOptions.GlobalOnlyPermissions` can extend the reserved set.
+The old bootstrap **claim bypass was deliberately not copied**.
+
+Branchless effective snapshots require AllBranches access, not merely company
+membership. Scoped role assignments never fall back to JWT/global role claims
+when `OrganizationIdentityModule` is enabled. The runtime R store key remains
+RoleName. Role lifecycle integration moves exact-name grants on rename, removes
+them and scoped assignments on deletion, merges duplicate grant rows, rejects
+orphan-grant role-name reuse on create, and notifies revisions/caches/audit only
+on the real owning UoW's completion. Explicit custom RoleManager replacements
+must preserve this integration or call `IRolePermissionGrantMaintenance` from
+their own transactional lifecycle hooks.
+
+Grant mutation success notifications originate from the **permission manager's
+post-commit hook**, including trusted direct-manager calls and seeding. Nested
+child `CompleteAsync` is not treated as a commit. Rejected canonical requests
+are audited as failures, never as successes. Audit storage uses an independent
+UoW; audit write failures are logged without misrepresenting an already committed
+primary write. Audit reads put the authorized company/branch predicate **before**
+ordering/paging. There is no arbitrary global truncation before authorization.
+
+Grant preloading is request-scoped, sequential by provider, chunked, and caches
+empty targets only after successful database queries. Permission checks still
+run through `IPermissionChecker(principal, name)`. Evaluation caches are also
+request-scoped, never shared positive membership caches. `IPermissionRevisionReader`
+is a UI freshness token, **not** server authorization or token revocation.
+
+## API (all require authentication)
+
+Existing canonical management routes stay unchanged. The workspace adds:
+
+| Method | Route | Input |
+| --- | --- | --- |
+| GET / POST | `/api/permissions/effective` | own scope and optional permission names |
+| GET | `/api/permissions/targets/options` | `search` query |
+| GET | `/api/permissions/targets/companies/{companyId}/branches` | route company |
+| POST | `/api/permissions/targets/resolve` | `ResolvePermissionTargetRequest` JSON |
+| GET | `/api/permissions/audit-logs` | `PermissionAuditLogFilter` query |
+
+Responses are no-store. Effective snapshots can take `X-Company-Id` and
+`X-Branch-Id` headers or explicit body/query targets; all requested scope IDs
+are validated. No client-supplied user ID selects another user's snapshot.
+Target options/resolution and audit reads require management read authority.
+
+## Trusted initial grants, never startup restoration
+
+`IDefaultAdminPermissionSeeder.SeedAsync(existingUserId, exactRoleName)` is an
+explicit **trusted installation** API. It grants missing eligible U/R definitions
+in bounded manager transactions, is idempotent, and creates neither users nor
+roles. Nothing invokes it automatically. Do not retain ERP startup hooks that
+restore all administrator grants on every boot. No signing keys/passwords or
+bootstrap claims are introduced.
+
+## ERP cleanup
+
+Remove the old `PermissionRevisionStore`, request store/preloader, evaluation
+cache, UC/UCB resolvers, scoped role-key replacement, audit model/mappings,
+workspace controller/services, role-grant maintenance, audited decorator and
+seeder implementations/registrations from ERP once its schema/data mapping has
+been reviewed. Import the framework contracts instead of retaining duplicate
+interfaces. Do not run both role-key providers or both audited decorators.
+Replace references to `ErpPermissionManagementAuthorizer` with the new
+`WorkspacePermissionManagementAuthorizer` only where needed; ordinary consumers
+should use `IPermissionManagementAuthorizer` / `IScopedRoleAssignmentAuthorizer`.
+Keep only app-specific permissions, presentation and genuine ERP rules in the
+app projects. The old narrow `IAppPermissionsDbContext` is unnecessary when it
+only duplicated the framework grant/audit sets.

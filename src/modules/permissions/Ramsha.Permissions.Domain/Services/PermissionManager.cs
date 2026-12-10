@@ -137,7 +137,7 @@ public class PermissionManager(
         }
         catch
         {
-            await uow.RollbackAsync(CancellationToken.None);
+            if (!uow.IsCompleted) await uow.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

@@ -153,6 +153,27 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
+    public async Task Role_maintenance_rollback_does_not_publish_a_success_or_revision()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        var services = database.Services;
+        await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", "Old");
+        var revision = services.GetRequiredService<IPermissionRevisionReader>();
+        var before = await revision.GetRevisionAsync(database.ActorId, null);
+        var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
+        using (var parent = services.GetRequiredService<IUnitOfWorkManager>().Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true))
+        {
+            await services.GetRequiredService<IRolePermissionGrantMaintenance>().RenameRoleGrantsAsync("Old", "New");
+            await parent.SaveChangesAsync();
+            Assert.Equal(before, await revision.GetRevisionAsync(database.ActorId, null));
+            await parent.RollbackAsync();
+        }
+        Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync("Old"));
+        Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
+        Assert.Equal(before, await revision.GetRevisionAsync(database.ActorId, null));
+    }
+
+    [Fact]
     public async Task Trusted_seeder_is_explicit_idempotent_and_respects_provider_eligibility()
     {
         await using var database = new WorkspaceDatabase(); await database.Initialize();

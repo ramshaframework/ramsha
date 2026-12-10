@@ -51,7 +51,7 @@ public sealed class AuditedPermissionsService(
     public async Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
-        var changes = request.Permissions?.ToArray() ?? [];
+        var changes = request.Permissions?.Where(c => c is not null).ToArray() ?? [];
         return await ExecuteAuditedWriteAsync(
             operation: "Permission.UpdateBatch",
             request.ProviderName,
@@ -107,6 +107,12 @@ public sealed class AuditedPermissionsService(
                 ErrorCode: ex.Status.ToString(),
                 ErrorMessage: ex.Message),
                 CancellationToken.None);
+            throw;
+        }
+        catch (Exception)
+        {
+            await auditService.RecordAsync(new(operation, providerName, providerKey, targetUserId, null, targetRoleName,
+                companyId, branchId, changes, false, "Unexpected", "Permission operation failed."), CancellationToken.None);
             throw;
         }
     }
