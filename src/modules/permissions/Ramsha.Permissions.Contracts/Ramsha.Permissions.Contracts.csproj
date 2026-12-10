@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
     <ProjectReference Include="..\Ramsha.Permissions.Shared\Ramsha.Permissions.Shared.csproj" />
   </ItemGroup>
 
