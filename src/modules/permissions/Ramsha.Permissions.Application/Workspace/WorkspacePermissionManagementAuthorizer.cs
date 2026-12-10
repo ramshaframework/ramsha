@@ -134,8 +134,6 @@ cancellationToken
         Guid actorId,
         CancellationToken cancellationToken = default)
     {
-        if (PrincipalUserIdHelper.HasBootstrapManagementClaim(actor))
-            return true;
         await batchPreloader.PreloadAsync(
             [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
             cancellationToken);
@@ -147,7 +145,6 @@ cancellationToken
         Guid actorId,
         CancellationToken cancellationToken = default)
     {
-        var hasBootstrap = PrincipalUserIdHelper.HasBootstrapManagementClaim(actor);
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
         var registeredProviders = resolversManager.PermissionResolvers
             .Select(r => r.GetProviderName())
@@ -158,7 +155,7 @@ cancellationToken
                 .Where(registeredProviders.Contains)
                 .Concat(registeredProviders.Where(p => !PermissionProviderNames.StandardOrder.Contains(p)))
                 .ToArray();
-            return new ActorPermissionCapabilities(actorId, hasBootstrap, true, true, all);
+            return new ActorPermissionCapabilities(actorId, false, true, true, all);
         }
         var canReadGlobal = await HasDirectGlobalReadAsync(actor, actorId, cancellationToken);
         var canManageCompany = false;
@@ -221,7 +218,7 @@ cancellationToken)))
             providers.Add(PermissionProviderNames.UserCompanyBranch);
         return new ActorPermissionCapabilities(
             actorId,
-            hasBootstrap,
+            false,
             HasManageGlobal: false,
             CanReadCatalog: canReadScoped,
             ManageableProviders: providers);
@@ -277,7 +274,6 @@ cancellationToken);
         CancellationToken cancellationToken = default)
     {
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
-        var hasBootstrap = PrincipalUserIdHelper.HasBootstrapManagementClaim(actor);
         if (!hasManageGlobal)
         {
             var allowedMembership = branchId is null
@@ -293,7 +289,7 @@ cancellationToken);
             if (!canAssign)
                 throw Forbidden("You do not have permission to manage scoped role assignments in this scope.");
         }
-        if (isActivatingOrCreating && targetUserId == actorId && !hasBootstrap)
+        if (isActivatingOrCreating && targetUserId == actorId)
             throw Forbidden("You cannot assign or activate a role for your own account.");
         // Prevent a delegated manager from bypassing the UC/UCB delegation ceiling by
         // assigning a role that carries permissions they do not effectively hold in this scope.
@@ -324,7 +320,6 @@ cancellationToken);
             throw Invalid("Provider name and provider key are required.");
         if (!resolversManager.PermissionResolvers.Any(r => string.Equals(r.GetProviderName(), providerName, StringComparison.Ordinal)))
             throw Invalid($"Unknown permission provider: {providerName}");
-        var hasBootstrap = PrincipalUserIdHelper.HasBootstrapManagementClaim(actor);
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
         var enablingNames = isUpdate && changes is not null
             ? changes.Where(c => c is not null && c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name))
@@ -345,7 +340,7 @@ cancellationToken);
                 {
                     if (!hasManageGlobal)
                         throw Forbidden("Global user (U) direct grants require global permission management authority.");
-                    if (targetUserId == actorId && enablingNames.Length > 0 && !hasBootstrap)
+                    if (targetUserId == actorId && enablingNames.Length > 0)
                         throw Forbidden("Self-escalation is not allowed: you cannot grant global permissions to yourself.");
                     if (user.IsLockedOut && enablingNames.Length > 0)
                         throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
@@ -370,7 +365,7 @@ cancellationToken);
                 {
                     if (!hasManageGlobal)
                         throw Forbidden("Shared role (R) permission grants require global permission management authority.");
-                    if (enablingNames.Length > 0 && !hasBootstrap)
+                    if (enablingNames.Length > 0)
                     {
                         var actorHoldsRole = await identityDirectory.HasActiveRoleAssignmentAsync(
                             actorId,
@@ -419,7 +414,7 @@ cancellationToken);
                             throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
                         if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, null, cancellationToken))
                             throw Invalid("Target user is not a member of the specified company. Existing grants may still be revoked.");
-                        if (targetUserId == actorId && !hasBootstrap)
+                        if (targetUserId == actorId)
                             throw Forbidden("Self-escalation is not allowed: you cannot grant company permissions to yourself.");
                         if (!hasManageGlobal)
                         {
@@ -458,7 +453,7 @@ cancellationToken);
                             throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
                         if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, branchId, cancellationToken))
                             throw Invalid("Target user does not have access to the specified branch. Existing grants may still be revoked.");
-                        if (targetUserId == actorId && !hasBootstrap)
+                        if (targetUserId == actorId)
                             throw Forbidden("Self-escalation is not allowed: you cannot grant branch permissions to yourself.");
                         if (!hasManageGlobal)
                         {

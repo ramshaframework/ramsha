@@ -223,7 +223,7 @@ public partial class OrganizationTests
         identity.Setup(x => x.FindRoleAsync(branchRole, It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationRoleInfo(branchRole, "Clerk"));
         access.Setup(x => x.HasScopeAccessAsync(userId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         access.Setup(x => x.HasAllBranchesAccessAsync(userId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, ReadRepository(rows).Object);
+        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, new OrganizationRoleAssignmentReader(ReadRepository(rows).Object));
         var user = User(userId);
         using (current.Change(company)) Assert.Equal(new[] { "Manager" }, await provider.GetRoleKeysAsync(user));
         using (current.Change(company,branch))

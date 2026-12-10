@@ -1,11 +1,11 @@
 using Microsoft.EntityFrameworkCore;
 using Ramsha.Common.Domain;
 using Ramsha.Identity.Domain;
-using Ramsha.Organization.Domain;
+using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Organization;
 public sealed class IdentityPermissionDirectory<TUser, TRole>(IIdentityUserRepository<TUser, Guid> users,
-    IIdentityRoleRepository<TRole, Guid> roles, IRepository<OrganizationRoleAssignment> assignments) : IPermissionIdentityDirectory
+    IIdentityRoleRepository<TRole, Guid> roles, IOrganizationRoleAssignmentReader assignments) : IPermissionIdentityDirectory
     where TUser : RamshaIdentityUserBase<Guid> where TRole : RamshaIdentityRoleBase<Guid>
 {
     private static PermissionIdentityUser User(TUser u) => new(u.Id, u.UserName, u.Email, u.LockoutEnabled && u.LockoutEnd > DateTimeOffset.UtcNow);
@@ -32,16 +32,9 @@ public sealed class IdentityPermissionDirectory<TUser, TRole>(IIdentityUserRepos
     }
     public async Task<IReadOnlyList<PermissionIdentityRole>> FindRolesByIdsAsync(IReadOnlyCollection<Guid> roleIds, CancellationToken cancellationToken = default)
         => (await roles.ReadOnlyListAsync(x => roleIds.Contains(x.Id), cancellationToken: cancellationToken)).Select(Role).ToArray();
-    public async Task<IReadOnlyList<Guid>> FindEffectiveRoleIdsAsync(Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default)
-    {
-        var now = DateTimeOffset.UtcNow;
-        return (await assignments.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.IsActive &&
-            (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now) && (branchId == null ? x.BranchId == null : x.BranchId == null || x.BranchId == branchId),
-            cancellationToken: cancellationToken)).Select(x => x.RoleId).Distinct().ToArray();
-    }
+    public Task<IReadOnlyList<Guid>> FindEffectiveRoleIdsAsync(Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default)
+        => assignments.FindEffectiveRoleIdsAsync(userId, companyId, branchId, cancellationToken);
+
     public Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
-    {
-        var now = DateTimeOffset.UtcNow;
-        return assignments.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive && (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken);
-    }
+        => assignments.HasActiveRoleAssignmentAsync(userId, roleId, cancellationToken);
 }

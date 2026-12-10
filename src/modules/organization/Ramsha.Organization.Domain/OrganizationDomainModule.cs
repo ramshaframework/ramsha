@@ -8,6 +8,7 @@ public class OrganizationDomainModule : RamshaModule
     public override void Register(RegisterContext context) => context.DependsOn<OrganizationContractsModule>();
     public override void BuildServices(BuildServicesContext context)
     {
+        context.Services.TryAddScoped<IOrganizationRoleAssignmentReader, OrganizationRoleAssignmentReader>();
         context.Services.Replace(ServiceDescriptor.Transient<IOrganizationScopeAccessValidator, OrganizationScopeAccessValidator>());
         context.Services.Replace(ServiceDescriptor.Transient<IGlobalOrganizationAccessSeeder, GlobalOrganizationAccessSeeder>());
     }

@@ -125,7 +125,7 @@ public partial class OrganizationTests
         var current = new CurrentOrganization(); var access = new Mock<IOrganizationScopeAccessValidator>();
         var identity = new Mock<IOrganizationRoleDirectory>(); var assignments = new Mock<IRepository<OrganizationRoleAssignment>>(MockBehavior.Strict);
         identity.Setup(x => x.IsActiveUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, assignments.Object);
+        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, new OrganizationRoleAssignmentReader(assignments.Object));
         var user = User(); ((ClaimsIdentity)user.Identity!).AddClaim(new Claim(ClaimTypes.Role, "admin"));
         Assert.Empty(await provider.GetRoleKeysAsync(user));
         using (current.Change(Guid.NewGuid())) Assert.Empty(await provider.GetRoleKeysAsync(user));

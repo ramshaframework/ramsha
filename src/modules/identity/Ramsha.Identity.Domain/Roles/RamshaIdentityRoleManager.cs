@@ -1,10 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using Ramsha.Core;
 
 namespace Ramsha.Identity.Domain;
 
@@ -51,37 +46,4 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
 
     }
 
-    public override async Task<IdentityResult> UpdateAsync(TRole role)
-    {
-        var result = await base.UpdateAsync(role);
-        if (result.Succeeded)
-        {
-            // will raise event later
-        }
-
-        return result;
-    }
-
-    public override async Task<IdentityResult> CreateAsync(TRole role)
-    {
-        var result = await base.CreateAsync(role);
-        if (result.Succeeded)
-        {
-            // will raise event later
-        }
-
-        return result;
-    }
-
-
-    public async override Task<IdentityResult> DeleteAsync(TRole role)
-    {
-        var result = await base.DeleteAsync(role);
-        if (result.Succeeded)
-        {
-            // will raise event later
-        }
-
-        return result;
-    }
 }

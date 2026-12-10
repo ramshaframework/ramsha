@@ -14,8 +14,6 @@ internal static class PrincipalUserIdHelper
             ?? principal.FindFirst("sub")?.Value;
         return Guid.TryParse(raw, out userId) && userId != Guid.Empty;
     }
-    // Bootstrap is an explicit trusted service API, never a claim bypass.
-    public static bool HasBootstrapManagementClaim(ClaimsPrincipal? principal) => false;
     public static string? GetUserName(ClaimsPrincipal? principal)
         => principal?.Identity?.Name
             ?? principal?.FindFirst(ClaimTypes.Name)?.Value

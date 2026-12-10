@@ -1,8 +1,9 @@
-using Ramsha.Common.Domain;
 using Ramsha.Organization.Application;
+using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
+// Keep the public namespace for source compatibility; the use case belongs to Organization.Application.
 namespace Ramsha.Organization.Identity;
 
 public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssignment> assignments,

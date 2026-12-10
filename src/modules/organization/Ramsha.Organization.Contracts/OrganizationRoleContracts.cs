@@ -23,3 +23,10 @@ public interface IOrganizationRoleAssignmentPolicy
     Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default);
     Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto assignment, CancellationToken cancellationToken = default);
 }
+
+/// <summary>Live Organization-owned role links. Callers must authorize the user/scope first.</summary>
+public interface IOrganizationRoleAssignmentReader
+{
+    Task<IReadOnlyList<Guid>> FindEffectiveRoleIdsAsync(Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default);
+    Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default);
+}

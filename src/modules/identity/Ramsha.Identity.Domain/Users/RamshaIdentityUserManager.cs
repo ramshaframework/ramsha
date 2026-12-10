@@ -192,31 +192,6 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 
 
-    public async override Task<IdentityResult> SetEmailAsync(TUser user, string? email)
-    {
-
-        var result = await base.SetEmailAsync(user, email);
-
-        if (result.Succeeded)
-        {
-            //will publish event later
-        }
-        return result;
-    }
-
-    public async override Task<IdentityResult> SetUserNameAsync(TUser user, string? userName)
-    {
-        var result = await base.SetUserNameAsync(user, userName);
-
-        if (result.Succeeded)
-        {
-            //will publish event later
-        }
-
-        return result;
-    }
-
-
     public virtual Task<bool> ValidateUserNameAsync(string userName, Guid? userId = null)
         => WithPolicyAsync(() => ValidateUserNameCoreAsync(userName, userId));
 

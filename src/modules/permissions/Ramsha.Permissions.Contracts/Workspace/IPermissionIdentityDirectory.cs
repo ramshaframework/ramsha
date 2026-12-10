@@ -1,7 +1,7 @@
 namespace Ramsha.Permissions.Contracts;
 /// <summary>
 /// Identity read port consumed by Permissions for user/role lookup and effective scoped-role
-/// assignment checks. Identity provides the implementation and owns the underlying persistence.
+/// assignment checks. Optional adapters supply Identity data and delegate Organization-owned assignment queries.
 /// </summary>
 public interface IPermissionIdentityDirectory
 {
@@ -31,7 +31,7 @@ public interface IPermissionIdentityDirectory
         CancellationToken cancellationToken = default);
     /// <summary>
     /// Returns role IDs from active, unexpired assignments that cover the requested company/branch.
-    /// Identity owns and queries these assignment rows.
+    /// Organization owns these assignment rows; its adapter supplies their live scope semantics.
     /// </summary>
     Task<IReadOnlyList<Guid>> FindEffectiveRoleIdsAsync(
         Guid userId,
