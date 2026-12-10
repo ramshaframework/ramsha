@@ -64,6 +64,28 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
+    public async Task Configured_management_root_drives_definitions_authorization_and_reserved_delegation()
+    {
+        await using var database=new WorkspaceDatabase(scoped:true,permissionName:"security:permissions"); await database.Initialize();
+        var services=database.Services; var definitions=services.GetRequiredService<IPermissionDefinitionManager>();
+        Assert.NotNull(await definitions.GetPermissionAsync("security:permissions"));
+        Assert.NotNull(await definitions.GetPermissionAsync("security:permissions:manageGlobal"));
+        Assert.Null(await definitions.GetPermissionAsync(PermissionWorkspacePermissions.Permissions.ManageGlobal));
+        var manager=services.GetRequiredService<IPermissionManager>();
+        Assert.True((await manager.AssignAsync("security:permissions:manageGlobal","U",database.ActorId.ToString("D"))).Succeeded);
+        Assert.True((await services.GetRequiredService<IPermissionsService>().AssignAsync("test:read","U",database.OtherId.ToString("D"))).Succeeded);
+        await manager.RevokeAsync("security:permissions:manageGlobal","U",database.ActorId.ToString("D"));
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>services.GetRequiredService<IPermissionsService>().AssignAsync("test:read","U",database.OtherId.ToString("D")));
+        var company=Guid.NewGuid(); var branch=Guid.NewGuid();
+        database.Access.Setup(x=>x.HasScopeAccessAsync(database.ActorId,company,branch,It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        await manager.AssignAsync("security:permissions:manage","U",database.ActorId.ToString("D"));
+        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name="security:permissions:manageGlobal",ProviderName="R",ProviderKey="Reserved"});
+        await services.GetRequiredService<IUnitOfWorkManager>().Current!.SaveChangesAsync();
+        await Assert.ThrowsAsync<RamshaErrorException>(()=>services.GetRequiredService<IScopedRoleAssignmentAuthorizer>().AuthorizeWriteAsync(
+            database.ActorId,database.OtherId,Guid.NewGuid(),"Reserved",company,branch,true));
+    }
+
+    [Fact]
     public async Task Preload_groups_targets_and_does_not_cache_failed_or_cancelled_queries()
     {
         var rows = new List<Permission> { new() { Name = "one", ProviderName = "U", ProviderKey = "a" } };
@@ -250,13 +272,14 @@ public class PermissionWorkspaceTests
         public Guid ActorId { get; } = Guid.NewGuid(); public Guid OtherId { get; } = Guid.NewGuid();
         public ClaimsPrincipal Actor { get; }
         public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
-        public WorkspaceDatabase(bool scoped = false)
+        public WorkspaceDatabase(bool scoped = false, string? permissionName = null)
         {
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
             var builder = WebApplication.CreateBuilder();
             builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionWorkspaceDbContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
+            if(permissionName is not null) builder.Services.Configure<PermissionWorkspaceOptions>(o=>{o.PermissionName=permissionName;o.GlobalOnlyPermissions.Clear();});
             if(scoped)
             {
                 builder.Services.AddScoped<UserCompanyPermissionValueResolver>();

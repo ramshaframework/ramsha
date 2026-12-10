@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
@@ -5,7 +6,7 @@ using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Permissions.Application;
 public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants, IUnitOfWorkManager work,
     IPermissionRevisionInvalidator revisions, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation,
-    IPermissionAuditService audit) : IRolePermissionGrantMaintenance
+    IPermissionAuditService audit, ILogger<RolePermissionGrantMaintenance> logger) : IRolePermissionGrantMaintenance
 {
     public async Task<bool> HasRoleNameGrantsAsync(string roleName, CancellationToken cancellationToken = default)
     {
@@ -32,7 +33,9 @@ public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants,
             }
             unit.OnCompleted(async () =>
             {
-                preloader.Clear(); evaluation.Clear(); await revisions.BumpGlobalAsync(CancellationToken.None);
+                preloader.Clear(); evaluation.Clear();
+                try { await revisions.BumpGlobalAsync(CancellationToken.None); }
+                catch (Exception ex) { logger.LogError(ex, "Role grant maintenance committed, but revision invalidation failed."); }
                 await audit.RecordAsync(new(replacement is null ? "Role.DeleteGrants" : "Role.RenameGrants", "R", name, null, null, name, null, null, new { NewName = replacement }, true), CancellationToken.None);
             });
             await unit.CompleteAsync(ct); return rows.Count;
