@@ -69,6 +69,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
             cancellationToken);
         return RamshaResult(result);
     }
+    [PermissionManagementAuthorize(PermissionManagementOperation.ReadCatalog)]
     [HttpGet("targets/options")]
     public async Task<ActionResult<PermissionTargetOptionsDto>> GetTargetOptions(
         [FromQuery] string? search,
@@ -78,6 +79,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         return RamshaResult(await targetResolverService.GetOptionsAsync(search, cancellationToken));
     }
+    [PermissionManagementAuthorize(PermissionManagementOperation.ReadCatalog)]
     [HttpGet("targets/companies/{companyId:guid}/branches")]
     public async Task<ActionResult<IReadOnlyList<PermissionTargetBranchOptionDto>>> GetTargetBranches(
         Guid companyId,
@@ -90,6 +92,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
     /// Resolves server-side metadata and the canonical <c>ProviderKey</c> for
     /// <c>U</c>, <c>R</c> (<c>roleId</c> -&gt; exact <c>RoleName</c>), <c>UC</c>, or <c>UCB</c>.
     /// </summary>
+    [PermissionManagementAuthorize(PermissionManagementOperation.ReadCatalog)]
     [HttpPost("targets/resolve")]
     public async Task<ActionResult<ResolvedPermissionTargetDto>> ResolveTarget(
         [FromBody] ResolvePermissionTargetRequest request,
@@ -98,6 +101,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         return RamshaResult(await targetResolverService.ResolveAsync(request, cancellationToken));
     }
+    [PermissionManagementAuthorize(PermissionManagementOperation.ReadCatalog)]
     [HttpGet("audit-logs")]
     public async Task<ActionResult<IReadOnlyList<PermissionAuditLogDto>>> GetAuditLogs(
         [FromQuery] PermissionAuditLogFilter filter,

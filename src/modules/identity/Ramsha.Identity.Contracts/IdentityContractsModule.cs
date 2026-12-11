@@ -1,3 +1,4 @@
+using Ramsha.Authorization;
 
 using Ramsha.Identity.Shared;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +12,7 @@ public class IdentityContractsModule : RamshaModule
     {
         base.Register(context);
         context
-        .DependsOn<IdentitySharedModule>()
+        .DependsOn<IdentitySharedModule>().DependsOn<AuthorizationModule>()
         .DependsOn<SettingsModule>();
     }
     public override void Prepare(PrepareContext context)
@@ -21,6 +22,9 @@ public class IdentityContractsModule : RamshaModule
     }
     public override void BuildServices(BuildServicesContext context)
     {
+        context.Services.AddTransient<IdentityPermissionDefinitionProvider>();
+        context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<IdentityPermissionDefinitionProvider>());
+
         context.Services.AddTransient<IdentitySettingDefinitionProvider>();
         context.Services.Configure<RamshaSettingsOptions>(options =>
             options.DefinitionProviders.TryAdd<IdentitySettingDefinitionProvider>());

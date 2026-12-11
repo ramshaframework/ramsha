@@ -195,7 +195,7 @@ in errors, and encrypted option values remain redacted.
 
 ## Permission definition ownership
 
-`PermissionWorkspaceDefinitionProvider` and its registration belong to
+`PermissionManagementDefinitionProvider` and its registration belong to
 `Ramsha.Permissions.Contracts`. `PermissionManagementPermissions` (including GroupName)
 belongs to `Ramsha.Permissions.Shared`. `PermissionManagementOptions` retains the configurable
 root and derives child names from it; defaults come from the Shared constants. Contracts-only

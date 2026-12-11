@@ -23,7 +23,7 @@ public class PermissionContractCleanupTests
         Assert.DoesNotContain(typeof(IUserFinder<Guid>).GetMethods().Concat(typeof(IRoleFinder<Guid>).GetMethods()), method =>
             method.GetParameters().Any(p => p.Name is "companyId" or "branchId"));
         Assert.DoesNotContain(typeof(PermissionAuditWriter).GetConstructors().Single().GetParameters(),
-            p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
+            p => p.ParameterType == typeof(PermissionManagementAuthorizer));
         var method = typeof(IEffectivePermissionsService).GetMethods().Single();
         Assert.Equal(new[] { typeof(EffectivePermissionsRequest), typeof(CancellationToken) }, method.GetParameters().Select(p => p.ParameterType));
         Assert.Equal("permissions", new PermissionManagementOptions().PermissionName);

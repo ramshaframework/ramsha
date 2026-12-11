@@ -10,5 +10,15 @@
   "translations.reset": "إعادة تعيين الترجمة",
   "translations.search": "ابحث في الترجمات…",
   "translations.empty": "لا توجد ترجمات.",
-  "translations.saved": "تم حفظ الترجمة."
+  "translations.saved": "تم حفظ الترجمة.",
+  "translations.permissions": "الترجمات",
+  "translations:languages": "اللغات",
+  "translations:languages:create": "إضافة اللغات",
+  "translations:languages:delete": "حذف اللغات",
+  "translations:languages:activate": "تفعيل اللغات",
+  "translations:languages:deactivate": "تعطيل اللغات",
+  "translations:languages:setDefault": "تعيين اللغة الافتراضية",
+  "translations:texts": "نصوص الترجمة",
+  "translations:texts:update": "تعديل الترجمات",
+  "translations:texts:restore": "استعادة الترجمات"
 }

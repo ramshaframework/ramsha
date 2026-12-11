@@ -90,7 +90,7 @@ public class ModuleDecouplingTests
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         Assert.IsType<PermissionOrganizationManagementAuthorizer>(services.GetRequiredService<IOrganizationManagementAuthorizer>());
-        Assert.IsType<WorkspacePermissionManagementAuthorizer>(services.GetRequiredService<IPermissionManagementAuthorizer>());
+        Assert.IsType<PermissionManagementAuthorizer>(services.GetRequiredService<IPermissionManagementAuthorizer>());
         Assert.IsType<RequestScopedPermissionStore>(services.GetRequiredService<IPermissionStore>());
         Assert.IsType<AuditedPermissionsService>(services.GetRequiredService<IPermissionsService>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
@@ -194,6 +194,6 @@ public class ModuleDecouplingTests
             .ResolveAsync(new() { ProviderName = "U", UserId = targetId }));
         reads.VerifyAll(); users.VerifyAll(); writes.VerifyAll();
         foreach (var type in new[] { typeof(EffectivePermissionsService), typeof(PermissionTargetResolverService), typeof(PermissionAuditQueryService) })
-            Assert.DoesNotContain(type.GetConstructors().Single().GetParameters(), p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
+            Assert.DoesNotContain(type.GetConstructors().Single().GetParameters(), p => p.ParameterType == typeof(PermissionManagementAuthorizer));
     }
 }

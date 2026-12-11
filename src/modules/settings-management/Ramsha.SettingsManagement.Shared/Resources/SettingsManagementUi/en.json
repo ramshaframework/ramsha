@@ -13,5 +13,9 @@
   "settings.save": "Save setting",
   "settings.saved": "Setting saved.",
   "settings.empty": "No settings found.",
-  "settings.options.search": "Search options…"
+  "settings.options.search": "Search options…",
+  "settingsManagement.permissions": "Settings",
+  "settings": "Settings",
+  "settings:update": "Update settings",
+  "settings:reset": "Reset settings"
 }

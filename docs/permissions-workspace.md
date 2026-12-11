@@ -197,7 +197,7 @@ interfaces. Remove legacy ERP copies; the framework R/RC/RCB resolvers intention
 Replace references to `ErpPermissionManagementAuthorizer` with the new
 the appropriate `IPermissionManagementAuthorizer`, `IPermissionWorkspaceAccess`, or
 `IScopedRoleAssignmentAuthorizer` contract instead of coupling UI/query services to the
-concrete `WorkspacePermissionManagementAuthorizer`.
+concrete `PermissionManagementAuthorizer`.
 Keep only app-specific permissions, presentation and genuine ERP rules in the
 app projects. The old narrow `IAppPermissionsDbContext` is unnecessary when it
 only duplicated the framework grant/audit sets.

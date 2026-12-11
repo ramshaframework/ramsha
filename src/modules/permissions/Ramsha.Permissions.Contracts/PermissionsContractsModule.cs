@@ -13,7 +13,7 @@ public class PermissionsContractsModule : RamshaModule
     }
     public override void BuildServices(BuildServicesContext context)
     {
-        context.Services.AddTransient<PermissionWorkspaceDefinitionProvider>();
-        context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
+        context.Services.AddTransient<PermissionManagementDefinitionProvider>();
+        context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionManagementDefinitionProvider>());
     }
 }

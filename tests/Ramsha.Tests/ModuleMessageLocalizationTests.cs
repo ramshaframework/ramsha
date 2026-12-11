@@ -122,10 +122,10 @@ public sealed class ModuleMessageLocalizationTests
     public void Permission_definitions_belong_to_Contracts_and_permission_names_to_Shared()
     {
         using var app = Host();
-        Assert.Equal(typeof(PermissionsContractsModule).Assembly, typeof(PermissionWorkspaceDefinitionProvider).Assembly);
+        Assert.Equal(typeof(PermissionsContractsModule).Assembly, typeof(PermissionManagementDefinitionProvider).Assembly);
         Assert.Equal(typeof(PermissionsSharedModule).Assembly, typeof(PermissionManagementPermissions).Assembly);
         var registered = app.Services.GetRequiredService<IOptions<RamshaPermissionOptions>>().Value.DefinitionProviders;
-        Assert.Single(registered.Where(t => t == typeof(PermissionWorkspaceDefinitionProvider)));
+        Assert.Single(registered.Where(t => t == typeof(PermissionManagementDefinitionProvider)));
         var options = new PermissionManagementOptions();
         Assert.Equal(PermissionManagementPermissions.Default, options.PermissionName);
         Assert.Equal(PermissionManagementPermissions.Manage, options.ManagePermissionName);

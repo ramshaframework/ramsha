@@ -13,5 +13,9 @@
   "settings.save": "حفظ الإعداد",
   "settings.saved": "تم حفظ الإعداد.",
   "settings.empty": "لا توجد إعدادات.",
-  "settings.options.search": "ابحث في الخيارات…"
+  "settings.options.search": "ابحث في الخيارات…",
+  "settingsManagement.permissions": "الإعدادات",
+  "settings": "الإعدادات",
+  "settings:update": "تعديل الإعدادات",
+  "settings:reset": "إعادة تعيين الإعدادات"
 }

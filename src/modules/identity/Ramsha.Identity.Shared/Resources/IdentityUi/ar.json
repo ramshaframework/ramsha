@@ -15,5 +15,20 @@
   "roles.isDefault": "دور افتراضي للمستخدمين الجدد",
   "roles.isSystem": "دور النظام",
   "roles.systemProtected": "لا يمكن إعادة تسمية أدوار النظام أو حذفها.",
-  "roles.deleteConfirm": "هل تريد حذف الدور {{name}}؟"
+  "roles.deleteConfirm": "هل تريد حذف الدور {{name}}؟",
+  "identity.permissions": "الهوية",
+  "identity:users": "المستخدمون",
+  "identity:users:create": "إنشاء المستخدمين",
+  "identity:users:update": "تعديل المستخدمين",
+  "identity:users:delete": "حذف المستخدمين",
+  "identity:users:manageRoles": "إدارة أدوار المستخدمين",
+  "identity:users:changePassword": "تغيير كلمات المرور",
+  "identity:users:setPassword": "تعيين كلمات المرور",
+  "identity:users:setEmail": "تعيين البريد الإلكتروني",
+  "identity:users:setUserName": "تعيين أسماء المستخدمين",
+  "identity:users:manageLockout": "إدارة قفل الحسابات",
+  "identity:roles": "الأدوار",
+  "identity:roles:create": "إنشاء الأدوار",
+  "identity:roles:update": "تعديل الأدوار",
+  "identity:roles:delete": "حذف الأدوار"
 }

@@ -698,7 +698,7 @@ public sealed partial class SettingsTests
         Assert.Equal(typeof(ConsumerContext), services.GetRequiredService<IEfDbContextTypeProvider>().GetDbContextType(typeof(ISettingsManagementDbContext)));
         var resolvers = services.GetRequiredService<ISettingValueResolverManager>().Resolvers;
         Assert.Equal(new[] { "U", "G", "C", "M" }, resolvers.Select(r => r.GetProviderName()).ToArray());
-        Assert.NotNull(await services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(SettingsAuthorizationPolicies.Manage));
+        Assert.NotNull(await services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(Ramsha.SettingsManagement.Shared.SettingsManagementPermissions.Default));
         Assert.Contains(services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items.OfType<ControllerActionDescriptor>(),
             action => action.ControllerTypeInfo.AsType() == typeof(SettingsController));
     }
@@ -871,7 +871,7 @@ public sealed partial class SettingsTests
             services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(configuration ?? []).Build());
             services.AddSettingsServices();
             services.AddSettingsManagementDomainServices();
-            services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
+            services.AddAuthorization(ModulePermissionTestPolicies.Settings);
             services.AddSingleton(definitions.Object).AddSingleton(user.Object).AddSingleton(accessor.Object);
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.AddSingleton<ISettingValueProtector, SettingValueProtector>();
@@ -896,7 +896,7 @@ public sealed partial class SettingsTests
         public void SignIn(string id, bool admin = false)
         {
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id) };
-            if (admin) claims.Add(new(SettingsAuthorizationPolicies.ManagementClaim, "true"));
+            if (admin) claims.Add(new("settings-admin", "true"));
             principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         }
         public Context Open()

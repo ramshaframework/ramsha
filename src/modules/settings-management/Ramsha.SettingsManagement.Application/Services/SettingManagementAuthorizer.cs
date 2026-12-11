@@ -15,7 +15,12 @@ public sealed class SettingManagementAuthorizer(IPrincipalAccessor principal, IC
         var user = principal.Principal ?? new ClaimsPrincipal();
         if (user.Identity?.IsAuthenticated != true)
             throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AuthenticationIsRequired);
-        if ((await authorization.AuthorizeAsync(user, resource, SettingsAuthorizationPolicies.Manage)).Succeeded)
+        if ((await authorization.AuthorizeAsync(user, resource, resource.Operation switch
+        {
+            SettingManagementOperation.Write => SettingsManagementPermissions.Update,
+            SettingManagementOperation.Reset => SettingsManagementPermissions.Reset,
+            _ => SettingsManagementPermissions.Default
+        })).Succeeded)
             return new(true);
         var ownUser = resource.ProviderName == "U" && !string.IsNullOrWhiteSpace(currentUser.Id) &&
             (resource.Operation == SettingManagementOperation.DiscoverProvider || resource.ProviderKey == currentUser.Id);

@@ -129,8 +129,7 @@ public class IdentityRoleFlagsTests
             builder.Services.AddScoped(_ => new DbContextOptionsBuilder<IdentityContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r => r.AddIdentity());
             builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
-            if (configurePolicy) builder.Services.AddAuthorization(o => o.AddPolicy(IdentityApiPolicies.Management,
-                p => p.RequireAuthenticatedUser().RequireClaim("identity-admin", "true")));
+            if (configurePolicy) builder.Services.AddAuthorization(o => ModulePermissionTestPolicies.Identity(o));
             var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapControllers();
             using (var scope = app.Services.CreateScope()) await scope.ServiceProvider.GetRequiredService<IdentityContext>().Database.EnsureCreatedAsync();
             await app.StartAsync(); return new(app, connection);

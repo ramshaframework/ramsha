@@ -18,7 +18,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddPermissionsApplicationServices(this IServiceCollection services)
     {
         services.AddRamshaService<IPermissionsService, PermissionsService>();
-        services.AddAuthorizationCore(PermissionManagementPolicies.Configure);
+        services.AddAuthorizationCore();
         services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.TryAddScoped<IScopedPermissionEvaluation>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
@@ -29,10 +29,10 @@ public static class ServiceCollectionExtensions
         services.AddScoped<RequestScopedPermissionStore>();
         services.Replace(ServiceDescriptor.Scoped<IPermissionStore>(sp => sp.GetRequiredService<RequestScopedPermissionStore>()));
         services.AddScoped<IPermissionBatchPreloader>(sp => sp.GetRequiredService<RequestScopedPermissionStore>());
-        services.AddScoped<WorkspacePermissionManagementAuthorizer>();
-        services.TryAddScoped<IPermissionWorkspaceAccess>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
-        services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>()));
-        services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
+        services.AddScoped<PermissionManagementAuthorizer>();
+        services.TryAddScoped<IPermissionWorkspaceAccess>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>());
+        services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>()));
+        services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>());
         services.AddScoped<IPermissionAuditWriter, PermissionAuditWriter>();
         services.AddScoped<IPermissionAuditQueryService, PermissionAuditQueryService>();
         services.AddScoped<IPermissionGrantChangeHandler, PermissionGrantChangeHandler>();

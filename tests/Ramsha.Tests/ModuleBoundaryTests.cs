@@ -42,7 +42,7 @@ public class ModuleBoundaryTests
         Assert.Same(typeof(OrganizationPermissionsModule).Assembly, typeof(UserCompanyPermissionValueResolver).Assembly);
         Assert.Same(typeof(OrganizationPermissionsModule).Assembly, typeof(UserCompanyBranchPermissionValueResolver).Assembly);
         Assert.DoesNotContain(typeof(PermissionOrganizationManagementAuthorizer).GetConstructors().Single().GetParameters(),
-            p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
+            p => p.ParameterType == typeof(PermissionManagementAuthorizer));
     }
 
     [Fact]

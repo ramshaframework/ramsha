@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Authorization;
 
 using Microsoft.AspNetCore.Mvc;
@@ -6,7 +7,7 @@ using Ramsha.Identity.Contracts;
 
 namespace Ramsha.Identity.Api;
 
-[Authorize(Policy = IdentityApiPolicies.Management)]
+[Authorize]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ControllerName("users")]
 public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService) : RamshaApiController
@@ -14,41 +15,50 @@ where TCreateDto : CreateRamshaIdentityUserDto
 where TUpdateDto : UpdateRamshaIdentityUserDto
 where TDto : RamshaIdentityUserDto
 {
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
   [HttpGet("{id}")]
   public async Task<ActionResult<TDto>> Get(TId id)
   => RamshaResult(await UnitOfWork(() => userService.Get(id)));
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
   [HttpGet]
   public async Task<ActionResult<List<TDto>>> GetList()
   => RamshaResult(await UnitOfWork(() => userService.GetList()));
+    [Authorize(Policy = IdentityPermissions.Users.Create)]
 
   [HttpPost]
   public async Task<ActionResult<string>> Create(TCreateDto createDto)
   => RamshaResult(await UnitOfWork(() => userService.Create(createDto)));
+    [Authorize(Policy = IdentityPermissions.Users.Update)]
 
   [HttpPut("{id}")]
   public async Task<ActionResult> Update(TId id, TUpdateDto updateDto)
    => RamshaResult(await UnitOfWork(() => userService.Update(id, updateDto)));
+    [Authorize(Policy = IdentityPermissions.Users.Delete)]
 
   [HttpDelete("{id}")]
   public async Task<ActionResult> Delete(TId id)
     => RamshaResult(await UnitOfWork(() => userService.Delete(id)));
 
   // roles
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
   [HttpPost("{id}/roles/{roleName}")]
   public async Task<ActionResult> AddToRole(TId id, string roleName)
     => RamshaResult(await UnitOfWork(() => userService.AddToRoleAsync(id, roleName)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
 
 
   [HttpDelete("{id}/roles/{roleName}")]
   public async Task<ActionResult> RemoveFromRole(TId id, string roleName)
     => RamshaResult(await UnitOfWork(() => userService.RemoveFromRoleAsync(id, roleName)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
 
 
   [HttpPut("{id}/roles")]
   public async Task<ActionResult> SetRoles(TId id, List<string> roles)
     => RamshaResult(await UnitOfWork(() => userService.SetRolesAsync(id, roles)));
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
 
   [HttpGet("{id}/roles")]
@@ -57,9 +67,11 @@ where TDto : RamshaIdentityUserDto
 
 
   //password
+    [Authorize(Policy = IdentityPermissions.Users.ChangePassword)]
   [HttpPost("{id}/password/change")]
   public async Task<ActionResult> ChangePassword(TId id, [FromBody] ChangeIdentityUserPasswordRequest request)
    => RamshaResult(await UnitOfWork(() => userService.ChangePasswordAsync(id, request.OldPassword, request.NewPassword)));
+    [Authorize(Policy = IdentityPermissions.Users.SetPassword)]
 
 
   [HttpPost("{id}/password/set")]
@@ -68,9 +80,11 @@ where TDto : RamshaIdentityUserDto
 
 
   //email and user
+    [Authorize(Policy = IdentityPermissions.Users.SetEmail)]
   [HttpPost("{id}/email/set")]
   public async Task<ActionResult> SetEmail(TId id, [FromBody] SetIdentityUserEmailRequest request)
    => RamshaResult(await UnitOfWork(() => userService.SetEmailAsync(id, request.Email)));
+    [Authorize(Policy = IdentityPermissions.Users.SetUserName)]
 
   [HttpPost("{id}/username/set")]
   public async Task<ActionResult> SetUsername(TId id, [FromBody] SetIdentityUserNameRequest request)
@@ -78,9 +92,11 @@ where TDto : RamshaIdentityUserDto
 
 
   //token
+    [Authorize(Policy = IdentityPermissions.Users.ManageLockout)]
   [HttpPost("{id}/lockout")]
   public async Task<ActionResult> SetLockout(TId id, [FromBody] SetIdentityUserLockoutRequest request)
    => RamshaResult(await UnitOfWork(() => userService.SetLockoutAsync(id, request.End)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageLockout)]
 
 
   [HttpPost("{id}/unlock")]
