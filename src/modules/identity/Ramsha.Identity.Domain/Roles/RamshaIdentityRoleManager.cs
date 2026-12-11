@@ -58,8 +58,24 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
     private readonly IReadOnlyList<IIdentityRoleDeletionHandler<TId>> _deletionHandlers;
     private readonly IUnitOfWorkManager? _work;
 
+    public override Task<IdentityResult> SetRoleNameAsync(TRole role, string? name)
+    {
+        ArgumentNullException.ThrowIfNull(role);
+        if (role.IsSystem && !string.Equals(role.Name, name, StringComparison.Ordinal))
+            return Task.FromResult(SystemRoleError());
+        return base.SetRoleNameAsync(role, name);
+    }
+
+    private static IdentityResult SystemRoleError() => IdentityResult.Failed(new IdentityError
+    {
+        Code = "Identity:Roles:SystemRoleProtected",
+        Description = "A system role cannot be renamed or deleted."
+    });
+
     public override async Task<IdentityResult> DeleteAsync(TRole role)
     {
+        ArgumentNullException.ThrowIfNull(role);
+        if (role.IsSystem) return SystemRoleError();
         if (_deletionHandlers.Count == 0) return await base.DeleteAsync(role);
         var work = _work ?? throw new InvalidOperationException("Role deletion handlers require a unit of work manager.");
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);

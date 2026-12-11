@@ -16,7 +16,7 @@ public interface IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId> :
     Task<IRamshaResult> Update(TId id, TUpdateDto updateDto);
     Task<IRamshaResult> Delete(TId id);
     Task<RamshaResult<TDto>> Get(TId id);
-    Task<RamshaResult<List<TDto>>> GetList(TId id);
+    Task<RamshaResult<List<TDto>>> GetList();
 }
 
 public interface IRamshaIdentityRoleServiceBase;

@@ -78,7 +78,7 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
                 }
             }
 
-            await userManager.AddToBaseRoles(user);
+            await userManager.AddToDefaultRoles(user);
 
             return user.Id.ToString()!;
         });
@@ -122,7 +122,10 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
             Email = user.Email,
             EmailConfirmed = user.EmailConfirmed,
             PhoneNumber = user.PhoneNumber,
-            PhoneNumberConfirmed = user.PhoneNumberConfirmed
+            PhoneNumberConfirmed = user.PhoneNumberConfirmed,
+            LockoutEnabled = user.LockoutEnabled,
+            LockoutEnd = user.LockoutEnd,
+            AccessFailedCount = user.AccessFailedCount
         };
     }
 
@@ -263,10 +266,7 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
            var getUser = await userManager.GetByIdAsync(id);
            if (!getUser.Succeeded) return getUser.Error!;
 
-           var result = await userManager.RemovePasswordAsync(getUser.Value);
-           if (!result.Succeeded) return result.MapToRamshaError();
-
-           result = await userManager.AddPasswordAsync(getUser.Value, newPassword);
+           var result = await userManager.SetPasswordAsync(getUser.Value, newPassword);
            if (!result.Succeeded) return result.MapToRamshaError();
 
            return Success();

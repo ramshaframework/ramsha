@@ -22,8 +22,8 @@ where TDto : RamshaIdentityRoleDto
   => RamshaResult(await UnitOfWork(() => roleService.Get(id)));
 
   [HttpGet]
-  public async Task<ActionResult<List<TDto>>> GetList(TId id)
-=> RamshaResult(await UnitOfWork(() => roleService.GetList(id)));
+  public async Task<ActionResult<List<TDto>>> GetList()
+=> RamshaResult(await UnitOfWork(() => roleService.GetList()));
 
   [HttpPost]
   public async Task<ActionResult<string>> Create(TCreateDto createDto)

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -7,5 +8,7 @@ namespace Ramsha.Identity.Contracts;
 
 public class UpdateRamshaIdentityRoleDto
 {
-    public string Name { get; set; }
+    [Required, StringLength(256)]
+    public string Name { get; set; } = string.Empty;
+    public bool? IsDefault { get; set; }
 }

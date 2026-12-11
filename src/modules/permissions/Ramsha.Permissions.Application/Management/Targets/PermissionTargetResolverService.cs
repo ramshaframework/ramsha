@@ -39,7 +39,7 @@ public sealed class PermissionTargetResolverService(
             .Select(role => new PermissionTargetRoleOptionDto(
                 role.Id,
                 role.Name ?? string.Empty,
-                role.IsBase))
+                role.IsDefault, role.IsSystem))
             .ToArray();
         var accessibleCompanies = await orgAccessValidator.GetAccessibleCompaniesAsync(actorId, cancellationToken);
         var companyOptions = new List<PermissionTargetCompanyOptionDto>(accessibleCompanies.Count);
@@ -138,7 +138,8 @@ public sealed class PermissionTargetResolverService(
                         UserId: user.Id,
                         RoleId: null,
                         RoleName: null,
-                        IsBaseRole: null,
+                        IsDefaultRole: null,
+                        IsSystemRole: null,
                         IsTargetLockedOut: user.IsLockedOut,
                         HasTargetScopeMembership: null,
                         CompanyId: null,
@@ -185,7 +186,8 @@ public sealed class PermissionTargetResolverService(
                         UserId: null,
                         RoleId: role.Id,
                         RoleName: role.Name,
-                        IsBaseRole: role.IsBase,
+                        IsDefaultRole: role.IsDefault,
+                        IsSystemRole: role.IsSystem,
                         IsTargetLockedOut: null,
                         HasTargetScopeMembership: null,
                         CompanyId: null,
@@ -220,7 +222,7 @@ public sealed class PermissionTargetResolverService(
                 await managementAuthorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
                 var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, companyId, request.BranchId, cancellationToken);
                 return new ResolvedPermissionTargetDto(provider, key, role.Name, role.Id.ToString("D"), null, role.Id, role.Name,
-                    role.IsBase, null, null, companyId, company.Code, company.DisplayName, branch?.Id, branch?.Code, branch?.DisplayName,
+                    role.IsDefault, role.IsSystem, null, null, companyId, company.Code, company.DisplayName, branch?.Id, branch?.Code, branch?.DisplayName,
                     !branchRequired, false, true, true, canUpdate);
             }
             case PermissionProviderNames.UserCompany:
@@ -252,7 +254,8 @@ public sealed class PermissionTargetResolverService(
                         UserId: user.Id,
                         RoleId: null,
                         RoleName: null,
-                        IsBaseRole: null,
+                        IsDefaultRole: null,
+                        IsSystemRole: null,
                         IsTargetLockedOut: user.IsLockedOut,
                         HasTargetScopeMembership: targetHasMembership,
                         CompanyId: company.Id,
@@ -299,7 +302,8 @@ public sealed class PermissionTargetResolverService(
                         UserId: user.Id,
                         RoleId: null,
                         RoleName: null,
-                        IsBaseRole: null,
+                        IsDefaultRole: null,
+                        IsSystemRole: null,
                         IsTargetLockedOut: user.IsLockedOut,
                         HasTargetScopeMembership: targetHasMembership,
                         CompanyId: company.Id,

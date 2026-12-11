@@ -20,8 +20,8 @@ public abstract class RamshaIdentityRoleServiceBase<TDto, TCreateDto, TUpdateDto
     public virtual Task<RamshaResult<TDto>> Get(TId id)
         => Implementation.Get(id);
 
-    public virtual Task<RamshaResult<List<TDto>>> GetList(TId id)
-        => Implementation.GetList(id);
+    public virtual Task<RamshaResult<List<TDto>>> GetList()
+        => Implementation.GetList();
 
     public virtual Task<RamshaResult<string>> Create(TCreateDto createDto)
         => Implementation.Create(createDto);

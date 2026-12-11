@@ -33,6 +33,6 @@ public sealed class IdentityRoleFinder<TRole, TId>(IIdentityRoleRepository<TRole
     {
         ct.ThrowIfCancellationRequested(); using var unit = work.Begin(new());
         return await roles.ReadOnlyListAsync<RoleInfo<TId>>(b => b.Where(predicate).OrderBy(x => x.Name).ThenBy(x => x.Id).Take(take)
-            .Select(x => new RoleInfo<TId>(x.Id, x.Name, x.IsBase)), ct);
+            .Select(x => new RoleInfo<TId>(x.Id, x.Name, x.IsDefault, x.IsSystem)), ct);
     }
 }

@@ -48,7 +48,8 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         {
             Id = role.Id.ToString(),
             Name = role.Name,
-            IsBase = role.IsBase
+            IsDefault = role.IsDefault,
+            IsSystem = role.IsSystem
         };
     }
 
@@ -58,7 +59,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         {
             Id = GenerateId(),
             Name = createDto.Name,
-            IsBase = createDto.IsBase
+            IsDefault = createDto.IsDefault
         };
     }
 
@@ -76,6 +77,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
     protected virtual TRole MapUpdate(TRole user, TUpdateDto updateDto)
     {
         user.Name = updateDto.Name;
+        if (updateDto.IsDefault.HasValue) user.IsDefault = updateDto.IsDefault.Value;
         return user;
     }
 
@@ -105,6 +107,8 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
             return NotFound(message: "no role found with this id");
         }
 
+        if (role.IsSystem && !string.Equals(role.Name, updateDto.Name, StringComparison.Ordinal))
+            return BadRequest(code: "Identity:Roles:SystemRoleProtected", message: "A system role cannot be renamed.");
         MapUpdate(role, updateDto);
         var result = await manager.UpdateAsync(role);
         if (!result.Succeeded)
@@ -114,7 +118,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         return Success();
     }
 
-    public async Task<RamshaResult<List<TDto>>> GetList(TId id)
+    public async Task<RamshaResult<List<TDto>>> GetList()
     {
         var roles = await repository.GetListAsync();
         return roles.Select(ToDto).ToList();

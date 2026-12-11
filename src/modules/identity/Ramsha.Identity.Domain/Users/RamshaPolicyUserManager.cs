@@ -33,6 +33,17 @@ public class RamshaPolicyUserManager<TUser>(
     public override Task<IdentityResult> AddPasswordAsync(TUser user, string password)
         => WithPolicyAsync(() => base.AddPasswordAsync(user, password));
 
+    /// <summary>Trusted administrative password replacement. Validate before changing the hash;
+    /// never remove the old password before discovering that the new one is invalid.</summary>
+    public virtual Task<IdentityResult> SetPasswordAsync(TUser user, string password)
+        => WithPolicyAsync(async () =>
+        {
+            ArgumentNullException.ThrowIfNull(user);
+            ArgumentNullException.ThrowIfNull(password);
+            var result = await UpdatePasswordHash(user, password, validatePassword: true);
+            return result.Succeeded ? await UpdateUserAsync(user) : result;
+        });
+
     public override Task<IdentityResult> ChangePasswordAsync(TUser user, string currentPassword, string newPassword)
         => WithPolicyAsync(() => base.ChangePasswordAsync(user, currentPassword, newPassword));
 

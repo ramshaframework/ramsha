@@ -216,7 +216,7 @@ public class IdentityServiceReplacementTests
         using var root = services.BuildServiceProvider();
         var facade = root.GetRequiredService<RoleContract>();
         var id = Guid.NewGuid();
-        await facade.Get(id); await facade.GetList(id); await facade.Create(new());
+        await facade.Get(id); await facade.GetList(); await facade.Create(new());
         await facade.Update(id, new()); await facade.Delete(id);
         Assert.Equal(5, backend.Invocations.Count);
         Assert.All(backend.Invocations.GroupBy(i => i.Method.Name), group => Assert.Single(group));

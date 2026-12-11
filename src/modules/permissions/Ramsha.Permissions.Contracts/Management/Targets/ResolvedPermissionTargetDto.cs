@@ -9,7 +9,8 @@ public sealed record ResolvedPermissionTargetDto(
     Guid? RoleId,
 
     string? RoleName,
-    bool? IsBaseRole,
+    bool? IsDefaultRole,
+    bool? IsSystemRole,
     bool? IsTargetLockedOut,
     bool? HasTargetScopeMembership,
     Guid? CompanyId,

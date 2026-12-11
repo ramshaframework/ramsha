@@ -98,9 +98,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 {
 
-    public virtual async Task AddToBaseRoles(TUser user)
+    public virtual async Task AddToDefaultRoles(TUser user)
     {
-        var roles = await roleRepository.GetListAsync(x => x.IsBase);
+        var roles = await roleRepository.GetListAsync(x => x.IsDefault);
         foreach (var role in roles)
         {
             if (!user.IsInRole(role.Id))
