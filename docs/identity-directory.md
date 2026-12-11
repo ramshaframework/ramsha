@@ -80,9 +80,12 @@ builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
 
 This composes IdentityPermissionsModule and OrganizationIdentityModule, then adds only UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
-Its scoped role-link adapter replaces the unscoped adapter; it does not fall back to global
-UserRole/JWT roles when a company/branch scope is absent. Base module families have no reverse
-references to either integration project.
+It adds `ScopedRolePermissionValueResolver` without replacing global role resolution.
+Global roles apply across all companies/branches, while scoped roles add permissions only
+within their valid assignment scope. Both read the same R + exact RoleName grants.
+The role-link adapter checks both global UserRole and scoped membership for shared-role
+self-escalation protection. Global permission grants never create organization membership.
+Base module families have no reverse references to either integration project.
 
 ## Role deletion ownership and rollback
 

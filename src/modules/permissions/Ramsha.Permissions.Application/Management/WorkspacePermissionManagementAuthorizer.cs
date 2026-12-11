@@ -372,14 +372,16 @@ cancellationToken);
                             cancellationToken);
                         if (actorHoldsRole)
                         {
-                            // Prevent indirect self-escalation by granting unheld permissions to a role assigned to oneself.
+                            // Shared R grants can affect global memberships. A permission held only in
+                            // the current scope cannot be used to promote one's own role globally.
+                            using var globalScope = currentOrganization.Change(null, null);
                             await batchPreloader.PreloadAsync(
                                 [(PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId))],
                                 cancellationToken);
                             foreach (var name in enablingNames)
                             {
                                 if (!await permissionChecker.IsAssignedAsync(actor, name))
-                                    throw Forbidden($"Cannot grant '{name}' to a role currently assigned to your own account without holding it directly.")
+                                    throw Forbidden($"Cannot grant '{name}' to a role currently assigned to your own account without holding it globally.")
     ;
                             }
                         }

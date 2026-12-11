@@ -199,10 +199,12 @@ This adapter currently supports **Guid Identity IDs**, including replacement use
 and role classes. Non-Guid apps can use the base module with their own directory.
 
 It adds a separate `OrganizationRoleAssignment` relation. Existing Identity
-`UserRole` rows/tables and ordinary global Identity behavior are unchanged when the
-adapter is absent. When enabled, it **replaces the R role-key source**:
+`UserRole` rows/tables are unchanged. When enabled, it **adds an independent scoped
+R resolver without replacing the global role resolver**:
 
-- No valid organization scope = no R roles; JWT/global role claims are not fallback.
+- Global roles apply in every company/branch, just like global direct U grants.
+- No valid organization scope = no scoped-role contribution; global roles still apply.
+- Global permission grants do not create company/branch membership or bypass organization access checks.
 - Company scope uses company-wide assignments only; branch scope includes company
   assignments plus that exact branch's assignments.
 - User lockout, live membership, active flag, expiry and role existence are checked.
@@ -210,7 +212,14 @@ adapter is absent. When enabled, it **replaces the R role-key source**:
   ID on every evaluation, so role renames use the new name and deleted roles stop
   granting. Existing permission-store rename/delete maintenance remains unchanged;
   no silent RoleId conversion or migration occurs.
-- Direct U grants are still U grants; this adapter changes R resolution only.
+- `RolePermissionValueResolver` uses the global `IRolePermissionKeyProvider` (authenticated
+  claims by default). `ScopedRolePermissionValueResolver` uses the separate
+  `IScopedRolePermissionKeyProvider`, implemented by `OrganizationRolePermissionKeyProvider`.
+- Both resolvers read the same stored `R + exact RoleName` grants. `Providers = ["R"]`
+  enables either membership source; `["U"]` enables neither. No new grant provider,
+  scoped grant key or database migration is introduced.
+- Direct U grants are unchanged. Within a valid scope, effective permissions are the
+  union of U, global R, scoped R, UC and UCB, subject to definition provider restrictions.
 
 `/api/organization/role-assignments` supports GET (query `userId`, `companyId`,
 optional `branchId`), POST assignment JSON, PUT `/{id}` active/expiry JSON, DELETE
@@ -250,7 +259,7 @@ adapters in Identity.
 - Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
 - Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`, not Identity managers; its namespace now matches that application layer.
 - `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for active, unexpired role links and company-wide/exact-branch scope matching. It does not confer access: callers still validate active users and membership before querying.
-- Organization.Identity enables Identity-backed framework finders, enables the assignment service/controller and replaces runtime R keys. Loading Organization alone still does not activate scoped Identity roles or their API.
+- Organization.Identity enables Identity-backed framework finders, enables the assignment service/controller and adds scoped runtime R evaluation without replacing global roles. Loading Organization alone still does not activate scoped Identity roles or their API.
 - Permissions owns grants and management/audit behavior. Permissions.Identity enables Identity-backed framework finders and owns permission role lifecycle maintenance without Organization. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
 - Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
 - The base Permissions module no longer registers workspace evaluation caches merely to satisfy type discovery. Framework finder defaults are neutral and fail closed; only workspace activation registers its caches; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.

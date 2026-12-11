@@ -104,6 +104,36 @@ public class PermissionRoleLifecycleTests
         await Assert.ThrowsAsync<RamshaErrorException>(() => services.GetRequiredService<IPermissionsService>().AssignAsync("test:read", "R", role.Name));
     }
 
+    [Fact]
+    public async Task Scope_only_permission_cannot_be_promoted_into_own_global_role_and_provider_catalog_stays_unique()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var role = new RamshaIdentityRole(Guid.NewGuid(), "OwnRole");
+        Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
+        var actor = new RamshaIdentityUser(Guid.NewGuid(), "Actor"); actor.AddRole(role.Id);
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(actor);
+        var company = new Company("A", "A"); var branch = new Branch(company.Id, "A1", "A1");
+        await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
+        await services.GetRequiredService<IRepository<Branch>>().AddAsync(branch);
+        await services.GetRequiredService<IRepository<UserCompanyAccess>>().AddAsync(new(actor.Id, company.Id, BranchAccessMode.AllBranches));
+        await database.Work.Current!.SaveChangesAsync();
+        var grants = services.GetRequiredService<IPermissionManager>();
+        await grants.AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", actor.Id.ToString("D"));
+        await grants.AssignAsync("test:read", "UCB", Ramsha.Permissions.Shared.ScopedPermissionKey.BuildUserCompanyBranch(actor.Id, company.Id, branch.Id));
+        var principalValue = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString("D"))], "test"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(principalValue);
+        var current = services.GetRequiredService<ICurrentOrganization>();
+        using var scope = current.Change(company.Id, branch.Id);
+        Assert.True(await services.GetRequiredService<IPermissionChecker>().IsAssignedAsync(principalValue, "test:read"));
+        var permissions = services.GetRequiredService<IPermissionsService>();
+        await Assert.ThrowsAsync<RamshaErrorException>(() => permissions.AssignAsync("test:read", "R", role.Name));
+        Assert.Equal(company.Id, current.CompanyId); Assert.Equal(branch.Id, current.BranchId);
+        var providers = await permissions.GetProvidersAsync();
+        Assert.Equal(1, providers.Count(p => p.Name == "R"));
+        var definitions = await permissions.GetDefinitionsAsync();
+        Assert.All(definitions, definition => Assert.Equal(definition.Providers.Count, definition.Providers.Distinct(StringComparer.Ordinal).Count()));
+    }
+
     public sealed class AdditiveRoleDefinitions : IPermissionDefinitionProvider
     {
         public void Define(IPermissionDefinitionContext context) => context.Group("additiveRoles", group =>

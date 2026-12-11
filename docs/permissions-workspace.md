@@ -122,9 +122,17 @@ possible without pretending their target still has a valid membership.
 The old bootstrap **claim bypass was deliberately not copied**.
 
 Branchless effective snapshots require AllBranches access, not merely company
-membership. Scoped role assignments never fall back to JWT/global role claims
-when `OrganizationIdentityModule` is enabled. The runtime R store key remains
-RoleName. Role lifecycle integration moves exact-name grants on rename, removes
+membership. Global roles remain effective across every company/branch (like U),
+while scoped roles contribute only within their active, accessible assignment scope.
+`OrganizationIdentityModule` installs `ScopedRolePermissionValueResolver` alongside
+`RolePermissionValueResolver`; it does not replace `IRolePermissionKeyProvider`.
+The runtime R store key remains RoleName for both sources. A missing scoped role does
+not remove a global role, and a global role does not grant organization membership.
+Effective snapshots preload/deduplicate both role-name sets and report their union.
+Provider catalogs list R once; definition restrictions apply to both R resolvers and
+Deny retains precedence. Shared-role self-escalation checks inspect global UserRole
+membership as well as scoped assignments, and scope-only authority cannot be promoted
+into one's own shared role grants. Role lifecycle integration moves exact-name grants on rename, removes
 them and scoped assignments on deletion, merges duplicate grant rows, rejects
 orphan-grant role-name reuse on create, and notifies revisions/caches/audit only
 on the real owning UoW's completion. Explicit custom RoleManager replacements
@@ -174,11 +182,11 @@ bootstrap claims are introduced.
 ## ERP cleanup
 
 Remove the old `PermissionRevisionStore`, request store/preloader, evaluation
-cache, UC/UCB resolvers, scoped role-key replacement, audit model/mappings,
+cache, UC/UCB resolvers, scoped role-key/resolver implementation, audit model/mappings,
 workspace controller/services, role-grant maintenance, audited decorator and
 seeder implementations/registrations from ERP once its schema/data mapping has
 been reviewed. Import the framework contracts instead of retaining duplicate
-interfaces. Do not run both role-key providers or both audited decorators.
+interfaces. Remove legacy ERP copies; the framework global and scoped role sources intentionally coexist. Do not run duplicate audited decorators.
 Replace references to `ErpPermissionManagementAuthorizer` with the new
 `WorkspacePermissionManagementAuthorizer` only where needed; ordinary consumers
 should use `IPermissionManagementAuthorizer` / `IScopedRoleAssignmentAuthorizer`.
