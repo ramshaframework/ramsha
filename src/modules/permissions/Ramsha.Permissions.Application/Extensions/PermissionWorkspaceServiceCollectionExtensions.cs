@@ -33,7 +33,6 @@ public static class PermissionWorkspaceServiceCollectionExtensions
         services.AddScoped<IPermissionAuditWriter, PermissionAuditWriter>();
         services.AddScoped<IPermissionAuditQueryService, PermissionAuditQueryService>();
         services.AddScoped<IPermissionGrantChangeHandler, PermissionGrantChangeHandler>();
-        services.AddScoped<IRolePermissionGrantMaintenance, RolePermissionGrantMaintenance>();
         services.AddScoped<IDefaultAdminPermissionSeeder, DefaultAdminPermissionSeeder>();
         services.AddScoped<IEffectivePermissionsService, EffectivePermissionsService>();
         services.AddScoped<IPermissionTargetResolverService, PermissionTargetResolverService>();

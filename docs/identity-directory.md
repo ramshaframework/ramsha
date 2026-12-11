@@ -48,7 +48,7 @@ public sealed class DocumentOwnerReader(IUserFinder<Guid> users)
 Permissions and Organization consume the framework finders directly. They do not
 copy user/role queries or maintain alternate lookup DTOs/defaults. Base modules remain
 independent of Identity; only optional integration projects enable Identity-specific
-role lifecycle behavior and scoped runtime role keys.
+role access management and scoped permission evaluation.
 
 ## Identity-only Permissions integration
 
@@ -61,7 +61,7 @@ builder.Services.AddRamsha(r => r.AddIdentityPermissions());
 ```
 
 This composes the existing Identity module and Permissions workspace. It enables Identity-backed framework
-finders, the global UserRole membership guard and role-name grant maintenance. It does
+finders and the global UserRole membership guard. It does
 not reference, enable or require Organization, its tables, middleware, memberships or scopes.
 Ordinary runtime R keys continue using the existing claims role-key provider. Live database
 UserRole membership also protects shared-role writes against indirect self-escalation, even
@@ -95,10 +95,11 @@ Explicit application RoleManager registrations remain authoritative; custom over
 retain the base implementation or preserve this transactional hook contract themselves.
 
 Organization.Identity owns `OrganizationRoleDeletionHandler`, which removes its scoped links.
-It works **without Permissions.Identity**. Permissions.Identity's manager maintains permission
-R grants and never references an Organization entity/repository. The two operations join the
-owning transaction; rollback publishes no success audit/revision. Existing post-commit audit
-writes deliberately retain their separate UoW and do not change this primary-write atomicity.
+It works **without Permissions.Identity**. Identity's ordinary manager and the optional
+Organization cleanup hook remain in use. Permissions.Identity no longer replaces the
+RoleManager and does not rename/delete R/RC/RCB grants or guard orphan-name reuse.
+Those exact-name grants remain unchanged; review them explicitly before renaming,
+deleting or reusing a role name. Reuse can make surviving grants applicable again.
 
 ## ERP upgrade
 
@@ -107,7 +108,7 @@ writes deliberately retain their separate UoW and do not change this primary-wri
 - `IPermissionIdentityDirectory`, `PermissionIdentityUser` / `PermissionIdentityRole`,
   `IOrganizationRoleDirectory` and their projection adapters/default are removed.
   Custom user systems register framework finders instead.
-- `PermissionAwareRoleManager` lives in Permissions.Identity, not Permissions.Organization.
+- The former permission grant-maintenance service/contract and Permissions RoleManager decorator are removed. Remove any application registrations or calls to those deleted APIs.
 - Keep separate AppIdentityDbContext, AppPermissionsDbContext and AppOrganizationDbContext.
   Ordinary UserRole and R keys remain unchanged. Scoped role storage now requires
   an explicit application-owned migration; no migration, seeding or key conversion

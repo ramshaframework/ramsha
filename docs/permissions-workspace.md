@@ -9,7 +9,7 @@ Workspace services and scoped management policy are opt-in; grants and audit sto
 // General permission workspace, with an application-supplied framework finders:
 r.AddPermissionsWorkspace();
 
-// Identity-backed finders + global roles + lifecycle (no Organization dependency):
+// Identity-backed finders + global role membership (no Organization dependency):
 r.AddIdentityPermissions();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
@@ -30,18 +30,18 @@ required by the Organization adapter; custom/non-Identity systems can implement
 
 | Former ERP service | Framework owner |
 | --- | --- |
-| workspace DTOs, audit/revision/cache/lifecycle ports | Permissions.Contracts |
+| workspace DTOs, audit/revision/cache ports | Permissions.Contracts |
 | `PermissionProviderNames`, `ScopedPermissionKey` | Permissions.Shared |
 | `PermissionAuditLog`, audit repository and committed-grant hook | Permissions.Domain |
 | audit mappings/context and ordered filtered database paging | Permissions.Persistence |
 | `PermissionRevisionStore`, request grant preloader/store, evaluation cache | Permissions.Application |
 | `EffectivePermissionsService`, target resolver, audit service | Permissions.Application |
-| audited canonical-service decorator, grant lifecycle maintenance, explicit admin-grant seeder | Permissions.Application |
+| audited canonical-service decorator, explicit admin-grant seeder | Permissions.Application |
 | target-aware management authorizer (formerly `ErpPermissionManagementAuthorizer`) | Permissions.Application |
 | UC/UCB and RC/RCB resolvers (enabled by Organization composition only) | Permissions.Organization |
 | effective/target/audit workspace endpoints | Permissions.Api |
 | Shared user/role finder contracts / Identity-backed query implementations | Common.Domain / Identity.Domain |
-| Global membership guard and permission role-manager integration | Permissions.Identity |
+| Global membership guard | Permissions.Identity |
 | Scoped assignment delegation/audit bridge | Permissions.Organization |
 | Scoped link cleanup on role deletion | Organization.Identity |
 | user/role company and branch access tables, role access management and deletion cleanup | Organization / Organization.Identity |
@@ -127,12 +127,12 @@ independent grant keys; scoped memberships never consume R grants or fall back t
 other scope's grants. RoleCompanyAccess and RoleBranchAccess preserve per-user role
 assignment. See [Scoped role access](scoped-role-access.md) for resolver details, scoped
 target management and the application-owned storage/grant upgrade.
-Role lifecycle integration moves exact-name grants on rename, removes
-them and scoped assignments on deletion, merges duplicate grant rows, rejects
-orphan-grant role-name reuse on create, and notifies revisions/caches/audit only
-on the real owning UoW's completion. Explicit custom RoleManager replacements
-must preserve this integration or call `IRolePermissionGrantMaintenance` from
-their own transactional lifecycle hooks.
+Role creation, rename and deletion no longer maintain permission grants automatically.
+No Permissions-specific RoleManager is installed. R/RC/RCB rows retain their original
+exact-name keys until an explicitly authorized application operation changes them.
+Review/revoke/regrant deliberately; a reused role name can consume surviving grants.
+Organization's separate role-deletion hook still cleans both role-access tables and
+rolls back with the owning transaction. It does not mutate permission grants.
 
 Grant mutation success notifications originate from the **permission manager's
 post-commit hook**, including trusted direct-manager calls and seeding. Nested
@@ -178,7 +178,7 @@ bootstrap claims are introduced.
 
 Remove the old `PermissionRevisionStore`, request store/preloader, evaluation
 cache, UC/UCB resolvers, scoped role-key/resolver implementation, audit model/mappings,
-workspace controller/services, role-grant maintenance, audited decorator and
+workspace controller/services, retired automatic role-grant maintenance, audited decorator and
 seeder implementations/registrations from ERP once its schema/data mapping has
 been reviewed. Import the framework contracts instead of retaining duplicate
 interfaces. Remove legacy ERP copies; the framework R/RC/RCB resolvers intentionally coexist. Do not run duplicate audited decorators.

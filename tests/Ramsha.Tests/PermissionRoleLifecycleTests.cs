@@ -189,7 +189,7 @@ public class PermissionRoleLifecycleTests
     }
 
     [Fact]
-    public async Task Role_lifecycle_maintains_R_RC_RCB_keys_and_both_access_tables_transactionally()
+    public async Task Identity_deletion_cleans_both_access_tables_transactionally_without_mutating_R_RC_RCB_grants()
     {
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Before");
@@ -207,9 +207,9 @@ public class PermissionRoleLifecycleTests
         var tracked = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(tracked); tracked.Name = "After";
         Assert.True((await roles.UpdateAsync(tracked)).Succeeded);
         var rows = await services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
-        Assert.Contains(rows, x => x.ProviderName == "R" && x.ProviderKey == "After");
-        Assert.Contains(rows, x => x.ProviderName == "RC" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompany("After", company.Id));
-        Assert.Contains(rows, x => x.ProviderName == "RCB" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompanyBranch("After", company.Id, branch.Id));
+        Assert.Contains(rows, x => x.ProviderName == "R" && x.ProviderKey == "Before");
+        Assert.Contains(rows, x => x.ProviderName == "RC" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompany("Before", company.Id));
+        Assert.Contains(rows, x => x.ProviderName == "RCB" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompanyBranch("Before", company.Id, branch.Id));
         using (var parent = database.Work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true))
         {
             var deleting = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(deleting);
@@ -220,7 +220,7 @@ public class PermissionRoleLifecycleTests
         Assert.Single(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
         var loaded = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(loaded);
         Assert.True((await roles.DeleteAsync(loaded)).Succeeded);
-        Assert.Empty(await services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync());
+        Assert.Equal(3, await services.GetRequiredService<IPermissionRepository>().CountAsync());
         Assert.Empty(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
         Assert.Empty(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
     }
@@ -310,7 +310,7 @@ public class PermissionRoleLifecycleTests
     }
 
     [Fact]
-    public async Task Default_identity_manager_renames_exact_R_keys_and_removes_grants_and_assignments_on_delete()
+    public async Task Identity_manager_updates_roles_and_cleans_access_without_rewriting_permission_grants()
     {
         await using var database = new Database(); database.Initialize();
         var services = database.Services;
@@ -325,24 +325,25 @@ public class PermissionRoleLifecycleTests
         await database.Work.Current!.SaveChangesAsync();
         var loaded = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(loaded); loaded.Name="NewName";
         Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
-        var maintenance = services.GetRequiredService<IRolePermissionGrantMaintenance>();
-        Assert.False(await maintenance.HasRoleNameGrantsAsync("OldName"));
-        Assert.True(await maintenance.HasRoleNameGrantsAsync("NewName"));
+        var grants = services.GetRequiredService<IPermissionRepository>();
+        Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "OldName"));
+        Assert.False(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "NewName"));
         Assert.True((await roles.DeleteAsync(loaded)).Succeeded);
-        Assert.False(await maintenance.HasRoleNameGrantsAsync("NewName"));
+        Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "OldName"));
         Assert.Empty(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
         Assert.Null(await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole,Guid>>().ReadOnlyAsync(x=>x.Id==role.Id));
     }
 
     [Fact]
-    public async Task Role_creation_does_not_inherit_orphaned_exact_name_grants()
+    public async Task Role_creation_does_not_implicitly_clean_or_reject_existing_exact_name_grants()
     {
         await using var database = new Database(); database.Initialize();
         var services=database.Services;
         Assert.True((await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read","R","Orphan")).Succeeded);
         var result=await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(new(Guid.NewGuid(),"Orphan"));
-        Assert.False(result.Succeeded); Assert.Contains(result.Errors,e=>e.Code=="OrphanRoleGrants");
-        Assert.Empty(await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole,Guid>>().ReadOnlyListAsync());
+        Assert.True(result.Succeeded);
+        Assert.Single(await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole,Guid>>().ReadOnlyListAsync());
+        Assert.True(await services.GetRequiredService<IPermissionRepository>().AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Orphan"));
     }
 
     [Fact]
@@ -361,8 +362,8 @@ public class PermissionRoleLifecycleTests
         }
         var stored=await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole,Guid>>().ReadOnlyAsync(x=>x.Id==role.Id);
         Assert.NotNull(stored); Assert.Equal("Before",stored.Name);
-        Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync("Before"));
-        Assert.False(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync("After"));
+        Assert.True(await services.GetRequiredService<IPermissionRepository>().AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Before"));
+        Assert.False(await services.GetRequiredService<IPermissionRepository>().AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "After"));
         Assert.Equal(auditCount,await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
 

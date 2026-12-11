@@ -53,13 +53,13 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
-    public async Task Organization_integration_registers_directory_scope_providers_role_policy_and_maintenance_manager()
+    public async Task Organization_integration_registers_finders_scope_providers_role_policy_and_ordinary_identity_manager()
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
         Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
-        Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
+        Assert.IsType<RamshaIdentityRoleManager<RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
         Assert.Equal(new[] { "U", "R", "RC", "RCB", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()).Distinct(StringComparer.Ordinal));
     }
@@ -147,21 +147,6 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
-    public async Task Role_maintenance_preserves_role_name_keys_and_merges_duplicates_only_on_commit()
-    {
-        await using var database = new WorkspaceDatabase(); await database.Initialize();
-        var manager = database.Services.GetRequiredService<IPermissionManager>();
-        await manager.AssignAsync("test:read", "R", "Old"); await manager.AssignAsync("test:read", "R", "New");
-        var maintenance = database.Services.GetRequiredService<IRolePermissionGrantMaintenance>();
-        Assert.True(await maintenance.HasRoleNameGrantsAsync("Old"));
-        Assert.Equal(1, await maintenance.RenameRoleGrantsAsync("Old", "New"));
-        Assert.False(await maintenance.HasRoleNameGrantsAsync("Old"));
-        var grants = await database.Services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
-        Assert.Single(grants); Assert.Equal("New", grants[0].ProviderKey);
-        Assert.Equal(1, await maintenance.DeleteRoleGrantsAsync("New"));
-    }
-
-    [Fact]
     public async Task Snapshot_uses_real_checker_and_requires_all_branches_for_branchless_scope()
     {
         await using var database = new WorkspaceDatabase(); await database.Initialize();
@@ -173,27 +158,6 @@ public class PermissionWorkspaceTests
         database.Access.Setup(x => x.HasScopeAccessAsync(database.ActorId,company,null,It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var denied = await snapshots.GetForCurrentUserAsync(new(){CompanyId=company});
         Assert.False(denied.Succeeded); Assert.Equal(RamshaResultStatus.Forbidden,denied.Status);
-    }
-
-    [Fact]
-    public async Task Role_maintenance_rollback_does_not_publish_a_success_or_revision()
-    {
-        await using var database = new WorkspaceDatabase(); await database.Initialize();
-        var services = database.Services;
-        await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", "Old");
-        var revision = services.GetRequiredService<IPermissionRevisionReader>();
-        var before = await revision.GetRevisionAsync(database.ActorId, null);
-        var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
-        using (var parent = services.GetRequiredService<IUnitOfWorkManager>().Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true))
-        {
-            await services.GetRequiredService<IRolePermissionGrantMaintenance>().RenameRoleGrantsAsync("Old", "New");
-            await parent.SaveChangesAsync();
-            Assert.Equal(before, await revision.GetRevisionAsync(database.ActorId, null));
-            await parent.RollbackAsync();
-        }
-        Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync("Old"));
-        Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
-        Assert.Equal(before, await revision.GetRevisionAsync(database.ActorId, null));
     }
 
     [Fact]

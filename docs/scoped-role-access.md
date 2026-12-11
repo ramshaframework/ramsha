@@ -76,11 +76,17 @@ cannot be used to assign a role to oneself or bypass the grant delegation ceilin
 Existing stale grants/access can still be revoked without pretending membership exists.
 R grant writes retain global authority and global self-escalation checks.
 
-Role renaming, deletion and orphan-name reuse detection cover R, RC and RCB. Renaming
-preserves the provider and scope and merges exact duplicates. Organization owns removal
-of **both** access tables on Identity role deletion, without requiring Permissions.
-Permission grant cleanup and optional role access cleanup join the existing owning UoW;
-rollback preserves roles, grants and access and publishes no success notification.
+Role permission grants are not maintained automatically when a role is renamed or
+deleted. The R/RC/RCB rows remain stored under their original exact-name keys; no
+permission maintenance service or Permissions-specific RoleManager is installed.
+Review/revoke/regrant these rows explicitly through trusted application operations.
+**Reusing an old role name can reactivate surviving grants** for that name and scope;
+clean them up before reuse if that authority is not intended.
+
+Organization still owns removal of **both** user-role access tables on Identity role
+deletion, without requiring Permissions. This cleanup uses Identity's existing optional
+deletion hook and joins the owning transaction; rollback preserves roles and access.
+It does not delete permission grants or emit grant-maintenance audit/revision events.
 
 ## Breaking storage upgrade (application-owned migration)
 

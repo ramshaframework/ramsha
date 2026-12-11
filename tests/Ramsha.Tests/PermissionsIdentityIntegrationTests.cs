@@ -36,7 +36,7 @@ public class PermissionsIdentityIntegrationTests
         Assert.IsNotType<DefaultRoleFinder<Guid>>(services.GetRequiredService<IRoleFinder<Guid>>());
         Assert.IsType<IdentityPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
         Assert.Equal(new[] { "U", "R" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
-        Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
+        Assert.IsType<RamshaIdentityRoleManager<RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
     }
 
     [Fact]
@@ -75,7 +75,7 @@ public class PermissionsIdentityIntegrationTests
     }
 
     [Fact]
-    public async Task Standalone_role_rename_and_delete_maintain_exact_grants_without_any_Organization_context()
+    public async Task Standalone_role_rename_and_delete_leave_permission_grants_unchanged()
     {
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Before");
@@ -83,10 +83,14 @@ public class PermissionsIdentityIntegrationTests
         await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", "Before");
         var loaded = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(loaded); loaded.Name = "After";
         Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
-        var maintenance = services.GetRequiredService<IRolePermissionGrantMaintenance>();
-        Assert.False(await maintenance.HasRoleNameGrantsAsync("Before")); Assert.True(await maintenance.HasRoleNameGrantsAsync("After"));
+        var grants = services.GetRequiredService<IPermissionRepository>();
+        Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Before"));
+        Assert.False(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "After"));
         Assert.Equal("After", (await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(role.Id))!.Name);
-        Assert.True((await roles.DeleteAsync(loaded)).Succeeded); Assert.False(await maintenance.HasRoleNameGrantsAsync("After"));
+        var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
+        Assert.True((await roles.DeleteAsync(loaded)).Succeeded);
+        Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Before"));
+        Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
 
     [Fact]
@@ -118,7 +122,7 @@ public class PermissionsIdentityIntegrationTests
         var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() => roles.DeleteAsync(role));
         Assert.NotNull(await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(role.Id));
-        Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync(role.Name));
+        Assert.True(await services.GetRequiredService<IPermissionRepository>().AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == role.Name));
         Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
 
