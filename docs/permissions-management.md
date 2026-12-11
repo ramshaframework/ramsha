@@ -23,17 +23,22 @@ The ERP instructions, without consumer implementation code, are in
 
 All PermissionsController actions require authentication. All PermissionsService entry points,
 including catalog reads and non-HTTP calls, call `IPermissionManagementAuthorizer` before accessing
-catalogs or grants. The default implementation requires the `Ramsha.Permissions.Manage` policy:
-authenticated user with trusted claim `ramsha:permissions:manage=true`. An existing host-defined policy
-is preserved. Hosts must explicitly provide administrative authorization; ordinary authenticated
-users no longer have implicit access to permission administration. This does not affect public
-application configuration endpoints or runtime permission checks.
+catalogs or grants. A single `PermissionManagementAuthorizer` implements the mutation,
+actor/scope-read and scoped-role-assignment authorization contracts. It uses the configured
+`permissions`, `permissions:manage`, `permissions:manageGlobal` and
+`permissions:manageRoleAssignments` hierarchy, actor liveness, exact target scope, access
+membership and delegation ceilings. The old management claim and policy class were removed.
+The endpoint `PermissionManagementAuthorizeAttribute` calls the same replaceable authorizer
+with operation, provider name/key and proposed changes; non-HTTP service checks remain.
+This avoids evaluating target administration against the actor's active session headers
+or hard-coding the configurable permission root. Current-user effective-permission reads
+require authentication, not management grants.
 
-Hosts can configure the policy with resource-aware requirements/handlers or replace/decorate
-`IPermissionManagementAuthorizer`. The resource contains Operation, ProviderName, ProviderKey and
-proposed Changes for write calls (including the single-permission routes). Use it to enforce target
-ownership, company/branch boundaries and delegation limits. Do not merely grant the default admin
-claim to all logged-in users. Never expose the trusted IPermissionManager directly to untrusted clients.
+Hosts can replace/decorate `IPermissionManagementAuthorizer`. `IPermissionManagementAccess`
+owns actor/capability/scope reads. `PermissionManagementOptions` now contains both activation
+and the configurable hierarchy; Application enables it, Contracts alone does not. There
+are no Workspace-named production types or compatibility aliases. Never expose the trusted
+IPermissionManager directly to untrusted clients.
 Manual construction of PermissionsService without an authorizer fails closed; the original constructor
 is retained, but property injection/DI must supply the configured management authorization dependency.
 

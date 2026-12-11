@@ -33,17 +33,19 @@ HTTP. Rejected system-role operations use `Identity:Roles:SystemRoleProtected`.
 
 ## Explicit HTTP authorization
 
-All built-in `/api/users` and `/api/roles` actions require the named ASP.NET policy
-`IdentityApiPolicies.Management` (`Ramsha.Identity.Management`). **The default policy
-denies access**, even to authenticated users, until the host supplies its own policy.
-No administrator role name or permission framework is assumed. A host policy registered
-before or after module composition is respected. Configure authentication plus a policy
-that authorizes real administrators; being logged in alone must not grant user-management,
-password-setting, or global-role-assignment authority. A custom authorization requirement/
-handler can use the application's permission checker. Use separate protected self-service
-Account endpoints for normal users; these arbitrary-target endpoints are administration.
-Service calls made directly by trusted jobs/custom controllers still require application-
-owned authorization. The HTTP policy does not silently secure every direct service call.
+Every built-in `/api/users` and `/api/roles` action declares its exact permission from
+`IdentityPermissions` (Shared), defined/registered in `IdentityPermissionDefinitionProvider`
+(Contracts). `identity:users` and `identity:roles` allow reads only. Create/update/delete,
+user-role management, password changes/replacement, email/username changes and lockout
+have independent child permissions. No implicit parent-to-child authorization exists.
+
+The old `Ramsha.Identity.Management` host-policy placeholder was removed. Authentication
+and explicit global U/R permission grants are required; a logged-in user or a scoped
+organization grant alone does not authorize global Identity management. Hosts can still
+supply explicit ASP.NET policies under the actual permission names if they deliberately
+own the authorization decision. Use separate protected self-service Account endpoints
+for normal users. Trusted direct Identity service calls still require caller-owned
+authorization; HTTP attributes do not secure arbitrary direct service invocation.
 
 Responses from both management controllers are `no-store`. All user actions now establish
 a UoW, including reads/password changes/role removal that formerly relied on ambient HTTP

@@ -59,9 +59,11 @@ rejected. A key has at most 192 characters and a provider name at most 32.
   runtime read skips U entirely. Other custom providers remain extensible.
 - Every application-service entry point checks authentication, including direct
   calls outside HTTP. Cross-user/global/custom-scope administration requires
-  `Ramsha.Settings.Manage`. Its default requires the trusted
-  `ramsha:settings:manage=true` claim. Hosts may override the named policy. No role
-  or management claim is granted automatically.
+  the operation's explicit permission: `settings` for reads/discovery,
+  `settings:update` for writes, `settings:reset` for reset (including JSON null).
+  SettingsManagement.Contracts registers the definitions; Shared owns names and labels.
+  These administration grants accept global U/R, not scoped organization grants. The
+  old claim policy was removed. No role, permission or claim is granted automatically.
 - Ordinary authenticated users may manage only their own U overrides of
   definitions explicitly marked `.UserEditable()`. This is not authorization to
   change arbitrary configuration. Lists filter to permitted definitions.

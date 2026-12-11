@@ -95,8 +95,8 @@
   متعارضة مع العقود أو تستنتج effective access من مجرد أسمائها.
 - PermissionsController يعرض HTTP endpoints المحمية بالمصادقة.
 - IPermissionManagementAuthorizer وPermissionManagementAuthorizer مسؤولان عن تفويض الإدارة.
-- السياسة الافتراضية Ramsha.Permissions.Manage تتطلب مستخدماً مصادقاً عليه وclaim موثوقة
-  ramsha:permissions:manage بقيمة true. يمكن ربطها بسياسة ERP أو استبدال/تزيين الـauthorizer.
+- التنفيذ الموحّد PermissionManagementAuthorizer يفحص صلاحيات permissions وإدارة الهدف والنطاق
+  وحدود التفويض. أزيل مسار claim الإداري القديم؛ يمكن استبدال/تزيين العقد لتفويض ERP.
 - PermissionManagementResource يحمل Operation وProviderName وProviderKey وChanges المقترحة للكتابة.
   العمليات ReadCatalog وReadAssignments وUpdateAssignments. استخدمها لفحص الهدف وحدود التفويض،
   ولا تجعل كل authenticated user مدير صلاحيات.
@@ -209,7 +209,7 @@ GlobalOrganizationAccessSeeder يستدعيانه بعد commit الفعلي؛ �
   يحافظ على القيمة. حدّث custom facades إن كانت تعيد تعريف العقد.
 - كلمات المرور وتعيين email/username/lockout تُرسل في JSON body حسب الدليل، وليس query string.
   استخدم lockoutEnabled/lockoutEnd/accessFailedCount في عرض المستخدم بدل افتراض حالته.
-- فعّل سياسة IdentityApiPolicies.Management باسم Ramsha.Identity.Management وفق تفويض ERP الفعلي.
+- امنح صلاحيات IdentityPermissions المناسبة لكل عملية من خلال نظام المنح؛ لا تستخدم سياسة Identity الإدارية القديمة.
   controllers الإدارة ترفض الوصول افتراضيًا حتى تُضبط السياسة؛ لا تكتفِ RequireAuthenticatedUser.
   هذه endpoints إدارية لأهداف تعسفية، وليست self-service للمستخدم العادي.
 

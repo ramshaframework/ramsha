@@ -202,3 +202,15 @@ root and derives child names from it; defaults come from the Shared constants. C
 activation registers definitions once without activating Permissions.Application or persistence.
 Organization follows the same split: `OrganizationPermissionDefinitionProvider` in Contracts,
 `OrganizationPermissions` constants in Shared. Resources and catalogs always remain in Shared.
+
+## Built-in operation permission definitions
+
+All five Contracts modules register their own permission definition provider without
+activating their Application/API/persistence modules. Shared owns each permission-name
+class and English/Arabic UI labels. Identity, Translations and Settings administration
+permissions explicitly accept global U/R grants, preventing scoped grants from authorizing
+global administration. Organization retains its U-only management definitions; the optional
+Permissions.Organization integration owns resource-aware role assignment authorization.
+
+See [built-in module permissions](builtin-module-permissions.md) for operation names,
+endpoint gates, self-service exceptions and migration from removed claim policies.
