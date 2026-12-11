@@ -8,7 +8,7 @@ using Ramsha.Security.Claims;
 namespace Ramsha.Permissions.Organization;
 public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssignmentAuthorizer workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
-    IOrganizationScopeAccessValidator access, IOptions<PermissionWorkspaceOptions> options) : IOrganizationManagementAuthorizer
+    IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options) : IOrganizationManagementAuthorizer
 {
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
@@ -30,7 +30,7 @@ public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssign
     }
 }
 public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IPermissionIdentityDirectory identity,
-    IPermissionAuditService audit, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation)
+    IPermissionAuditWriter audit, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation)
     : IOrganizationRoleAssignmentPolicy
 {
     public async Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default)

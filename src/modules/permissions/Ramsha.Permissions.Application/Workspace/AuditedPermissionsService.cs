@@ -12,7 +12,7 @@ namespace Ramsha.Permissions.Application;
 /// </summary>
 public sealed class AuditedPermissionsService(
     PermissionsService inner,
-    IPermissionAuditService auditService)
+    IPermissionAuditWriter auditService)
     : IPermissionsService
 {
     public Task<RamshaResult<PermissionInfo>> GetAsync(string permissionName, string providerName, string providerKey)

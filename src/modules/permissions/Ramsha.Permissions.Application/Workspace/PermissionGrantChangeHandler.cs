@@ -5,7 +5,7 @@ using Ramsha.Permissions.Domain;
 using Ramsha.Permissions.Shared;
 namespace Ramsha.Permissions.Application;
 public sealed class PermissionGrantChangeHandler(IPermissionRevisionInvalidator revisions, IPermissionBatchPreloader preloader,
-    IPermissionEvaluationCacheInvalidator evaluation, IPermissionAuditService audit, ILogger<PermissionGrantChangeHandler> logger) : IPermissionGrantChangeHandler
+    IPermissionEvaluationCacheInvalidator evaluation, IPermissionAuditWriter audit, ILogger<PermissionGrantChangeHandler> logger) : IPermissionGrantChangeHandler
 {
     public async Task OnCommittedAsync(PermissionGrantChange change, CancellationToken cancellationToken = default)
     {

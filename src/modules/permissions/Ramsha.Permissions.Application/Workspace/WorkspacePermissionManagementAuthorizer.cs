@@ -27,8 +27,9 @@ public sealed class WorkspacePermissionManagementAuthorizer(
     IPermissionChecker permissionChecker,
     PermissionProviderResolversManager resolversManager,
     IPermissionRepository grants,
-    IOptions<PermissionWorkspaceOptions> options,
+    IOptions<PermissionManagementOptions> options,
     IPermissionIdentityDirectory identityDirectory,
+    IPermissionRoleAssignments roleAssignments,
     ICurrentOrganization currentOrganization,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
@@ -364,7 +365,7 @@ cancellationToken);
                         throw Forbidden("Shared role (R) permission grants require global permission management authority.");
                     if (enablingNames.Length > 0)
                     {
-                        var actorHoldsRole = await identityDirectory.HasActiveRoleAssignmentAsync(
+                        var actorHoldsRole = await roleAssignments.HasActiveRoleAssignmentAsync(
                             actorId,
                             role.Id,
                             cancellationToken);

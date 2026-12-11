@@ -1,12 +1,6 @@
 namespace Ramsha.Permissions.Contracts;
-/// <summary>Authenticated caller context for scoped role-assignment operations.</summary>
-public sealed record ScopedRoleAssignmentActor(Guid UserId, string? UserName);
-/// <summary>Authorization capabilities required by Organization's scoped-assignment API.</summary>
-public sealed record ScopedRoleAssignmentCapabilities(bool HasManageGlobal, bool CanReadCatalog);
-/// <summary>
-/// Permissions-owned authorization port used by the Organization integration to protect scoped role-assignment
-/// management without referencing the Permissions implementation assembly.
-/// </summary>
+
+/// <summary>Permission delegation policy consumed by optional Organization integration.</summary>
 public interface IScopedRoleAssignmentAuthorizer
 {
     Task<ScopedRoleAssignmentActor> GetCurrentActorAsync(CancellationToken cancellationToken = default);

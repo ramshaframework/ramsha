@@ -20,7 +20,7 @@ public sealed class OrganizationPermissionsModule : RamshaModule
         var directory = typeof(IdentityPermissionDirectory<,>).MakeGenericType(entities.UserType, entities.RoleType);
         context.Services.AddScoped(directory);
         context.Services.Replace(ServiceDescriptor.Scoped(typeof(IPermissionIdentityDirectory), sp => sp.GetRequiredService(directory)));
-        context.Services.Configure<PermissionWorkspaceOptions>(o => o.OrganizationScopes = true);
+        context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, OrganizationPermissionRoleAssignments>());
         context.Services.AddScoped<UserCompanyPermissionValueResolver>();
         context.Services.AddScoped<UserCompanyBranchPermissionValueResolver>();
         context.Services.Configure<RamshaPermissionOptions>(o =>

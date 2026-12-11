@@ -7,11 +7,11 @@ using Microsoft.AspNetCore.Mvc;
 using Ramsha.AspNetCore.Mvc;
 namespace Ramsha.Permissions.Api;
 /// <summary>
-/// ERP permission workspace endpoints extending Ramsha's canonical
+/// Optional permission workspace endpoints extending Ramsha's canonical
 /// <c>/api/permissions/*</c> endpoints without replacing or duplicating them.
 /// Deliberately omits <c>[OrganizationContext]</c> so the admin editor's target
 /// scope stays decoupled from the actor's active session headers. Scoped role
-/// assignment management is owned and exposed by Identity.
+/// assignment management is owned by Organization.
 
 /// </summary>
 [Authorize]
@@ -27,7 +27,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
     }
     private IEffectivePermissionsService effectivePermissionsService => Required<IEffectivePermissionsService>();
     private IPermissionTargetResolverService targetResolverService => Required<IPermissionTargetResolverService>();
-    private IPermissionAuditService auditService => Required<IPermissionAuditService>();
+    private IPermissionAuditQueryService auditService => Required<IPermissionAuditQueryService>();
     private const string CompanyHeader = "X-Company-Id";
     private const string BranchHeader = "X-Branch-Id";
     /// <summary>
@@ -45,10 +45,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         if (invalidHeader)
             return BadRequest(new { error = "Invalid organization scope header." });
         var result = await effectivePermissionsService.GetForCurrentUserAsync(
-            User,
-            request,
-            headerCompanyId,
-            headerBranchId,
+            NormalizeScope(request, headerCompanyId, headerBranchId),
             cancellationToken);
         return RamshaResult(result);
     }
@@ -66,10 +63,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
             ? new EffectivePermissionsRequest { CompanyId = companyId, BranchId = branchId }
             : null;
         var result = await effectivePermissionsService.GetForCurrentUserAsync(
-            User,
-            request,
-            headerCompanyId,
-            headerBranchId,
+            NormalizeScope(request, headerCompanyId, headerBranchId),
             cancellationToken);
         return RamshaResult(result);
     }
@@ -110,6 +104,15 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         return RamshaResult(await auditService.GetListAsync(filter, cancellationToken));
     }
+    private static EffectivePermissionsRequest NormalizeScope(EffectivePermissionsRequest? request, Guid? headerCompanyId, Guid? headerBranchId)
+        => new()
+        {
+            CompanyId = request?.CompanyId ?? headerCompanyId,
+            // Explicit company selects its own branchless scope unless a branch was explicitly supplied.
+            BranchId = request?.CompanyId.HasValue == true ? request.BranchId : request?.BranchId ?? headerBranchId,
+            Permissions = request?.Permissions
+        };
+
     private (Guid? CompanyId, Guid? BranchId, bool Invalid) ReadScopeHeaders()
     {
         Guid? companyId = null;

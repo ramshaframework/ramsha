@@ -19,6 +19,7 @@ public static class PermissionWorkspaceServiceCollectionExtensions
         services.AddTransient<PermissionWorkspaceDefinitionProvider>();
         services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
         services.TryAddTransient<IPermissionIdentityDirectory, DefaultPermissionIdentityDirectory>();
+        services.TryAddTransient<IPermissionRoleAssignments, DefaultPermissionRoleAssignments>();
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
         services.AddSingleton<PermissionRevisionStore>();
@@ -30,7 +31,8 @@ public static class PermissionWorkspaceServiceCollectionExtensions
         services.AddScoped<WorkspacePermissionManagementAuthorizer>();
         services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>()));
         services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
-        services.AddScoped<IPermissionAuditService, PermissionAuditService>();
+        services.AddScoped<IPermissionAuditWriter, PermissionAuditWriter>();
+        services.AddScoped<IPermissionAuditQueryService, PermissionAuditQueryService>();
         services.AddScoped<IPermissionGrantChangeHandler, PermissionGrantChangeHandler>();
         services.AddScoped<IRolePermissionGrantMaintenance, RolePermissionGrantMaintenance>();
         services.AddScoped<IDefaultAdminPermissionSeeder, DefaultAdminPermissionSeeder>();

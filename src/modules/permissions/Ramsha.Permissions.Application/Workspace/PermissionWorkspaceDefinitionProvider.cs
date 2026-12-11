@@ -3,7 +3,7 @@ using Ramsha.Authorization;
 using Ramsha.Localization.Abstractions;
 using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Application;
-public sealed class PermissionWorkspaceDefinitionProvider(IOptions<PermissionWorkspaceOptions> options) : IPermissionDefinitionProvider
+public sealed class PermissionWorkspaceDefinitionProvider(IOptions<PermissionManagementOptions> options) : IPermissionDefinitionProvider
 {
     public void Define(IPermissionDefinitionContext context)
     {

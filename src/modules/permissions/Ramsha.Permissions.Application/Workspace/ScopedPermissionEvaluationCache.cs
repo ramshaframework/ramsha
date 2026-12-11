@@ -7,10 +7,11 @@ namespace Ramsha.Permissions.Application;
 /// Per-request (scoped DI) memoization for user liveness, organization scope
 /// membership, and scoped role name lookup. Avoids repeating membership and
 /// role queries for every permission checked within a single HTTP request. Identity data is
-/// resolved through <see cref="IPermissionIdentityDirectory"/>; Identity owns the assignment rows.
+/// resolved through <see cref="IPermissionIdentityDirectory"/>; the role-assignment adapter owns scope semantics.
 /// </summary>
 public sealed class ScopedPermissionEvaluationCache(
     IPermissionIdentityDirectory identityDirectory,
+    IPermissionRoleAssignments roleAssignments,
     IOrganizationScopeAccessValidator orgAccessValidator)
     : IPermissionEvaluationCacheInvalidator
 {
@@ -87,7 +88,7 @@ public sealed class ScopedPermissionEvaluationCache(
         // - Request with (companyId, null): ONLY company-wide assignments (BranchId == null).
         //   A single-branch role NEVER authorizes an all-branches/company-wide operation.
         // - Request with (companyId, branchId): company-wide (BranchId == null) AND exact branchId.
-        var roleIds = await identityDirectory.FindEffectiveRoleIdsAsync(
+        var roleIds = await roleAssignments.FindEffectiveRoleIdsAsync(
             userId,
             companyId,
             branchId,

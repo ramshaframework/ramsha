@@ -58,7 +58,7 @@ public class ModuleBoundaryTests
         var access = new Mock<IOrganizationScopeAccessValidator>();
         access.Setup(x => x.HasScopeAccessAsync(actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         var checker = new Mock<IPermissionChecker>(); var current = new CurrentOrganization();
-        var options = new PermissionWorkspaceOptions { PermissionName = "custom:permissions" };
+        var options = new PermissionManagementOptions { PermissionName = "custom:permissions" };
         checker.Setup(x => x.IsAssignedAsync(actor, options.ManageRoleAssignmentsPermissionName)).Returns(() =>
         {
             Assert.Equal(company, current.CompanyId); Assert.Equal(branch, current.BranchId);

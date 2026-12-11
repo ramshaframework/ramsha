@@ -1,3 +1,4 @@
+using Ramsha.Security.Claims;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Shared;
 using Ramsha.Permissions.Domain;
@@ -22,6 +23,7 @@ namespace Ramsha.Permissions.Application;
 /// </list>
 /// </summary>
 public sealed class EffectivePermissionsService(
+    IPrincipalAccessor principalAccessor,
     IPermissionChecker permissionChecker,
     IRolePermissionKeyProvider roleKeys,
     IPermissionDefinitionManager definitionManager,
@@ -33,20 +35,16 @@ public sealed class EffectivePermissionsService(
     : IEffectivePermissionsService
 {
     public async Task<RamshaResult<EffectivePermissionsSnapshotDto>> GetForCurrentUserAsync(
-        ClaimsPrincipal principal,
-        EffectivePermissionsRequest? request,
-        Guid? headerCompanyId,
-        Guid? headerBranchId,
+        EffectivePermissionsRequest? request = null,
         CancellationToken cancellationToken = default)
     {
+        var principal = principalAccessor.Principal;
         if (!PrincipalUserIdHelper.TryGetAuthenticatedUserId(principal, out var userId))
             return Unauthenticated(message: "Authentication is required.");
         if (!await evaluationCache.IsActiveUserAsync(userId, cancellationToken))
             return Forbidden(message: "Account is inactive or locked.");
-        var companyId = request?.CompanyId ?? headerCompanyId;
-        var branchId = request?.CompanyId.HasValue == true
-            ? request.BranchId
-            : (request?.BranchId ?? headerBranchId);
+        var companyId = request?.CompanyId;
+        var branchId = request?.BranchId;
 
         if (branchId.HasValue && !companyId.HasValue)
             return Invalid(message: "A company must be specified when requesting branch-scoped effective permissions.");
@@ -91,8 +89,8 @@ public sealed class EffectivePermissionsService(
                 (PermissionProviderNames.User, ScopedPermissionKey.BuildUser(userId))
             };
             // Also preload raw NameIdentifier string if its casing differs from lowercase canonical D format.
-            var rawUserId = principal.FindFirst(ClaimTypes.NameIdentifier)?.Value
-                ?? principal.FindFirst("sub")?.Value;
+            var rawUserId = principal!.FindFirst(ClaimTypes.NameIdentifier)?.Value
+                ?? principal!.FindFirst("sub")?.Value;
             if (!string.IsNullOrEmpty(rawUserId) &&
                 !string.Equals(rawUserId, ScopedPermissionKey.BuildUser(userId), StringComparison.Ordinal))
             {
@@ -117,7 +115,7 @@ companyId.Value, branchId.Value)));
             }
             if (!companyId.HasValue)
             {
-                effectiveRoles = await roleKeys.GetRoleKeysAsync(principal);
+                effectiveRoles = await roleKeys.GetRoleKeysAsync(principal!);
                 foreach (var role in effectiveRoles) preloadTargets.Add((PermissionProviderNames.Role, role));
             }
             await batchPreloader.PreloadAsync(preloadTargets, cancellationToken);
@@ -129,7 +127,7 @@ companyId.Value, branchId.Value)));
                     granted.Add(permissionName);
             }
         }
-        var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(principal, userId, cancellationToken);
+        var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(principal!, userId, cancellationToken);
         var revision = await revisionReader.GetRevisionAsync(userId, companyId, cancellationToken);
         return new EffectivePermissionsSnapshotDto(
             UserId: ScopedPermissionKey.BuildUser(userId),

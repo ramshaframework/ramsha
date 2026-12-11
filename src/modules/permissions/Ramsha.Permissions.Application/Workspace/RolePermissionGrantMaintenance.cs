@@ -6,7 +6,7 @@ using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Permissions.Application;
 public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants, IUnitOfWorkManager work,
     IPermissionRevisionInvalidator revisions, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation,
-    IPermissionAuditService audit, ILogger<RolePermissionGrantMaintenance> logger) : IRolePermissionGrantMaintenance
+    IPermissionAuditWriter audit, ILogger<RolePermissionGrantMaintenance> logger) : IRolePermissionGrantMaintenance
 {
     public async Task<bool> HasRoleNameGrantsAsync(string roleName, CancellationToken cancellationToken = default)
     {
