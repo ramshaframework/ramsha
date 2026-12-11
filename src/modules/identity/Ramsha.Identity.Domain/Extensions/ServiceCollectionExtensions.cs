@@ -1,3 +1,4 @@
+using Ramsha.Identity.Contracts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -19,6 +20,10 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IdentityPolicyExecutor>();
         services.TryAddEnumerable(ServiceDescriptor.Transient<ISettingValueValidator, IdentitySettingValueValidator>());
 
+        var directoryType = typeof(IdentityDirectory<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType,
+            entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
+        services.TryAddScoped(typeof(IIdentityDirectory<>).MakeGenericType(keyType), directoryType);
+
         // register userManager
         var ramshaUserManagerType = typeof(RamshaIdentityUserManager<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
 
@@ -37,7 +42,10 @@ public static class ServiceCollectionExtensions
         var ramshaRoleManagerType = typeof(RamshaIdentityRoleManager<,,,>).MakeGenericType(entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType);
         services.TryAddScoped(ramshaRoleManagerType);
         services.TryAddScoped(typeof(RamshaIdentityRoleManager<>));
-        services.TryAddScoped(typeof(RoleManager<>).MakeGenericType(entitiesTypes.RoleType), provider => provider.GetService(ramshaRoleManagerType));
+        var roleManagerType = typeof(RoleManager<>).MakeGenericType(entitiesTypes.RoleType);
+        var defaultRoleManager = services.LastOrDefault(d => d.ServiceType == roleManagerType);
+        if (defaultRoleManager?.ImplementationType == roleManagerType) services.Remove(defaultRoleManager);
+        services.TryAddScoped(roleManagerType, provider => provider.GetRequiredService(ramshaRoleManagerType));
 
         return services;
 

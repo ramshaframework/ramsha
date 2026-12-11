@@ -1,17 +1,16 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using Ramsha.Common.Domain;
 using Ramsha.Identity.Domain;
-using Ramsha.Organization.Domain;
+using Ramsha.Identity.Contracts;
 using Ramsha.Permissions.Contracts;
 using Ramsha.UnitOfWork.Abstractions;
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Permissions.Identity;
 public sealed class PermissionAwareRoleManager<TRole, TUserRole, TRoleClaim>(IRoleStore<TRole> store,
     IEnumerable<IRoleValidator<TRole>> validators, ILookupNormalizer normalizer, IdentityErrorDescriber errors,
     ILogger<RamshaIdentityRoleManager<TRole, Guid, TUserRole, TRoleClaim>> logger,
-    IIdentityRoleRepository<TRole, Guid> roles, IRepository<OrganizationRoleAssignment> assignments,
+    IIdentityRoleRepository<TRole, Guid> roles, IEnumerable<IIdentityRoleDeletionHandler<Guid>> deletionHandlers,
     IRolePermissionGrantMaintenance maintenance, IUnitOfWorkManager work)
-    : RamshaIdentityRoleManager<TRole, Guid, TUserRole, TRoleClaim>(store, validators, normalizer, errors, logger)
+    : RamshaIdentityRoleManager<TRole, Guid, TUserRole, TRoleClaim>(store, validators, normalizer, errors, logger, deletionHandlers, work)
     where TRole : RamshaIdentityRole<Guid, TUserRole, TRoleClaim>, new()
     where TUserRole : RamshaIdentityUserRole<Guid>, new() where TRoleClaim : RamshaIdentityRoleClaim<Guid>, new()
 {
@@ -59,7 +58,6 @@ public sealed class PermissionAwareRoleManager<TRole, TUserRole, TRoleClaim>(IRo
             var result = await base.DeleteAsync(tracked);
             if (!result.Succeeded) { await unit.RollbackAsync(); return result; }
             await maintenance.DeleteRoleGrantsAsync(name);
-            await assignments.DeleteRangeAsync(await assignments.GetListAsync(x => x.RoleId == role.Id));
             await unit.CompleteAsync(); return result;
         }
         catch { if (!unit.IsCompleted) await unit.RollbackAsync(); throw; }

@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -19,7 +20,7 @@ public class PermissionContractCleanupTests
         Assert.NotSame(typeof(IPermissionIdentityDirectory).Assembly, typeof(DefaultPermissionIdentityDirectory).Assembly);
         Assert.DoesNotContain(typeof(IPermissionIdentityDirectory).GetMethods(), method =>
             method.GetParameters().Any(p => p.Name is "companyId" or "branchId"));
-        Assert.DoesNotContain(typeof(IdentityPermissionDirectory<,>).GetConstructors().Single().GetParameters(),
+        Assert.DoesNotContain(typeof(IdentityPermissionDirectory).GetConstructors().Single().GetParameters(),
             p => p.ParameterType == typeof(IOrganizationRoleAssignmentReader));
         Assert.DoesNotContain(typeof(PermissionAuditWriter).GetConstructors().Single().GetParameters(),
             p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));

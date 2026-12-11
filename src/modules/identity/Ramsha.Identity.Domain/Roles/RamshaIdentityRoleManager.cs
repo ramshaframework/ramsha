@@ -1,3 +1,5 @@
+using Ramsha.Identity.Contracts;
+using Ramsha.UnitOfWork.Abstractions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
 
@@ -35,7 +37,9 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         IEnumerable<IRoleValidator<TRole>> roleValidators,
         ILookupNormalizer keyNormalizer,
         IdentityErrorDescriber errors,
-        ILogger<RamshaIdentityRoleManager<TRole, TId, TUserRole, TRoleClaim>> logger)
+        ILogger<RamshaIdentityRoleManager<TRole, TId, TUserRole, TRoleClaim>> logger,
+        IEnumerable<IIdentityRoleDeletionHandler<TId>>? deletionHandlers = null,
+        IUnitOfWorkManager? work = null)
         : base(
               store,
               roleValidators,
@@ -43,7 +47,26 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
               errors,
               logger)
     {
+        _deletionHandlers = deletionHandlers?.ToArray() ?? [];
+        _work = work;
+    }
 
+    private readonly IReadOnlyList<IIdentityRoleDeletionHandler<TId>> _deletionHandlers;
+    private readonly IUnitOfWorkManager? _work;
+
+    public override async Task<IdentityResult> DeleteAsync(TRole role)
+    {
+        if (_deletionHandlers.Count == 0) return await base.DeleteAsync(role);
+        var work = _work ?? throw new InvalidOperationException("Role deletion handlers require a unit of work manager.");
+        using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
+        try
+        {
+            var result = await base.DeleteAsync(role);
+            if (!result.Succeeded) { await unit.RollbackAsync(); return result; }
+            foreach (var handler in _deletionHandlers) await handler.OnDeletingAsync(role.Id, CancellationToken);
+            await unit.CompleteAsync(); return result;
+        }
+        catch { if (!unit.IsCompleted) await unit.RollbackAsync(); throw; }
     }
 
 }

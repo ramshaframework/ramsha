@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Identity;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
@@ -57,7 +58,7 @@ public class PermissionWorkspaceTests
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
         Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
-        Assert.IsType<IdentityPermissionDirectory<RamshaIdentityUser, RamshaIdentityRole>>(services.GetRequiredService<IPermissionIdentityDirectory>());
+        Assert.IsType<IdentityPermissionDirectory>(services.GetRequiredService<IPermissionIdentityDirectory>());
         Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
         Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
