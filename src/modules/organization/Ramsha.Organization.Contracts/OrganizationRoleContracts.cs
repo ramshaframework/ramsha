@@ -17,10 +17,3 @@ public interface IOrganizationRoleAssignmentPolicy
     Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default);
     Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto assignment, CancellationToken cancellationToken = default);
 }
-
-/// <summary>Separate live company/branch user-role memberships. Callers authorize the user and scope first.</summary>
-public interface IOrganizationRoleAssignmentReader
-{
-    Task<IReadOnlyList<Guid>> FindCompanyRoleIdsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Guid>> FindBranchRoleIdsAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken cancellationToken = default);
-}

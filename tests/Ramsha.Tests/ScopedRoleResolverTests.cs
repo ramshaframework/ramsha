@@ -17,7 +17,7 @@ public class ScopedRoleResolverTests
     {
         var userId = Guid.NewGuid(); var roleId = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
         var users = new Mock<IUserFinder<Guid>>(); var roles = new Mock<IRoleFinder<Guid>>();
-        var links = new Mock<IPermissionRoleAssignments>(); var access = new Mock<IOrganizationScopeAccessValidator>();
+        var links = new Mock<IScopedRoleAssignmentReader>(); var access = new Mock<IOrganizationScopeAccessValidator>();
         users.Setup(x => x.FindAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(new UserInfo<Guid>(userId, "user"));
         links.Setup(x => x.FindCompanyRoleIdsAsync(userId, company, It.IsAny<CancellationToken>())).ReturnsAsync(new[] { roleId });
         links.Setup(x => x.FindBranchRoleIdsAsync(userId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<Guid>());

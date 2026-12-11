@@ -37,7 +37,7 @@ public class PermissionsIdentityIntegrationTests
         Assert.IsType<ClaimsRolePermissionKeyProvider>(services.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsNotType<DefaultRoleFinder<Guid>>(services.GetRequiredService<IRoleFinder<Guid>>());
-        var scopedRoles = Assert.IsType<Ramsha.Permissions.Application.DefaultPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
+        var scopedRoles = Assert.IsType<DefaultScopedRoleAssignmentReader>(services.GetRequiredService<IScopedRoleAssignmentReader>());
         Assert.Empty(await scopedRoles.FindCompanyRoleIdsAsync(Guid.NewGuid(), Guid.NewGuid()));
         Assert.Empty(await scopedRoles.FindBranchRoleIdsAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
         Assert.Equal(new[] { "U", "R" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
@@ -157,7 +157,7 @@ public class PermissionsIdentityIntegrationTests
             Assert.IsNotType<DefaultUserFinder<int>>(scope.ServiceProvider.GetRequiredService<IUserFinder<int>>());
             Assert.IsNotType<DefaultRoleFinder<int>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<int>>());
         }
-        Assert.Null(scope.ServiceProvider.GetService<IPermissionRoleAssignments>());
+        Assert.IsType<DefaultScopedRoleAssignmentReader>(scope.ServiceProvider.GetRequiredService<IScopedRoleAssignmentReader>());
     }
 
     [Theory]

@@ -31,21 +31,17 @@ public class PermissionContractCleanupTests
     }
 
     [Fact]
-    public async Task Scope_role_adapter_delegates_live_queries_with_the_exact_scope_and_cancellation()
+    public async Task Scoped_role_reader_contract_is_neutral_and_fallback_is_empty_and_cancellable()
     {
-        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid(); var role = Guid.NewGuid();
-        using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
-        var reader = new Mock<IOrganizationRoleAssignmentReader>(MockBehavior.Strict);
-        reader.Setup(x => x.FindBranchRoleIdsAsync(user, company, branch, token)).ReturnsAsync(new[] { role });
-        reader.Setup(x => x.FindCompanyRoleIdsAsync(user, company, token)).ReturnsAsync(new[] { role });
-        var adapter = new OrganizationPermissionRoleAssignments(reader.Object);
-        Assert.Equal(new[] { role }, await adapter.FindBranchRoleIdsAsync(user, company, branch, token));
-        Assert.Equal(new[] { role }, await adapter.FindCompanyRoleIdsAsync(user, company, token));
-        reader.VerifyAll();
-        Assert.DoesNotContain(typeof(IPermissionRoleAssignments).GetMethods(), method => method.Name == "HasActiveRoleAssignmentAsync");
-        var fallback = new DefaultPermissionRoleAssignments();
+        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        Assert.Same(typeof(RamshaModule).Assembly, typeof(IScopedRoleAssignmentReader).Assembly);
+        Assert.DoesNotContain(typeof(IScopedRoleAssignmentReader).GetMethods(), method => method.Name == "HasActiveRoleAssignmentAsync");
+        var fallback = new DefaultScopedRoleAssignmentReader();
         Assert.Empty(await fallback.FindBranchRoleIdsAsync(user, company, branch));
         Assert.Empty(await fallback.FindCompanyRoleIdsAsync(user, company));
+        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await fallback.FindCompanyRoleIdsAsync(user, company, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(async () => await fallback.FindBranchRoleIdsAsync(user, company, branch, cancellation.Token));
     }
 
     [Theory]

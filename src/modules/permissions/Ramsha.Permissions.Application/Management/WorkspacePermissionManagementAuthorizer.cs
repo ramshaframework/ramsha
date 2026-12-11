@@ -22,7 +22,7 @@ public sealed class WorkspacePermissionManagementAuthorizer(
     IPermissionRepository grants,
     IOptions<PermissionManagementOptions> options,
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
-    IPermissionRoleAssignments roleAssignments,
+    IScopedRoleAssignmentReader roleAssignments,
     IRolePermissionKeyProvider globalRoleKeys,
     ICurrentOrganization currentOrganization,
     IOrganizationScopeAccessValidator orgAccessValidator,

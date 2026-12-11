@@ -46,7 +46,7 @@ builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrg
   or activation flag. Permissions.Organization composes it without depending on Identity.
   Organization.Identity adds only the built-in Identity role-deletion hook;
   it no longer supplies a permission resolver or a scoped role-key provider.
-- `IPermissionRoleAssignments` supplies scoped company/branch memberships only and has
+- `IScopedRoleAssignmentReader` supplies scoped company/branch memberships only and has
   empty defaults when Organization is absent; it does not wrap global membership.
 - All six permission provider names are independent: U, R, RC, RCB, UC, UCB.
   `Providers = []` means all registered providers; `["R"]` means global role grants only,

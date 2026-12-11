@@ -32,7 +32,9 @@ public sealed class DocumentOwnerReader(IUserFinder<Guid> users)
 - `ExistsAsync` means the user exists, **not** that it is active. Consumers requiring
   an active user check `FindAsync(...) is { IsLockedOut: false }` separately.
 - `HasRoleAsync` checks live **global UserRole membership**, not JWT claims or
-  organization-scoped links. Scoped reads remain with `IOrganizationRoleAssignmentReader`.
+  organization-scoped links. Scoped reads use Core's `IScopedRoleAssignmentReader`
+  (also in the `Ramsha.Common.Domain` namespace), implemented directly by Organization.
+  Common.Domain supplies empty reads when no scoped provider is enabled.
 - General finders support the configured Guid, int or string key/entity replacements.
   Each Identity finder depends only on its own repository and the UoW manager.
 - Framework defaults return null/false/empty and honor cancellation without Identity.

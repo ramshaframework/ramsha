@@ -11,7 +11,6 @@ public sealed class OrganizationPermissionsModule : RamshaModule
     public override void Register(RegisterContext context) => context.DependsOn<PermissionsWorkspaceModule>().DependsOn<OrganizationModule>();
     public override void BuildServices(BuildServicesContext context)
     {
-        context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, OrganizationPermissionRoleAssignments>());
         context.Services.AddScoped<RoleCompanyPermissionValueResolver>();
         context.Services.AddScoped<RoleCompanyBranchPermissionValueResolver>();
         context.Services.AddScoped<UserCompanyPermissionValueResolver>();

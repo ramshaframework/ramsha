@@ -7,11 +7,11 @@ namespace Ramsha.Permissions.Application;
 /// Per-request (scoped DI) memoization for user liveness, organization scope
 /// membership, and scoped role name lookup. Avoids repeating membership and
 /// role queries for every permission checked within a single HTTP request. Identity data is
-/// resolved through <see cref="IUserFinder{TId}"/> and <see cref="IRoleFinder{TId}"/>; the role-assignment adapter owns scope semantics.
+/// resolved through <see cref="IUserFinder{TId}"/> and <see cref="IRoleFinder{TId}"/>; the scoped assignment reader filters active, unexpired memberships.
 /// </summary>
 public sealed class ScopedPermissionEvaluationCache(
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
-    IPermissionRoleAssignments roleAssignments,
+    IScopedRoleAssignmentReader roleAssignments,
     IOrganizationScopeAccessValidator orgAccessValidator)
     : IPermissionEvaluationCacheInvalidator
 {

@@ -34,6 +34,7 @@ public static class ServiceCollectionExtensions
     public static IServiceCollection AddCommonDomainServices(this IServiceCollection services)
     {
         services.TryAddSingleton<ICurrentOrganization, CurrentOrganization>();
+        services.TryAddTransient<IScopedRoleAssignmentReader, DefaultScopedRoleAssignmentReader>();
         services.TryAddTransient<IOrganizationScopeAccessValidator, DefaultOrganizationScopeAccessValidator>();
         services.TryAddTransient(typeof(IUserFinder<>), typeof(DefaultUserFinder<>));
         services.TryAddTransient(typeof(IRoleFinder<>), typeof(DefaultRoleFinder<>));

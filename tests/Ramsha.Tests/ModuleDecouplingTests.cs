@@ -10,6 +10,7 @@ using Ramsha.Organization;
 using Ramsha.Organization.Api;
 using Ramsha.Organization.Application;
 using Ramsha.Organization.Contracts;
+using Ramsha.Organization.Domain;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Organization;
@@ -72,6 +73,38 @@ public class ModuleDecouplingTests
         var controller = new OrganizationRoleAssignmentsController(service.Object);
         Assert.Empty(await controller.Get(user, company, branch, token));
         service.VerifyAll();
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Organization_installs_its_scoped_reader_in_either_workspace_registration_order(bool workspaceFirst)
+    {
+        var builder = WebApplication.CreateBuilder();
+        // Simulate a host that registered framework defaults before enabling modules.
+        builder.Services.AddCommonDomainServices();
+        builder.Services.AddRamsha(r =>
+        {
+            if (workspaceFirst) r.AddPermissionsWorkspace().AddOrganization();
+            else r.AddOrganization().AddPermissionsWorkspace();
+        });
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.IsType<OrganizationRoleAssignmentReader>(scope.ServiceProvider.GetRequiredService<IScopedRoleAssignmentReader>());
+        Assert.Single(scope.ServiceProvider.GetServices<IScopedRoleAssignmentReader>());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Explicit_scoped_readers_win_before_or_after_Organization_registration(bool before)
+    {
+        var reader = Mock.Of<IScopedRoleAssignmentReader>();
+        var builder = WebApplication.CreateBuilder();
+        if (before) builder.Services.AddSingleton(reader);
+        builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+        if (!before) builder.Services.AddSingleton(reader);
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.Same(reader, scope.ServiceProvider.GetRequiredService<IScopedRoleAssignmentReader>());
     }
 
     [Fact]

@@ -1,9 +1,7 @@
-using Ramsha.Permissions.Contracts;
+namespace Ramsha.Common.Domain;
 
-namespace Ramsha.Permissions.Application;
-
-/// <summary>No scoped roles without a scoped membership adapter.</summary>
-public sealed class DefaultPermissionRoleAssignments : IPermissionRoleAssignments
+/// <summary>No scoped roles without a scoped membership provider. Honors cancellation and never grants access.</summary>
+public sealed class DefaultScopedRoleAssignmentReader : IScopedRoleAssignmentReader
 {
     public Task<IReadOnlyList<Guid>> FindCompanyRoleIdsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default)
     { cancellationToken.ThrowIfCancellationRequested(); return Task.FromResult<IReadOnlyList<Guid>>([]); }
