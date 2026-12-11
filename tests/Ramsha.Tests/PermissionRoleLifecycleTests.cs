@@ -344,6 +344,7 @@ public class PermissionRoleLifecycleTests
         Assert.True((await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read","R","Orphan")).Succeeded);
         var result=await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(new(Guid.NewGuid(),"Orphan"));
         Assert.True(result.Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         Assert.Single(await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole,Guid>>().ReadOnlyListAsync());
         Assert.True(await services.GetRequiredService<IPermissionRepository>().AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Orphan"));
     }
