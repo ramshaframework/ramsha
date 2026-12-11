@@ -12,10 +12,12 @@ namespace Ramsha.Tests;
 public class PermissionsPersistenceTests
 {
     [Fact]
-    public void Default_permissions_context_maps_grants_and_audit_with_the_existing_table_and_index_names()
+    public async Task Default_permissions_context_maps_grants_and_audit_with_the_existing_table_and_index_names()
     {
-        using var context = new PermissionsDbContext(new DbContextOptionsBuilder<PermissionsDbContext>()
-            .UseSqlite("Data Source=:memory:").Options);
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddPermissions());
+        builder.Services.AddScoped(_ => new DbContextOptionsBuilder<PermissionsDbContext>().UseSqlite("Data Source=:memory:").Options);
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var context = scope.ServiceProvider.GetRequiredService<PermissionsDbContext>();
         Assert.Equal("Permissions", context.Model.FindEntityType(typeof(Permission))!.GetTableName());
         var audit = context.Model.FindEntityType(typeof(PermissionAuditLog)); Assert.NotNull(audit);
         Assert.Equal("PermissionAuditLogs", audit.GetTableName());

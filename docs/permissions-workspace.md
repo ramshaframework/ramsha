@@ -2,7 +2,7 @@
 
 The reusable services formerly registered by ERP `AppPermissionsModule` now live
 in **Ramsha.Permissions**. No ERP implementation project is referenced by Ramsha.
-Ordinary `AddPermissions()` behavior and its database contract are preserved.
+Core permission runtime behavior remains unchanged. The persistence contract now includes both grants and audit logs (upgrade steps below).
 Workspace services and scoped management policy are opt-in; grants and audit storage share one Permissions context:
 
 ```csharp
