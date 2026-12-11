@@ -80,10 +80,14 @@ configured key types without silently converting int/string identities to Guid.
 ```csharp
 using Ramsha.Permissions.Organization;
 
-builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+// Built-in Identity: explicitly enable Identity and its role-deletion hook.
+builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions());
 ```
 
-This directly composes PermissionsWorkspaceModule, IdentityModule and OrganizationIdentityModule, then adds UC/UCB,
+`AddOrganizationPermissions()` itself composes only PermissionsWorkspaceModule and
+OrganizationRolesModule (which enables Organization). It does not enable Identity or
+its cleanup hook. The explicit calls above select built-in Identity; custom user systems
+can register framework finders and omit both Identity calls. The integration adds UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
 It adds independent RC/RCB resolvers and separate RoleCompanyAccess / RoleBranchAccess
 user-role membership sources, without replacing global R. Scoped sources read only
@@ -99,7 +103,9 @@ executes dependent cleanup before completing, and rolls back the whole deletion 
 Explicit application RoleManager registrations remain authoritative; custom overrides must
 retain the base implementation or preserve this transactional hook contract themselves.
 
-Organization.Identity owns `OrganizationRoleDeletionHandler`, which removes its scoped links.
+Organization.Identity owns only the Identity-specific `OrganizationRoleDeletionHandler`,
+which removes its scoped links. Its module also opts into neutral Organization role management;
+the service and controller are owned by Organization.Application and Organization.Api, respectively.
 It works **without Permissions workspace**. Identity's ordinary manager and the optional
 Organization cleanup hook remain in use. Permissions does not replace the RoleManager
 and does not rename/delete R/RC/RCB grants or guard orphan-name reuse.

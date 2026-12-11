@@ -29,7 +29,10 @@ but cannot use them for a branchless company-wide operation.
 ## Opt-in and three independent role resolvers
 
 ```csharp
-builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+// Built-in Identity and its optional scoped-link deletion hook are explicit.
+builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions());
+// Custom user system: register IUserFinder<Guid>/IRoleFinder<Guid> and use
+// AddOrganizationPermissions() without either Identity call.
 ```
 
 - Authorization retains `RolePermissionValueResolver` for R (global authenticated role
@@ -39,7 +42,9 @@ builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
 - There is no separate Permissions/Identity bridge project. Without Organization use
   `AddIdentity().AddPermissionsWorkspace()`; Organization composition enables the existing
   modules directly. Global membership protection calls `IUserFinder<Guid>.HasRoleAsync`.
-- Organization.Identity enables role-access management and Identity role-deletion cleanup;
+- OrganizationRolesModule enables neutral role-access management; Permissions.Organization
+  enables it automatically without depending on Identity. Organization.Identity adds only
+  the built-in Identity role-deletion hook and also opts into that neutral management;
   it no longer supplies a permission resolver or a scoped role-key provider.
 - `IPermissionRoleAssignments` supplies scoped company/branch memberships only and has
   empty defaults when Organization is absent; it does not wrap global membership.

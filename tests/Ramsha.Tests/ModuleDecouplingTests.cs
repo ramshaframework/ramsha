@@ -59,7 +59,7 @@ public class ModuleDecouplingTests
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         Assert.Null(scope.ServiceProvider.GetService<IOrganizationRoleAssignmentService>());
         var controller = new OrganizationRoleAssignmentsController(scope.ServiceProvider);
-        var error = Assert.Throws<RamshaErrorException>(() => controller.Get(Guid.NewGuid(), Guid.NewGuid(), null, default));
+        var error = Assert.Throws<RamshaErrorException>(() => { _ = controller.Get(Guid.NewGuid(), Guid.NewGuid(), null, default); });
         Assert.Equal(RamshaResultStatus.NotFound, error.Status);
         Assert.Equal(typeof(CompaniesController).Assembly, typeof(OrganizationRoleAssignmentsController).Assembly);
     }

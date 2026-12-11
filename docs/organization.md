@@ -62,7 +62,10 @@ registration. Keep `ConfigureOrganization()` **before** the base model-filter ca
 when introducing new model types there. Custom table/schema mapping goes after
 `ConfigureOrganization()`. No schema name is imposed.
 
-The reusable contracts in `Ramsha.Common.Domain` are available without the module:
+The neutral organization scope interfaces and DTOs live in `Ramsha.Core`, retaining the
+`Ramsha.Common.Domain` namespace, and are available without enabling CommonDomainModule.
+Runtime defaults and the ambient scope implementation remain in Common.Domain.
+The reusable contracts include:
 `ICurrentOrganization`, `ICompanyOwned`, `IBranchOwned`,
 `IOrganizationScopeAccessValidator`, `IPermissionRevisionInvalidator`,
 `IGlobalOrganizationAccessSeeder`, and `IUserFinder<Guid>`. Default validation
@@ -87,7 +90,7 @@ public class DepartmentsController : RamshaApiController { /* ERP endpoints */ }
 
 Both the attribute and `OrganizationContextRequirement { None, Company, Branch }`
 are in **Ramsha.Core**. Ownership interfaces and the ambient scope are in
-**Ramsha.Common.Domain**. EF filter providers/interceptors and public
+**Ramsha.Core** (namespace `Ramsha.Common.Domain`). EF filter providers/interceptors and public
 `RamshaEFDbContext.CurrentOrganization` are in **Ramsha.EntityFrameworkCore**.
 A branch-owned entity must also be company-owned.
 
@@ -193,8 +196,15 @@ bootstrap process. No default admin is introduced.
 
 ## Optional Identity scoped roles
 
-Reference `Ramsha.Organization.Identity`, enable Identity normally, and explicitly
-add `r.AddOrganizationIdentity()` (or depend on `OrganizationIdentityModule`).
+Role-access management is owned by Organization.Application and Organization.Api. Enable
+`r.AddOrganizationRoles()` (OrganizationRolesModule in the existing Organization project)
+with framework user/role finders; it does not require built-in Identity. Base Organization
+keeps this service disabled, and role-management endpoints return NotFound when disabled.
+Permissions.Organization opts into it automatically.
+
+With built-in Identity, reference `Ramsha.Organization.Identity`, enable Identity normally,
+and explicitly add `r.AddOrganizationIdentity()` (OrganizationIdentityModule). This enables
+neutral role management too and registers the Identity-specific scoped-link deletion hook.
 This adapter currently supports **Guid Identity IDs**, including replacement user
 and role classes. Non-Guid apps can use the base module with their own directory.
 
@@ -235,7 +245,9 @@ public class AppOrganizationModule : RamshaModule
 }
 ```
 
-Add `OrganizationIdentityModule` only if the app uses scoped Identity roles.
+Add `OrganizationRolesModule` for neutral scoped-role management. Add
+`OrganizationIdentityModule` explicitly when built-in Identity must clean those scoped
+memberships on role deletion; Permissions.Organization no longer adds it implicitly.
 ERP-specific Department entities, mappings, services, permissions and onboarding
 handlers remain in those two ERP projects. Reuse framework memberships, scope,
 interceptors and APIs; do not duplicate Company/Branch or consumer-side scope
@@ -247,7 +259,9 @@ adapters in Identity.
 - Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
 - Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`, not Identity managers; its namespace now matches that application layer.
 - `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for separate active, unexpired company and exact-branch user-role links. It does not confer access: callers still validate active users and membership before querying.
-- Organization.Identity enables Identity-backed framework finders, enables the assignment service/controller and cleans both access tables on role deletion. Permissions.Organization owns RC/RCB evaluation. Loading Organization alone still does not activate scoped Identity roles or their API.
+- OrganizationRolesModule enables the assignment service/controller without Identity.
+- Organization.Identity installs the built-in Identity deletion hook and opts into OrganizationRolesModule. Enable Identity normally to supply its finders/stores.
+- Permissions.Organization owns RC/RCB evaluation and enables OrganizationRolesModule, but never enables Identity or its cleanup hook implicitly. Loading base Organization alone does not enable role management.
 - Permissions owns grants and management/audit behavior. Identity supplies framework finders; Permissions.Application queries IUserFinder directly for global membership without replacing the RoleManager or maintaining grants automatically. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
 - Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
 - The base Permissions module no longer registers workspace evaluation caches merely to satisfy type discovery. Framework finder defaults are neutral and fail closed; only workspace activation registers its caches; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.
@@ -258,3 +272,12 @@ The unified assignment routes/DTOs remain useful over the two access tables. The
 Organization directly consumes framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`;
 Identity supplies their query implementations without a module-local directory adapter. Its role-link deletion handler is an Identity lifecycle subscriber,
 not a dependency of Permissions' role manager. See [framework user/role finders](identity-directory.md).
+
+
+### Dependency cleanup upgrade
+
+Organization.Contracts no longer references or activates Common.Domain. It enables only
+Authorization and Localization for its definitions/resources. Organization.Domain explicitly
+enables CommonDomainModule for repositories, scope defaults and runtime services.
+Neutral organization interfaces/DTOs moved to Core without namespace aliases; rebuild
+consumers against the new assemblies. No schema changes or migrations are introduced.

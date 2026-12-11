@@ -13,12 +13,15 @@ r.AddPermissionsWorkspace();
 r.AddIdentity().AddPermissionsWorkspace();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
-r.AddOrganizationPermissions();
+r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It directly composes `PermissionsWorkspaceModule`, `IdentityModule`
-and `OrganizationIdentityModule` (no separate Identity bridge); do not re-register the old ERP implementations.
+package/namespace. It composes `PermissionsWorkspaceModule` and `OrganizationRolesModule`,
+not Identity. With built-in Identity explicitly add `AddIdentity()` and
+`AddOrganizationIdentity()` as above; the latter installs scoped-link deletion cleanup.
+Custom user systems provide framework finders instead and omit these Identity calls.
+Do not re-register the old ERP implementations.
 In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 `AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
 separate app-owned modules and contexts. All replacement user/role classes are
@@ -263,3 +266,19 @@ new projects, discovery exclusions, legacy endpoints or forwarding wrappers were
 See [Framework user/role finders](identity-directory.md) for `IUserFinder<TId>` / `IRoleFinder<TId>`,
 direct `AddIdentity().AddPermissionsWorkspace()` composition (no Organization), and
 transactional Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.
+
+
+### Workspace access replacement boundaries
+
+`IPermissionWorkspaceAccess` (Permissions.Contracts) supplies actor liveness, UI capability
+reads and exact-scope read/update capability checks. The default is the existing workspace
+authorizer, but consumers can replace this contract before or after workspace activation.
+Effective snapshots, target catalogs and audit reads consume the contract, not that concrete
+class. `ActorPermissionCapabilities` now lives in Permissions.Contracts as well.
+
+`IPermissionManagementAuthorizer` remains the independent target/operation guard. Target
+resolution uses this guard for ReadAssignments in addition to the capability contract;
+replacing UI capability reads must not silently bypass application target authorization.
+`IScopedRoleAssignmentAuthorizer` remains the optional role-assignment delegation policy.
+Applications changing the full security policy must configure all relevant contracts
+consistently; replacing one contract does not implicitly replace the others.
