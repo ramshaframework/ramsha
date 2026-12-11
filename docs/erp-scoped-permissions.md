@@ -119,8 +119,8 @@ RoleBranchAssignment(UserId, RoleId, CompanyId, BranchId) من Organization، م
 ## 4. فعّل المصادر النطاقية من وحدات الفريمورك
 
 فعّل AddOrganizationPermissions أو DependsOn<OrganizationPermissionsModule> بدل إنشاء resolvers
-داخل ERP. التكامل يفعّل طبقات Application فقط؛ فعّل OrganizationModule وPermissionsModule
-أو طبقات API/Persistence المناسبة صراحة من موديولات التطبيق المالكة لها، ولا تعتمد على التكامل
+داخل ERP. التكامل يعتمد على Contracts فقط ولا يفعّل Application؛ فعّل OrganizationModule وPermissionsModule
+أو PermissionsApplicationModule وOrganizationApplicationModule والبنية التحتية المناسبة صراحة من موديولات التطبيق المالكة لها، ولا تعتمد على التكامل
 لتسجيل DbContexts أو middleware. التكامل لا يفعّل Identity تلقائيًا؛ مع Identity المدمج فعّل IdentityModule و
 OrganizationIdentityModule صراحة من موديولات التطبيق المالكة لهما، أو استخدم
 AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions(). يبقى تنظيف روابط الأدوار

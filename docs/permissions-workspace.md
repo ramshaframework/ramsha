@@ -3,23 +3,24 @@
 The reusable services formerly registered by ERP `AppPermissionsModule` now live
 in **Ramsha.Permissions**. No ERP implementation project is referenced by Ramsha.
 Core permission runtime behavior remains unchanged. The persistence contract now includes both grants and audit logs (upgrade steps below).
-Workspace services and scoped management policy are opt-in; grants and audit storage share one Permissions context:
+PermissionsApplicationModule includes the workspace services and security policy; scoped
+Organization integration remains opt-in. Grants and audit storage share one Permissions context:
 
 ```csharp
 // General permission workspace, with an application-supplied framework finders:
-r.AddPermissionsWorkspace();
+r.AddPermissions();
 
 // Identity-backed finders + global role membership (no Organization dependency):
-r.AddIdentity().AddPermissionsWorkspace();
+r.AddIdentity().AddPermissions();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
 r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It composes application-layer `PermissionsWorkspaceModule` and
-`OrganizationApplicationModule`, not the root modules, APIs, EF contexts, middleware or
-Identity. With built-in Identity explicitly add `AddIdentity()` and
+package/namespace. It depends only on PermissionsContractsModule and
+OrganizationContractsModule plus neutral framework contracts/services. It activates neither
+Application module, either root, built-in APIs, EF contexts, middleware nor Identity. With built-in Identity explicitly add `AddIdentity()` and
 `AddOrganizationIdentity()` as above; the latter installs scoped-link deletion cleanup.
 Custom user systems provide framework finders instead and omit these Identity calls.
 Hosts must explicitly select persistence and optional APIs. For the full built-in stack,
@@ -98,7 +99,7 @@ AppOrganizationDbContext. No general AppDbContext merging is necessary.
 existing table/column/index names. Apps upgrading from the old grants-only model must review
 and provision the added audit table via their own migrations. Apps already using the previous
 Workspace model keep the same schema; removing the second context does not require moving data.
-No migration is generated or applied by this patch. Audit services/writes remain opt-in even
+No migration is generated or applied by this patch. Audit services/writes are included with PermissionsApplicationModule even
 though the unified EF model includes the audit entity.
 
 ## Contracts and keys
@@ -275,7 +276,7 @@ new projects, discovery exclusions, legacy endpoints or forwarding wrappers were
 ### Identity-only integration and shared user/role reads
 
 See [Framework user/role finders](identity-directory.md) for `IUserFinder<TId>` / `IRoleFinder<TId>`,
-direct `AddIdentity().AddPermissionsWorkspace()` composition (no Organization), and
+direct `AddIdentity().AddPermissions()` composition (no Organization), and
 transactional Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.
 
 
@@ -283,7 +284,7 @@ transactional Organization-owned role-link cleanup. Do not duplicate user/role q
 
 `IPermissionWorkspaceAccess` (Permissions.Contracts) supplies actor liveness, UI capability
 reads and exact-scope read/update capability checks. The default is the existing workspace
-authorizer, but consumers can replace this contract before or after workspace activation.
+authorizer, but consumers can replace this contract before or after Permissions application registration.
 Effective snapshots, target catalogs and audit reads consume the contract, not that concrete
 class. `ActorPermissionCapabilities` now lives in Permissions.Contracts as well.
 
@@ -300,19 +301,28 @@ Applications changing the full security policy must configure all relevant contr
 consistently; replacing one contract does not implicitly replace the others.
 
 
-### Application-only workspace activation
+### Single application module and contracts-only integration
 
-`PermissionsWorkspaceModule` now lives in `Ramsha.Permissions.Application` and depends
-only on PermissionsApplicationModule. An application-only host may enable
-`r.AddModule<PermissionsWorkspaceModule>()` and provide its own permission/audit repositories
-and unit-of-work infrastructure. `AddOrganizationPermissions()` enables this same module
-plus OrganizationApplicationModule and the integration policies/resolvers, without adding
-API, Persistence or Organization HTTP middleware. The host must supply repositories for
-Organization assignments as well and select its own HTTP/isolation infrastructure.
+Permissions has one application module: `PermissionsApplicationModule`. It registers the
+existing application service, management policy, evaluation cache, audited services,
+effective snapshots, target catalog, revision store and seeder together. There is no
+separate workspace module, registration extension or builder activation. The only root
+entry point is `AddPermissions()`; an application-only host uses
+`r.AddModule<PermissionsApplicationModule>()` and supplies repositories/UoW itself.
 
-The root `AddPermissionsWorkspace()` builder remains a full-stack convenience: it explicitly
-adds PermissionsModule (API + Persistence) and then the application workspace module.
-All composition paths share the same module type, so combining full roots and integration
-in either order does not register duplicate workspace services or overwrite its policies.
-No compatibility module remains in the root namespace; update explicit module imports to
-`Ramsha.Permissions.Application`.
+`AddOrganizationPermissions()` depends only on Permissions.Contracts,
+Organization.Contracts and neutral Common.Domain/framework services. It registers the
+integration policies and resolvers, but does not activate either Application module or
+install concrete implementations. Hosts explicitly compose PermissionsApplicationModule
+and OrganizationApplicationModule (or their full roots), or implement the consumed
+contracts themselves. Missing evaluation contracts produce no scoped grants; attempting
+management without the required authorization implementations fails rather than bypassing
+security.
+
+The resolver read contract `IScopedPermissionEvaluation` is in Permissions.Contracts;
+`ScopedPermissionEvaluationCache` implements it in Permissions.Application. The integration
+never resolves that concrete class. Actor/scope management reads and assignment write
+checks use the existing separate contracts. Non-role Organization operations retain their
+authenticated exact-permission policy without constructing an Application implementation.
+Registration order preserves integration authorizers because default Organization services
+use TryAdd and neither Application module depends on the optional integration.

@@ -41,11 +41,11 @@ builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPer
 - Permissions.Organization adds `RoleCompanyPermissionValueResolver` (RC) and
   `RoleCompanyBranchPermissionValueResolver` (RCB), alongside UC and UCB.
 - There is no separate Permissions/Identity bridge project. Without Organization use
-  `AddIdentity().AddPermissionsWorkspace()`; Organization composition enables the existing
+  `AddIdentity().AddPermissions()`; Organization composition enables the existing
   modules directly. Global membership protection calls `IUserFinder<Guid>.HasRoleAsync`.
 - OrganizationModule includes neutral role-assignment management with no separate module
-  or activation flag. Permissions.Organization composes only OrganizationApplicationModule,
-  leaving root/API/Persistence and middleware activation to the host, without depending on Identity.
+  or activation flag. Permissions.Organization depends only on the Contracts modules,
+  leaving Application/root/API/Persistence and middleware activation to the host, without Identity.
   Organization.Identity adds only the built-in Identity role-deletion hook;
   it no longer supplies a permission resolver or a scoped role-key provider.
 - `IScopedRoleAssignmentReader` supplies scoped company/branch memberships only and has

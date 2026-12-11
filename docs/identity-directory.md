@@ -60,7 +60,7 @@ existing modules directly:
 ```csharp
 using Ramsha.Permissions;
 
-builder.Services.AddRamsha(r => r.AddIdentity().AddPermissionsWorkspace());
+builder.Services.AddRamsha(r => r.AddIdentity().AddPermissions());
 // Reversing the two builder calls is supported as well.
 ```
 
@@ -86,10 +86,11 @@ using Ramsha.Permissions.Organization;
 builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());
 ```
 
-`AddOrganizationPermissions()` itself composes application-layer PermissionsWorkspaceModule
-and OrganizationApplicationModule (including the role-assignment service). It does not enable
-built-in APIs, persistence, Organization middleware, Identity or its cleanup hook. The host
-explicitly enables the full Organization/Permissions roots or supplies its own infrastructure. The explicit calls above select built-in Identity; custom user systems
+`AddOrganizationPermissions()` depends only on Permissions/Organization Contracts and
+neutral framework services. It does not enable either Application module, built-in APIs,
+persistence, Organization middleware, Identity or its cleanup hook. The host explicitly
+enables the full roots or the single PermissionsApplicationModule and
+OrganizationApplicationModule with its own infrastructure (or supplies contract implementations). The explicit calls above select built-in Identity; custom user systems
 can register framework finders and omit both Identity calls. The integration adds UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
 It adds independent RC/RCB resolvers and separate RoleCompanyAssignment / RoleBranchAssignment
