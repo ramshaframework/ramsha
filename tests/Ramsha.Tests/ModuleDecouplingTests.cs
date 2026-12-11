@@ -2,6 +2,12 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Microsoft.AspNetCore.Mvc.ApplicationParts;
+using Ramsha.Authorization;
+using Ramsha.Permissions.Domain;
+using Ramsha.Permissions.Persistence;
+using Ramsha.Organization.Persistence;
 using Moq;
 using Ramsha.Common.Domain;
 using Ramsha.Identity.Contracts;
@@ -27,7 +33,7 @@ public class ModuleDecouplingTests
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddSingleton(users);
         builder.Services.AddSingleton(roles);
-        builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+        builder.Services.AddRamsha(r => r.AddOrganization().AddPermissions().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         Assert.Same(users, services.GetRequiredService<IUserFinder<Guid>>());
@@ -36,6 +42,51 @@ public class ModuleDecouplingTests
         Assert.Empty(services.GetServices<IIdentityRoleDeletionHandler<Guid>>());
         Assert.IsType<OrganizationRoleAssignmentService>(services.GetRequiredService<IOrganizationRoleAssignmentService>());
         Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r => r.Name!.StartsWith("Ramsha.Identity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Integration_only_enables_application_services_not_builtin_APIs_contexts_or_middleware()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+        Assert.Contains(builder.Services, d => d.ServiceType == typeof(IPermissionWorkspaceAccess));
+        Assert.Contains(builder.Services, d => d.ServiceType == typeof(IOrganizationRoleAssignmentService));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionRepository));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionAuditRepository));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(PermissionsDbContext) || d.ServiceType == typeof(OrganizationDbContext));
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
+        Assert.Null(services.GetService<Ramsha.Organization.AspNetCore.OrganizationHttpEnabled>());
+        var parts = services.GetService<ApplicationPartManager>();
+        if (parts is not null)
+            Assert.DoesNotContain(parts.ApplicationParts, p => p.Name == typeof(CompaniesController).Assembly.GetName().Name || p.Name == typeof(Ramsha.Permissions.Api.PermissionsApiModule).Assembly.GetName().Name);
+        Assert.Same(typeof(PermissionsApplicationModule).Assembly, typeof(PermissionsWorkspaceModule).Assembly);
+        Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r =>
+            r.Name is "Ramsha.Permissions" or "Ramsha.Organization" || r.Name!.EndsWith(".Api", StringComparison.Ordinal) || r.Name.EndsWith(".Persistence", StringComparison.Ordinal));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Full_host_composition_preserves_workspace_and_integration_registrations_in_either_order(bool integrationFirst)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r =>
+        {
+            if (integrationFirst) r.AddOrganizationPermissions().AddOrganization().AddPermissionsWorkspace();
+            else r.AddOrganization().AddPermissionsWorkspace().AddOrganizationPermissions();
+        });
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.IsType<PermissionOrganizationManagementAuthorizer>(services.GetRequiredService<IOrganizationManagementAuthorizer>());
+        Assert.IsType<WorkspacePermissionManagementAuthorizer>(services.GetRequiredService<IPermissionManagementAuthorizer>());
+        Assert.IsType<RequestScopedPermissionStore>(services.GetRequiredService<IPermissionStore>());
+        Assert.IsType<AuditedPermissionsService>(services.GetRequiredService<IPermissionsService>());
+        Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
+        Assert.Single(services.GetServices<IPermissionEvaluationCacheInvalidator>());
+        Assert.IsType<OrganizationRoleAssignmentReader>(services.GetRequiredService<IScopedRoleAssignmentReader>());
     }
 
     [Fact]

@@ -407,7 +407,7 @@ public class PermissionRoleLifecycleTests
         public Database(bool permissions = true)
         {
             var builder=WebApplication.CreateBuilder(); builder.Configuration["ConnectionStrings:Permissions"]="Data Source=:memory:";
-            builder.Services.AddRamsha(r => { r.AddIdentity(); r.AddOrganizationIdentity(); if (permissions) r.AddOrganizationPermissions(); });
+            builder.Services.AddRamsha(r => { r.AddIdentity(); r.AddOrganizationIdentity(); if (permissions) r.AddPermissions().AddOrganizationPermissions(); });
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
             builder.Services.AddRamshaDbContext<Context>(o=>o
                 .ReplaceDbContext<IPermissionsDbContext>().ReplaceDbContext<IOrganizationDbContext>()

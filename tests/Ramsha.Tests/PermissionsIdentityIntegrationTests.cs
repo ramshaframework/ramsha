@@ -14,6 +14,7 @@ using Ramsha.Identity.Domain;
 using Ramsha.Identity.Persistence;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Domain;
 using Ramsha.Permissions;
 using Ramsha.Permissions.Persistence;
