@@ -27,6 +27,8 @@ public class IdentityServiceReplacementTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
+        builder.Services.AddAuthorization(o => o.AddPolicy(IdentityApiPolicies.Management,
+            p => p.RequireAssertion(_ => true))); // Dispatch test only; auth is covered separately.
         builder.Services.AddRamsha(r => r.AddIdentity(identity => identity
             .ReplaceUserService<ConsumerUsers>().ReplaceRoleService<ConsumerRoles>()));
         await using var app = builder.Build();
@@ -113,6 +115,8 @@ public class IdentityServiceReplacementTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.WebHost.UseTestServer();
+        builder.Services.AddAuthorization(o => o.AddPolicy(IdentityApiPolicies.Management,
+            p => p.RequireAssertion(_ => true))); // Dispatch test only; auth is covered separately.
         builder.Services.AddRamsha(r => r.AddIdentity(o => o.ReplaceUserService<StringUsers>().ReplaceRoleService<StringRoles>())
             .PrepareOptions<RamshaTypeReplacementOptions>(o =>
             {

@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 
 using Microsoft.AspNetCore.Mvc;
 using Ramsha.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Ramsha.Identity.Contracts;
 
 namespace Ramsha.Identity.Api;
 
+[Authorize(Policy = IdentityApiPolicies.Management)]
 [ControllerName("users")]
 public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService) : RamshaApiController
 where TCreateDto : CreateRamshaIdentityUserDto

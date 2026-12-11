@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Authorization;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,6 +11,7 @@ using Ramsha.Identity.Contracts;
 
 namespace Ramsha.Identity.Api;
 
+[Authorize(Policy = IdentityApiPolicies.Management)]
 [ControllerName("roles")]
 public class RamshaIdentityRoleController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId> roleService) : RamshaApiController
 where TId : IEquatable<TId>
