@@ -27,3 +27,10 @@ where TUpdateDto : UpdateRamshaIdentityUserDto
 public interface IRamshaIdentityUserServiceBase;
 
 
+
+/// <summary>Convenience contract for the default DTOs and Guid key.
+/// Available only while that default contract is selected; entity types may still be customized.</summary>
+public interface IRamshaIdentityUserService
+    : IRamshaIdentityUserService<RamshaIdentityUserDto, CreateRamshaIdentityUserDto, UpdateRamshaIdentityUserDto, Guid>
+{
+}

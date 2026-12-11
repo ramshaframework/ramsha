@@ -193,6 +193,26 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Account.Auth.JwtAuth
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Notes", "samples\Ramsha.Notes\Ramsha.Notes.csproj", "{179B3D7F-95F0-4A53-8ABD-C8946CA6A201}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization", "src\modules\organization\Ramsha.Organization\Ramsha.Organization.csproj", "{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Api", "src\modules\organization\Ramsha.Organization.Api\Ramsha.Organization.Api.csproj", "{46D762DF-D1B0-5CCC-9D72-B501320492F9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Application", "src\modules\organization\Ramsha.Organization.Application\Ramsha.Organization.Application.csproj", "{59700A2F-560F-52CC-94F1-126817860FD7}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.AspNetCore", "src\modules\organization\Ramsha.Organization.AspNetCore\Ramsha.Organization.AspNetCore.csproj", "{003EC437-F8B6-571B-8453-CDCDCDD8298B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Contracts", "src\modules\organization\Ramsha.Organization.Contracts\Ramsha.Organization.Contracts.csproj", "{99F65CE6-5208-59D4-A9D9-B96F5AC23B8B}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Domain", "src\modules\organization\Ramsha.Organization.Domain\Ramsha.Organization.Domain.csproj", "{031D0B41-FAA2-5AA0-BBAC-376B489D78E0}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Identity", "src\modules\organization\Ramsha.Organization.Identity\Ramsha.Organization.Identity.csproj", "{0448EA9B-EA1C-5CBA-825D-C65F383E2543}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Persistence", "src\modules\organization\Ramsha.Organization.Persistence\Ramsha.Organization.Persistence.csproj", "{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Permissions.Organization", "src\modules\permissions\Ramsha.Permissions.Organization\Ramsha.Permissions.Organization.csproj", "{513EDE0D-3D27-5937-93DD-645B49718BBC}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Shared", "src\modules\organization\Ramsha.Organization.Shared\Ramsha.Organization.Shared.csproj", "{E824B263-E6E9-4509-996E-916A50984B34}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -203,6 +223,46 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{E824B263-E6E9-4509-996E-916A50984B34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E824B263-E6E9-4509-996E-916A50984B34}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E824B263-E6E9-4509-996E-916A50984B34}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E824B263-E6E9-4509-996E-916A50984B34}.Release|Any CPU.Build.0 = Release|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{513EDE0D-3D27-5937-93DD-645B49718BBC}.Release|Any CPU.Build.0 = Release|Any CPU
+		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{21D8AAFA-DCBD-55D6-8131-008E8F431EF9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{46D762DF-D1B0-5CCC-9D72-B501320492F9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{46D762DF-D1B0-5CCC-9D72-B501320492F9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{46D762DF-D1B0-5CCC-9D72-B501320492F9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{46D762DF-D1B0-5CCC-9D72-B501320492F9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{59700A2F-560F-52CC-94F1-126817860FD7}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{59700A2F-560F-52CC-94F1-126817860FD7}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{59700A2F-560F-52CC-94F1-126817860FD7}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{59700A2F-560F-52CC-94F1-126817860FD7}.Release|Any CPU.Build.0 = Release|Any CPU
+		{003EC437-F8B6-571B-8453-CDCDCDD8298B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{003EC437-F8B6-571B-8453-CDCDCDD8298B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{003EC437-F8B6-571B-8453-CDCDCDD8298B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{003EC437-F8B6-571B-8453-CDCDCDD8298B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{99F65CE6-5208-59D4-A9D9-B96F5AC23B8B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{99F65CE6-5208-59D4-A9D9-B96F5AC23B8B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{99F65CE6-5208-59D4-A9D9-B96F5AC23B8B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{99F65CE6-5208-59D4-A9D9-B96F5AC23B8B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{031D0B41-FAA2-5AA0-BBAC-376B489D78E0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{031D0B41-FAA2-5AA0-BBAC-376B489D78E0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{031D0B41-FAA2-5AA0-BBAC-376B489D78E0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{031D0B41-FAA2-5AA0-BBAC-376B489D78E0}.Release|Any CPU.Build.0 = Release|Any CPU
+		{0448EA9B-EA1C-5CBA-825D-C65F383E2543}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{0448EA9B-EA1C-5CBA-825D-C65F383E2543}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{0448EA9B-EA1C-5CBA-825D-C65F383E2543}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{0448EA9B-EA1C-5CBA-825D-C65F383E2543}.Release|Any CPU.Build.0 = Release|Any CPU
+		{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}.Release|Any CPU.Build.0 = Release|Any CPU
 		{8CB31E60-3348-443B-90F8-7C8661D9E852}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{8CB31E60-3348-443B-90F8-7C8661D9E852}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8CB31E60-3348-443B-90F8-7C8661D9E852}.Debug|x64.ActiveCfg = Debug|Any CPU

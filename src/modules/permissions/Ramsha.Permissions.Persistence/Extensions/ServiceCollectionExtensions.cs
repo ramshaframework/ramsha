@@ -11,6 +11,7 @@ public static class ServiceCollectionExtensions
         services.AddRamshaDbContext<IPermissionsDbContext, PermissionsDbContext>(options =>
         {
             options.AddRepository<Permission, IPermissionRepository, EFCorePermissionRepository>();
+            options.AddRepository<PermissionAuditLog, IPermissionAuditRepository, EFCorePermissionAuditRepository>();
         });
 
         return services;

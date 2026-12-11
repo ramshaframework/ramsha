@@ -92,7 +92,7 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         {
             return IdentityResult.Failed(new IdentityError[]
             {
-                    new IdentityError{ Description = ex.Message }
+                    LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
             });
         }
     }
@@ -114,7 +114,7 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         {
             return IdentityResult.Failed(new IdentityError[]
             {
-                    new IdentityError{ Description = ex.Message }
+                    LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
             });
         }
     }

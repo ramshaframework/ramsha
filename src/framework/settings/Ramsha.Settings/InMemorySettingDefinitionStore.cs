@@ -26,6 +26,7 @@ public class InMemorySettingDefinitionStore : ISettingDefinitionStore
                     throw new InvalidOperationException($"Encrypted setting '{definition.Name}' cannot be public, self-editable, or contain a plaintext default.");
                 if (definition.DefaultValue is not null && !definition.ValueType.IsInstanceOfType(definition.DefaultValue))
                     throw new InvalidOperationException($"Invalid default for setting '{definition.Name}'.");
+                SettingOptionRules.ValidateDefinition(definition);
                 if (!result.TryAdd(definition.Name, definition))
                     throw new InvalidOperationException($"Duplicate setting definition '{definition.Name}'.");
             }

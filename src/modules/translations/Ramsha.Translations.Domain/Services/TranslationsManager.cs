@@ -1,3 +1,4 @@
+using Ramsha.Translations.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Caching;
 using Ramsha.Common.Domain;
@@ -15,9 +16,9 @@ public class TranslationsManager(
     public async Task<IRamshaResult> RestoreAsync(string resourceName, string culture, string key)
     {
         if (string.IsNullOrWhiteSpace(key) || !TranslationCulture.TryNormalize(culture, out var name))
-            return Invalid(message: "A key and valid culture are required.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.AKeyAndValidCultureAreRequired);
         if (!(await resourcesDefinitionsProvider.GetAllResourcesAsync()).Any(r => r.Name == resourceName))
-            return Invalid(message: "Invalid resourceName.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidResourceName);
         var cache = ServiceProvider.GetRequiredService<IRamshaCache>();
         using var uow = UnitOfWorkManager.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true);
         try
@@ -38,15 +39,15 @@ public class TranslationsManager(
     public async Task<RamshaResult<Translation>> SetAsync(string key, string value, string resourceName, string culture)
     {
         if (string.IsNullOrWhiteSpace(key) || value is null || !TranslationCulture.TryNormalize(culture, out var name))
-            return Invalid(message: "A key, value and valid culture are required.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.AKeyValueAndValidCultureAreRequired);
         var resources = await resourcesDefinitionsProvider.GetAllResourcesAsync();
-        if (!resources.Any(x => x.Name == resourceName)) return Invalid(message: "Invalid resourceName.");
+        if (!resources.Any(x => x.Name == resourceName)) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidResourceName);
 
         using var uow = UnitOfWorkManager.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true);
         try
         {
             var language = await languageRepository.FindAsync(x => x.Culture == name);
-            if (language is null) return Invalid(message: "Invalid culture.");
+            if (language is null) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture);
             var text = await repository.FindAsync(x => x.ResourceName == resourceName && x.Culture == name && x.Key == key);
             if (text is null)
             {

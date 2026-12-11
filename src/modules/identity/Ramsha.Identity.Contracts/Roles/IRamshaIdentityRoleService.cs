@@ -16,7 +16,14 @@ public interface IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId> :
     Task<IRamshaResult> Update(TId id, TUpdateDto updateDto);
     Task<IRamshaResult> Delete(TId id);
     Task<RamshaResult<TDto>> Get(TId id);
-    Task<RamshaResult<List<TDto>>> GetList(TId id);
+    Task<RamshaResult<List<TDto>>> GetList();
 }
 
 public interface IRamshaIdentityRoleServiceBase;
+
+/// <summary>Convenience contract for the default DTOs and Guid key.
+/// Available only while that default contract is selected; entity types may still be customized.</summary>
+public interface IRamshaIdentityRoleService
+    : IRamshaIdentityRoleService<RamshaIdentityRoleDto, CreateRamshaIdentityRoleDto, UpdateRamshaIdentityRoleDto, Guid>
+{
+}

@@ -18,9 +18,14 @@ public static class IdentityResultExtensions
     {
         List<NamedError> errors = result
         .Errors
-        .Select(e => new NamedError(e.Code, e.Description, e.Code))
+        .Select(e => e is LocalizedIdentityError localized
+            ? new NamedError(e.Code, Code: e.Code).WithLocalizedMessage<RamshaIdentityResource>(localized.LocalizationKey, localized.Arguments)
+            : e.Code == "Identity:Roles:SystemRoleProtected"
+                ? new NamedError(e.Code, Code: e.Code).WithLocalizedMessage<RamshaIdentityResource>("Identity:Roles:SystemRoleProtected")
+                : new NamedError(e.Code, e.Description, e.Code))
         .ToList();
 
-        return new RamshaErrorResult(status, "Identity Errors happened .", Default, errors);
+        return new RamshaErrorResult(status, Default, Errors: errors)
+            .WithLocalizedMessage<RamshaIdentityResource>("Identity:Messages:OperationFailed");
     }
 }

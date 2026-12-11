@@ -1,3 +1,4 @@
+using Ramsha.Translations.Shared;
 using System.Data;
 using System.Globalization;
 using Ramsha.Common.Domain;
@@ -11,13 +12,13 @@ public class LanguageManager(ILanguageRepository repository) : RamshaDomainManag
     public Task<IRamshaResult> SetDefaultByCulture(string culture)
     {
         if (!TranslationCulture.TryNormalize(culture, out var name))
-            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+            return Task.FromResult<IRamshaResult>(Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture));
         return ExecuteAsync<IRamshaResult>(async () =>
         {
             // Validate before touching any existing default flags.
             var target = await repository.FindAsync(x => x.Culture == name);
-            if (target is null) return NotFound(message: "No language found with this culture.");
-            if (!target.IsActive) return Invalid(message: "Activate the language first to set it as default.");
+            if (target is null) return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.NoLanguageFoundWithThisCulture);
+            if (!target.IsActive) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.ActivateTheLanguageFirstToSetItAsDefault);
             var defaults = await repository.GetListAsync(x => x.IsDefault);
             foreach (var language in defaults)
                 if (language.Id != target.Id) language.SetDefault(false);
@@ -35,13 +36,13 @@ public class LanguageManager(ILanguageRepository repository) : RamshaDomainManag
     private Task<IRamshaResult> ChangeActivation(string culture, bool active)
     {
         if (!TranslationCulture.TryNormalize(culture, out var name))
-            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+            return Task.FromResult<IRamshaResult>(Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture));
         return ExecuteAsync<IRamshaResult>(async () =>
         {
             var language = await repository.FindAsync(x => x.Culture == name);
-            if (language is null) return NotFound(message: "No language found with this culture.");
+            if (language is null) return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.NoLanguageFoundWithThisCulture);
             if (!active && language.IsDefault)
-                return Invalid(message: "Select another default language before deactivating this language.");
+                return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.SelectAnotherDefaultLanguageBeforeDeactivatingThisLanguage);
             if (active && !language.IsActive) language.Activate();
             if (!active && language.IsActive) language.Deactivate();
             return Success();
@@ -51,11 +52,11 @@ public class LanguageManager(ILanguageRepository repository) : RamshaDomainManag
     public Task<RamshaResult<Language?>> Create(string culture, string? displayName = null)
     {
         if (!TranslationCulture.TryNormalize(culture, out var name))
-            return Task.FromResult<RamshaResult<Language?>>(Invalid(message: "Invalid culture."));
+            return Task.FromResult<RamshaResult<Language?>>(Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture));
         return ExecuteAsync<RamshaResult<Language?>>(async () =>
         {
             if (await repository.FindAsync(x => x.Culture == name) is not null)
-                return Invalid(message: "There is already a language with this culture.");
+                return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.ThereIsAlreadyALanguageWithThisCulture);
             var language = Language.Create(name, displayName);
             await repository.AddAsync(language);
             return language;
@@ -65,13 +66,13 @@ public class LanguageManager(ILanguageRepository repository) : RamshaDomainManag
     public Task<IRamshaResult> DeleteByCulture(string culture)
     {
         if (!TranslationCulture.TryNormalize(culture, out var name))
-            return Task.FromResult<IRamshaResult>(Invalid(message: "Invalid culture."));
+            return Task.FromResult<IRamshaResult>(Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture));
         return ExecuteAsync<IRamshaResult>(async () =>
         {
             var language = await repository.FindAsync(x => x.Culture == name);
-            if (language is null) return NotFound(message: "No language found with this culture.");
+            if (language is null) return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.NoLanguageFoundWithThisCulture);
             if (language.IsDefault)
-                return Invalid(message: "Select another default language before deleting this language.");
+                return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.SelectAnotherDefaultLanguageBeforeDeletingThisLanguage);
             await repository.DeleteAsync(language);
             return Success();
         });

@@ -22,6 +22,9 @@ public interface IUnitOfWork : IDatabaseApiContainer, ITransactionApiContainer, 
     string? ReservationName { get; }
 
     void Reserve(string reservationName);
+    /// <summary>Require one physical transaction for all enlisted databases, including future
+    /// enlistments. Reject unsupported configurations before saving or committing.</summary>
+    void RequireAtomicTransaction();
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
     Task CompleteAsync(CancellationToken cancellationToken = default);

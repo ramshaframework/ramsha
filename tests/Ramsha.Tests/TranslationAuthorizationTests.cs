@@ -50,7 +50,7 @@ public sealed class TranslationAuthorizationTests : IDisposable
         {
             services.AddSingleton(languages.Object).AddSingleton(translations.Object).AddSingleton(editor.Object);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
-            services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
+            services.AddAuthorization(ModulePermissionTestPolicies.Translations);
             services.AddControllers().AddApplicationPart(typeof(TranslationsController).Assembly);
         }).Configure(app =>
         {
@@ -143,7 +143,7 @@ public sealed class TranslationAuthorizationTests : IDisposable
             var user = Request.Headers["X-Test-User"].ToString();
             if (user.Length == 0) return Task.FromResult(AuthenticateResult.NoResult());
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, user) };
-            if (user == "manager") claims.Add(new(TranslationsAuthorizationPolicies.ManagementClaim, "true"));
+            if (user == "manager") claims.Add(new("translation-manager", "true"));
             return Task.FromResult(AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name)));
         }
     }

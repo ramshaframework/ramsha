@@ -10,4 +10,13 @@
     <ProjectReference Include="..\..\..\framework\Ramsha.Core\Ramsha.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/SettingsManagement/*.json" LogicalName="Ramsha.SettingsManagement.Shared.Resources.SettingsManagement.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/SettingsManagementUi/*.json" LogicalName="Ramsha.SettingsManagement.Shared.Resources.SettingsManagementUi.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

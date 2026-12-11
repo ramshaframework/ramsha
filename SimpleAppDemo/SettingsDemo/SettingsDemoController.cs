@@ -4,7 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Ramsha.Security.Users;
 using Ramsha.Settings;
-using Ramsha.SettingsManagement.Application;
+using Ramsha.SettingsManagement.Shared;
 
 namespace SimpleAppDemo.SettingsDemo;
 
@@ -36,7 +36,7 @@ public class SettingsDemoController(IHostEnvironment environment, IConfiguration
     }
 
     [HttpGet("secret-status")]
-    [Authorize(Policy = SettingsAuthorizationPolicies.Manage)]
+    [Authorize(Policy = SettingsManagementPermissions.Default)]
     public async Task<IActionResult> SecretStatus()
     {
         if (!Enabled) return NotFound();

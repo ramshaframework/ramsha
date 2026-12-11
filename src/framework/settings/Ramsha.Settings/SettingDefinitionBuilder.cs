@@ -57,6 +57,21 @@ public class SettingDefinitionBuilder
         return this;
     }
 
+    public SettingDefinitionBuilder SingleOption(Action<SettingOptionsBuilder> configure)
+        => ConfigureOptions(SettingSelectionMode.Single, configure);
+
+    public SettingDefinitionBuilder MultiOption(Action<SettingOptionsBuilder> configure)
+        => ConfigureOptions(SettingSelectionMode.Multi, configure);
+
+    private SettingDefinitionBuilder ConfigureOptions(SettingSelectionMode mode, Action<SettingOptionsBuilder> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        _setting.Options = new SettingOptionsDefinition { SelectionMode = mode };
+        configure(new SettingOptionsBuilder(_setting, _setting.Options));
+        SettingOptionRules.ValidateDefinition(_setting);
+        return this;
+    }
+
     public SettingDefinitionBuilder Providers(string[] providers)
     {
         _setting.Providers = providers.ToList();

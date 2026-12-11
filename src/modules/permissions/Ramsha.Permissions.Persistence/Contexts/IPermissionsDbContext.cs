@@ -10,4 +10,5 @@ namespace Ramsha.Permissions.Persistence;
 public interface IPermissionsDbContext : IRamshaEFDbContext
 {
     DbSet<Permission> Permissions { get; }
+    DbSet<PermissionAuditLog> PermissionAuditLogs { get; }
 }

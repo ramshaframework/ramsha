@@ -8,10 +8,12 @@ claim **values**, including the identity's configured RoleClaimType and RamshaCl
 With normal ASP.NET Identity these values are role **names**, not IDs. R grants are the union of grants
 for those keys; no applicable grant returns None, not Deny. Duplicate/blank keys are ignored.
 
-A host using RoleId or scoped user-role membership should replace `IRolePermissionKeyProvider` with
-a request-scoped implementation and use exactly the same ID format when managing R grants. It must
-not combine the old global role claims with scoped membership results. There is still exactly one R
-resolver. No dependency on Identity, an ERP, company tables or branch tables is added to Authorization.
+`IRolePermissionKeyProvider` is the global R membership source; do not replace it
+with company/branch memberships. Optional Organization composition adds independent
+RC and RCB resolvers over RoleCompanyAssignment and RoleBranchAssignment. See
+[Scoped role access](scoped-role-access.md) for exact keys, authorization and migration.
+There is exactly one resolver per provider. Authorization itself still has no dependency
+on Identity, Organization, company tables or branch tables.
 Hosts must refresh/revoke stale claims when membership changes if using the default claims source.
 
 The ERP instructions, without consumer implementation code, are in
@@ -21,17 +23,23 @@ The ERP instructions, without consumer implementation code, are in
 
 All PermissionsController actions require authentication. All PermissionsService entry points,
 including catalog reads and non-HTTP calls, call `IPermissionManagementAuthorizer` before accessing
-catalogs or grants. The default implementation requires the `Ramsha.Permissions.Manage` policy:
-authenticated user with trusted claim `ramsha:permissions:manage=true`. An existing host-defined policy
-is preserved. Hosts must explicitly provide administrative authorization; ordinary authenticated
-users no longer have implicit access to permission administration. This does not affect public
-application configuration endpoints or runtime permission checks.
+catalogs or grants. A single `PermissionManagementAuthorizer` implements the mutation,
+actor/scope-read and scoped-role-assignment authorization contracts. It uses the configured
+`permissions`, `permissions:manage`, `permissions:manageGlobal` and
+`permissions:manageRoleAssignments` hierarchy, actor liveness, exact target scope, access
+membership and delegation ceilings. The old management claim and policy class were removed.
+The endpoint `PermissionManagementAuthorizeAttribute` calls the same replaceable authorizer
+with operation, provider name/key and proposed changes; non-HTTP service checks remain.
+This avoids evaluating target administration against the actor's active session headers
+or hard-coding the configurable permission root. Current-user effective-permission reads
+require authentication, not management grants.
 
-Hosts can configure the policy with resource-aware requirements/handlers or replace/decorate
-`IPermissionManagementAuthorizer`. The resource contains Operation, ProviderName, ProviderKey and
-proposed Changes for write calls (including the single-permission routes). Use it to enforce target
-ownership, company/branch boundaries and delegation limits. Do not merely grant the default admin
-claim to all logged-in users. Never expose the trusted IPermissionManager directly to untrusted clients.
+Hosts can replace/decorate `IPermissionManagementAuthorizer`. `IPermissionManagementAccess`
+owns actor/capability/scope reads. `PermissionManagementOptions` configures the hierarchy.
+Controllers inject their application contracts directly; there is no Enabled flag or
+artificial service-locator/404 gate. Contracts alone still does not activate Application. There
+are no Workspace-named production types or compatibility aliases. Never expose the trusted
+IPermissionManager directly to untrusted clients.
 Manual construction of PermissionsService without an authorizer fails closed; the original constructor
 is retained, but property injection/DI must supply the configured management authorization dependency.
 
@@ -71,3 +79,13 @@ receive the same unknown-provider/definition and disallowed-provider validation 
 No new persistence tables, columns, migrations or packages. `providers` and `editor` are literal
 controller routes (like the existing `definitions` route); avoid using these reserved route segments
 as permission names for single-permission API operations.
+
+### Review hardening: denied HTTP writes
+
+The endpoint gate records rejected permission mutation attempts through
+`IPermissionAuditWriter` because the application decorator is not reached on denial.
+It records the exact request target key/changes and parsed user/role/company/branch,
+never actor session headers. Accepted calls are audited by the application path only;
+the endpoint gate does not add a duplicate success record. Both paths share
+`PermissionAuditEntry.FromTarget`, including exact role-name casing and independent
+RC/RCB scope parsing. Malformed keys do not fabricate a scope.

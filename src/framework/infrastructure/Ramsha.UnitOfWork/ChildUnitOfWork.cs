@@ -44,6 +44,8 @@ internal class ChildUnitOfWork : IUnitOfWork
         _parent.Reserve(reservationName);
     }
 
+    public void RequireAtomicTransaction() => _parent.RequireAtomicTransaction();
+
     public Task SaveChangesAsync(CancellationToken cancellationToken = default)
     {
         return _parent.SaveChangesAsync(cancellationToken);

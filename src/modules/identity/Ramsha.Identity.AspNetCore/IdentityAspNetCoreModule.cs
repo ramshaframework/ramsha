@@ -1,5 +1,6 @@
-﻿using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.AspNetCore;
 using Ramsha.Identity.Domain;
 
@@ -25,6 +26,11 @@ public class IdentityAspNetCoreModule : RamshaModule
             {
                 builder.AddDefaultTokenProviders()
               .AddSignInManager();
+                var serviceType = typeof(SignInManager<>).MakeGenericType(builder.UserType);
+                var registration = builder.Services.LastOrDefault(d => d.ServiceType == serviceType);
+                if (registration?.ImplementationType == serviceType)
+                    builder.Services.Replace(ServiceDescriptor.Scoped(serviceType,
+                        typeof(RamshaSignInManager<>).MakeGenericType(builder.UserType)));
             });
 
         });

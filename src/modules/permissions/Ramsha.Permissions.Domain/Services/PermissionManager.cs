@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Core;
@@ -67,9 +68,9 @@ public class PermissionManager(
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey))
-            return Invalid(message: "Provider name and key are required.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ProviderNameAndKeyAreRequired);
         if (permissions is null || permissions.Count == 0 || permissions.Count > 1000)
-            return Invalid(message: "Send between 1 and 1000 permissions.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.SendBetween1And1000Permissions);
 
         // Snapshot caller-owned input, and validate the entire batch before any writes.
         var inputs = permissions.ToArray();
@@ -77,22 +78,22 @@ public class PermissionManager(
         foreach (var input in inputs)
         {
             if (input is null || string.IsNullOrWhiteSpace(input.Name))
-                return Invalid(message: "Every permission must have a name.");
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.EveryPermissionMustHaveAName);
             if (!names.Add(input.Name))
-                return Invalid(message: $"Duplicate permission: {input.Name}");
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.DuplicatePermission, input.Name);
         }
 
         if (!providerResolversManager.PermissionResolvers.Any(provider => provider.GetProviderName() == providerName))
-            return Invalid(message: $"Unknown permission provider: {providerName}");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnknownPermissionProvider, providerName);
 
         foreach (var input in inputs)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var definition = await definitionManager.GetPermissionAsync(input.Name);
             if (definition is null)
-                return NotFound(message: $"No permission exists with this name: {input.Name}");
+                return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.NoPermissionExistsWithThisName, input.Name);
             if (input.IsEnabled && definition.Providers.Count > 0 && !definition.Providers.Contains(providerName))
-                return Forbidden(message: $"Permission {input.Name} is not available for provider {providerName}.");
+                return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionIsNotAvailableForProvider, input.Name, providerName);
         }
 
         // Do not join an already-active, possibly non-transactional UoW. The bulk
@@ -128,12 +129,15 @@ public class PermissionManager(
                 }
             }
 
+            var handler = ServiceProvider.GetService<IPermissionGrantChangeHandler>();
+            if (handler is not null)
+                uow.OnCompleted(() => handler.OnCommittedAsync(new(providerName, providerKey, inputs), CancellationToken.None));
             await uow.CompleteAsync(cancellationToken);
             return Success();
         }
         catch
         {
-            await uow.RollbackAsync(CancellationToken.None);
+            if (!uow.IsCompleted) await uow.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

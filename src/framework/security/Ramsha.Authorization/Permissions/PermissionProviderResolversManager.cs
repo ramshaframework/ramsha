@@ -28,14 +28,8 @@ public class PermissionProviderResolversManager
             .Select(type => (ServiceProvider.GetRequiredService(type) as IPermissionValueResolver)!)
             .ToList();
 
-        var multipleResolvers = providers.GroupBy(p => p.GetProviderName()).FirstOrDefault(x => x.Count() > 1);
-        if (multipleResolvers != null)
-        {
-            throw new Exception($"Duplicate permission value provider name detected");
-        }
-
+        if (providers.GroupBy(p => p.GetProviderName(), StringComparer.Ordinal).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("Duplicate permission value provider name detected.");
         return providers;
     }
 }
-
-

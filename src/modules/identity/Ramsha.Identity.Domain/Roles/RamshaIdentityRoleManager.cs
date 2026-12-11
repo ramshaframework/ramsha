@@ -1,10 +1,7 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
+using Ramsha.Identity.Contracts;
+using Ramsha.UnitOfWork.Abstractions;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Logging;
-using Ramsha.Core;
 
 namespace Ramsha.Identity.Domain;
 
@@ -14,13 +11,17 @@ public class RamshaIdentityRoleManager<TRole>(
         IEnumerable<IRoleValidator<TRole>> roleValidators,
         ILookupNormalizer keyNormalizer,
         IdentityErrorDescriber errors,
-        ILogger<RamshaIdentityRoleManager<TRole>> logger
+        ILogger<RamshaIdentityRoleManager<TRole>> logger,
+        IEnumerable<IIdentityRoleDeletionHandler<Guid>>? deletionHandlers = null,
+        IUnitOfWorkManager? work = null
 ) : RamshaIdentityRoleManager<TRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>(
               store,
               roleValidators,
               keyNormalizer,
               errors,
-              logger
+              logger,
+              deletionHandlers,
+              work
 )
 where TRole : RamshaIdentityRole, new()
 {
@@ -40,7 +41,9 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         IEnumerable<IRoleValidator<TRole>> roleValidators,
         ILookupNormalizer keyNormalizer,
         IdentityErrorDescriber errors,
-        ILogger<RamshaIdentityRoleManager<TRole, TId, TUserRole, TRoleClaim>> logger)
+        ILogger<RamshaIdentityRoleManager<TRole, TId, TUserRole, TRoleClaim>> logger,
+        IEnumerable<IIdentityRoleDeletionHandler<TId>>? deletionHandlers = null,
+        IUnitOfWorkManager? work = null)
         : base(
               store,
               roleValidators,
@@ -48,40 +51,45 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
               errors,
               logger)
     {
-
+        _deletionHandlers = deletionHandlers?.ToArray() ?? [];
+        _work = work;
     }
 
-    public override async Task<IdentityResult> UpdateAsync(TRole role)
+    private readonly IReadOnlyList<IIdentityRoleDeletionHandler<TId>> _deletionHandlers;
+    private readonly IUnitOfWorkManager? _work;
+
+    public override Task<IdentityResult> SetRoleNameAsync(TRole role, string? name)
     {
-        var result = await base.UpdateAsync(role);
-        if (result.Succeeded)
-        {
-            // will raise event later
-        }
-
-        return result;
+        ArgumentNullException.ThrowIfNull(role);
+        if (role.IsSystem && !string.Equals(role.Name, name, StringComparison.Ordinal))
+            return Task.FromResult(SystemRoleError());
+        return base.SetRoleNameAsync(role, name);
     }
 
-    public override async Task<IdentityResult> CreateAsync(TRole role)
+    private static IdentityResult SystemRoleError() => IdentityResult.Failed(new IdentityError
     {
-        var result = await base.CreateAsync(role);
-        if (result.Succeeded)
-        {
-            // will raise event later
-        }
+        Code = "Identity:Roles:SystemRoleProtected",
+        Description = "A system role cannot be renamed or deleted."
+    });
 
-        return result;
-    }
-
-
-    public async override Task<IdentityResult> DeleteAsync(TRole role)
+    public override async Task<IdentityResult> DeleteAsync(TRole role)
     {
-        var result = await base.DeleteAsync(role);
-        if (result.Succeeded)
+        ArgumentNullException.ThrowIfNull(role);
+        if (role.IsSystem) return SystemRoleError();
+        if (_deletionHandlers.Count == 0) return await base.DeleteAsync(role);
+        var work = _work ?? throw new InvalidOperationException("Role deletion handlers require a unit of work manager.");
+        using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
+        try
         {
-            // will raise event later
+            // A shared UoW alone is not an atomic transaction across independent databases.
+            // Validate existing enlistments and guard every later handler enlistment/commit.
+            unit.RequireAtomicTransaction();
+            var result = await base.DeleteAsync(role);
+            if (!result.Succeeded) { await unit.RollbackAsync(); return result; }
+            foreach (var handler in _deletionHandlers) await handler.OnDeletingAsync(role.Id, CancellationToken);
+            await unit.CompleteAsync(); return result;
         }
-
-        return result;
+        catch { if (!unit.IsCompleted) await unit.RollbackAsync(); throw; }
     }
+
 }

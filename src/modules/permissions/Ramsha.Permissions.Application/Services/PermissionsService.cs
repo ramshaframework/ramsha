@@ -65,7 +65,7 @@ public class PermissionsService(
             x.Providers.Count > 0
                 ? new List<string>(x.Providers)
                 : new List<string>(allProviders ??= providerResolversManager.PermissionResolvers
-                    .Select(provider => provider.GetProviderName()).ToList()))
+                    .Select(provider => provider.GetProviderName()).Distinct(StringComparer.Ordinal).ToList()))
             {
                 DisplayName = Text(x.LocalizableDisplayName, x.DisplayName),
                 GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName),
@@ -94,8 +94,9 @@ public class PermissionsService(
     {
         await Authorize(new(PermissionManagementOperation.ReadCatalog), cancellationToken);
         var definitions = await definitionManager.GetPermissionsAsync();
-        return providerResolversManager.PermissionResolvers.Select(p => new PermissionProviderDto(p.GetProviderName(),
-            definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(p.GetProviderName())))).ToList();
+        return providerResolversManager.PermissionResolvers.Select(p => p.GetProviderName()).Distinct(StringComparer.Ordinal)
+            .Select(name => new PermissionProviderDto(name,
+                definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(name)))).ToList();
     }
 
     public async Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)
@@ -124,7 +125,7 @@ public class PermissionsService(
         var services = localizationServices ?? ServiceProvider;
         var access = services?.GetService<IPermissionManagementAuthorizer>();
         // A manually constructed service without an authorization dependency must never bypass management security.
-        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403, "Permission management authorization is not configured.");
+        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionManagementAuthorizationIsNotConfigured);
         await access.AuthorizeAsync(resource, cancellationToken);
     }
 
@@ -132,7 +133,7 @@ public class PermissionsService(
     {
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey) ||
             !providerResolversManager.PermissionResolvers.Any(p => p.GetProviderName() == providerName))
-            throw new RamshaErrorException((RamshaResultStatus)400, "A registered provider and non-empty provider key are required.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ARegisteredProviderAndNonEmptyProviderKeyAreRequired);
     }
 
     // Metadata localization can fall back to keys; authorization above must still be configured.

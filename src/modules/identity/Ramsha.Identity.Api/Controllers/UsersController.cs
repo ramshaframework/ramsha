@@ -1,3 +1,5 @@
+using Ramsha.Identity.Shared;
+using Microsoft.AspNetCore.Authorization;
 
 using Microsoft.AspNetCore.Mvc;
 using Ramsha.AspNetCore.Mvc;
@@ -5,84 +7,109 @@ using Ramsha.Identity.Contracts;
 
 namespace Ramsha.Identity.Api;
 
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ControllerName("users")]
-public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService) : RamshaApiController
+public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(
+    IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService,
+    IAuthorizationService authorization) : RamshaApiController
 where TCreateDto : CreateRamshaIdentityUserDto
 where TUpdateDto : UpdateRamshaIdentityUserDto
 where TDto : RamshaIdentityUserDto
 {
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
   [HttpGet("{id}")]
   public async Task<ActionResult<TDto>> Get(TId id)
-  => RamshaResult(await userService.Get(id));
+  => RamshaResult(await UnitOfWork(() => userService.Get(id)));
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
   [HttpGet]
   public async Task<ActionResult<List<TDto>>> GetList()
-  => RamshaResult(await userService.GetList());
+  => RamshaResult(await UnitOfWork(() => userService.GetList()));
+    [Authorize(Policy = IdentityPermissions.Users.Create)]
 
   [HttpPost]
   public async Task<ActionResult<string>> Create(TCreateDto createDto)
-  => RamshaResult(await userService.Create(createDto));
+  {
+    // Explicit role assignment is a separate capability, even when bundled with creation.
+    // Check before starting the unit of work or creating any user.
+    if (createDto.Roles is { Length: > 0 } &&
+        !(await authorization.AuthorizeAsync(User, null, IdentityPermissions.Users.ManageRoles)).Succeeded)
+      return Forbid();
+    return RamshaResult(await UnitOfWork(() => userService.Create(createDto)));
+  }
+    [Authorize(Policy = IdentityPermissions.Users.Update)]
 
   [HttpPut("{id}")]
   public async Task<ActionResult> Update(TId id, TUpdateDto updateDto)
-   => RamshaResult(await userService.Update(id, updateDto));
+   => RamshaResult(await UnitOfWork(() => userService.Update(id, updateDto)));
+    [Authorize(Policy = IdentityPermissions.Users.Delete)]
 
   [HttpDelete("{id}")]
   public async Task<ActionResult> Delete(TId id)
-    => RamshaResult(await userService.Delete(id));
+    => RamshaResult(await UnitOfWork(() => userService.Delete(id)));
 
   // roles
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
   [HttpPost("{id}/roles/{roleName}")]
   public async Task<ActionResult> AddToRole(TId id, string roleName)
-    => RamshaResult(await userService.AddToRoleAsync(id, roleName));
+    => RamshaResult(await UnitOfWork(() => userService.AddToRoleAsync(id, roleName)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
 
 
   [HttpDelete("{id}/roles/{roleName}")]
   public async Task<ActionResult> RemoveFromRole(TId id, string roleName)
-    => RamshaResult(await userService.RemoveFromRoleAsync(id, roleName));
+    => RamshaResult(await UnitOfWork(() => userService.RemoveFromRoleAsync(id, roleName)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageRoles)]
 
 
   [HttpPut("{id}/roles")]
   public async Task<ActionResult> SetRoles(TId id, List<string> roles)
-    => RamshaResult(await userService.SetRolesAsync(id, roles));
+    => RamshaResult(await UnitOfWork(() => userService.SetRolesAsync(id, roles)));
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
 
   [HttpGet("{id}/roles")]
   public async Task<ActionResult<List<string>>> GetRoles(TId id)
-    => RamshaResult(await userService.GetRolesAsync(id));
+    => RamshaResult(await UnitOfWork(() => userService.GetRolesAsync(id)));
 
 
   //password
+    [Authorize(Policy = IdentityPermissions.Users.ChangePassword)]
   [HttpPost("{id}/password/change")]
-  public async Task<ActionResult> ChangePassword(TId id, string oldPassword, string newPassword)
-   => RamshaResult(await userService.ChangePasswordAsync(id, oldPassword, newPassword));
+  public async Task<ActionResult> ChangePassword(TId id, [FromBody] ChangeIdentityUserPasswordRequest request)
+   => RamshaResult(await UnitOfWork(() => userService.ChangePasswordAsync(id, request.OldPassword, request.NewPassword)));
+    [Authorize(Policy = IdentityPermissions.Users.SetPassword)]
 
 
   [HttpPost("{id}/password/set")]
-  public async Task<ActionResult> SetPassword(TId id, string password)
-   => RamshaResult(await userService.SetPasswordAsync(id, password));
+  public async Task<ActionResult> SetPassword(TId id, [FromBody] SetIdentityUserPasswordRequest request)
+   => RamshaResult(await UnitOfWork(() => userService.SetPasswordAsync(id, request.Password)));
 
 
   //email and user
+    [Authorize(Policy = IdentityPermissions.Users.SetEmail)]
   [HttpPost("{id}/email/set")]
-  public async Task<ActionResult> SetEmail(TId id, string email)
-   => RamshaResult(await userService.SetEmailAsync(id, email));
+  public async Task<ActionResult> SetEmail(TId id, [FromBody] SetIdentityUserEmailRequest request)
+   => RamshaResult(await UnitOfWork(() => userService.SetEmailAsync(id, request.Email)));
+    [Authorize(Policy = IdentityPermissions.Users.SetUserName)]
 
   [HttpPost("{id}/username/set")]
-  public async Task<ActionResult> SetUsername(TId id, string userName)
-   => RamshaResult(await userService.SetUserNameAsync(id, userName));
+  public async Task<ActionResult> SetUsername(TId id, [FromBody] SetIdentityUserNameRequest request)
+   => RamshaResult(await UnitOfWork(() => userService.SetUserNameAsync(id, request.UserName)));
 
 
   //token
+    [Authorize(Policy = IdentityPermissions.Users.ManageLockout)]
   [HttpPost("{id}/lockout")]
-  public async Task<ActionResult> SetLockout(TId id, DateTimeOffset? end)
-   => RamshaResult(await userService.SetLockoutAsync(id, end));
+  public async Task<ActionResult> SetLockout(TId id, [FromBody] SetIdentityUserLockoutRequest request)
+   => RamshaResult(await UnitOfWork(() => userService.SetLockoutAsync(id, request.End)));
+    [Authorize(Policy = IdentityPermissions.Users.ManageLockout)]
 
 
   [HttpPost("{id}/unlock")]
   public async Task<ActionResult> Unlock(TId id)
-=> RamshaResult(await userService.UnlockAsync(id));
+=> RamshaResult(await UnitOfWork(() => userService.UnlockAsync(id)));
 
 
 }

@@ -1,3 +1,4 @@
+using Ramsha.Translations.Shared;
 
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Common.Domain;
@@ -30,7 +31,7 @@ namespace Ramsha.Translations.Domain
 
         internal void Deactivate()
         {
-            if (IsDefault) throw new InvalidOperationException("Cannot deactivate the default language.");
+            if (IsDefault) throw new RamshaErrorException(RamshaResultStatus.Invalid).WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.CannotDeactivateTheDefaultLanguage);
             IsActive = false;
             RaiseEvent(new LanguageDeactivatedDomainEvent(this));
         }
@@ -38,7 +39,7 @@ namespace Ramsha.Translations.Domain
 
         internal void SetDefault(bool isDefault)
         {
-            if (isDefault && !IsActive) throw new InvalidOperationException("Default language must be active.");
+            if (isDefault && !IsActive) throw new RamshaErrorException(RamshaResultStatus.Invalid).WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.DefaultLanguageMustBeActive);
             IsDefault = isDefault;
         }
 

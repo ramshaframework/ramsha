@@ -7,6 +7,9 @@
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Organization/Ramsha.Permissions.Organization.csproj" />
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj" />
+    <ProjectReference Include="../../src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="xunit" />
     <PackageReference Include="xunit.runner.visualstudio" PrivateAssets="all" />
@@ -23,6 +26,7 @@
     <ProjectReference Include="../../src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj" />
     <ProjectReference Include="../../samples/Ramsha.Notes/Ramsha.Notes.csproj" />
     <ProjectReference Include="../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <ProjectReference Include="../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
     <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>

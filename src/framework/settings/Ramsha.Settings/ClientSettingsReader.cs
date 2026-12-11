@@ -13,7 +13,7 @@ public class ClientSettingsReader(ISettingDefinitionStore definitions, ISettingR
         var values = new Dictionary<string, object?>(StringComparer.Ordinal);
         foreach (var definition in await definitions.GetAllAsync())
             if (definition.IsVisibleToClients && !definition.IsEncrypted)
-                values[definition.Name] = await resolver.ResolveAsync<object>(definition.Name);
+                values[definition.Name] = SettingValues.ForTransport(await resolver.ResolveAsync<object>(definition.Name), definition);
         return values;
     }
 }
