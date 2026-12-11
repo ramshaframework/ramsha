@@ -319,6 +319,6 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         }
 
         Logger.LogError($"Could not get a valid user name for the given email address: {email}, allowed characters: {Options.User.AllowedUserNameCharacters}, tried {maxTryCount} times.");
-        return RamshaResults.Invalid(RamshaIdentityErrorsCodes.GenerateUsernameErrorCode, "Could not get a valid username for the given email address");
+        return RamshaResults.Invalid(RamshaIdentityErrorsCodes.GenerateUsernameErrorCode).WithLocalizedMessage<RamshaIdentityResource>("Identity:Messages:CouldNotGetAValidUsernameForTheGivenEmailAddress");
     }
 }

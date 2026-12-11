@@ -34,6 +34,11 @@ public static class ServiceCollectionExtensions
         if (!services.Any(d => d.ServiceType == typeof(IRoleFinder<>) && d.ImplementationType != typeof(DefaultRoleFinder<>)))
             services.TryAddScoped(typeof(IRoleFinder<>).MakeGenericType(keyType), roleFinder);
 
+        // Replace only ASP.NET's default; preserve an explicit consumer describer.
+        var describer = services.LastOrDefault(d => d.ServiceType == typeof(IdentityErrorDescriber));
+        if (describer?.ImplementationType == typeof(IdentityErrorDescriber)) services.Remove(describer);
+        services.TryAddScoped<IdentityErrorDescriber, RamshaIdentityErrorDescriber>();
+
         // register userManager
         var ramshaUserManagerType = typeof(RamshaIdentityUserManager<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
 

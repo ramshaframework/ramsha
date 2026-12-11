@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Microsoft.Extensions.Options;
 using Moq;
 using Ramsha.Common.Domain;

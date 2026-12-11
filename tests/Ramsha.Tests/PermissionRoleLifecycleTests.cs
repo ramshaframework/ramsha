@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Ramsha.Permissions.Shared;
 using System.Security.Claims;
 using Ramsha.Authorization;
