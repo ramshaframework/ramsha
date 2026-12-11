@@ -107,8 +107,7 @@ public sealed class BuiltInModuleLocalizationTests
     [Fact]
     public async Task Public_localization_delivers_ui_only_and_retains_placeholder_text_without_a_translation_database()
     {
-        var builder = CreateBuilder(); builder.WebHost.UseTestServer();
-        builder.Services.AddRamsha(r => r.AddModule<AspNetCoreMvcModule>());
+        var builder = CreateBuilder(mvc: true); builder.WebHost.UseTestServer();
         await using var app = builder.Build(); app.MapControllers(); await app.StartAsync();
         using var client = app.GetTestClient();
         using var response = await client.GetAsync("/api/localization?cultureName=en");
@@ -127,11 +126,15 @@ public sealed class BuiltInModuleLocalizationTests
         Assert.DoesNotContain("Identity:Roles:SystemRoleProtected", json.RootElement.GetRawText());
     }
 
-    private static WebApplicationBuilder CreateBuilder(Action<IServiceCollection>? before = null)
+    private static WebApplicationBuilder CreateBuilder(Action<IServiceCollection>? before = null, bool mvc = false)
     {
         var builder = WebApplication.CreateBuilder(); before?.Invoke(builder.Services);
-        builder.Services.AddRamsha(r => r.AddModule<IdentityContractsModule>().AddModule<TranslationsContractsModule>()
-            .AddModule<OrganizationContractsModule>().AddModule<PermissionsContractsModule>().AddModule<SettingsManagementContractsModule>());
+        builder.Services.AddRamsha(r =>
+        {
+            r.AddModule<IdentityContractsModule>().AddModule<TranslationsContractsModule>()
+                .AddModule<OrganizationContractsModule>().AddModule<PermissionsContractsModule>().AddModule<SettingsManagementContractsModule>();
+            if (mvc) r.AddModule<AspNetCoreMvcModule>();
+        });
         var cache = new Mock<IRamshaCache>();
         cache.Setup(c => c.GetOrCreateAsync(It.IsAny<string>(), It.IsAny<Func<CancellationToken, ValueTask<Dictionary<string, string>>>>(),
                 It.IsAny<RamshaCacheEntryOptions>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
