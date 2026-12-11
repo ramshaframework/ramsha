@@ -34,6 +34,9 @@ public class RoleDeletionAtomicityTests
         var organizationConnection = independentConnection ? otherConnection : identityConnection;
         var failure = new CommitFailure();
         var builder = WebApplication.CreateBuilder();
+        // The built-in generic Identity repository resolves through its interface,
+        // which uses the normal Default fallback (no replacement context here).
+        builder.Configuration["ConnectionStrings:Default"] = "Data Source=:memory:";
         builder.Configuration["ConnectionStrings:RamshaIdentity"] = "Data Source=:memory:";
         builder.Configuration["ConnectionStrings:Organization"] = "Data Source=:memory:";
         builder.Services.AddScoped(_ => new DbContextOptionsBuilder<IdentityContext>().UseSqlite(identityConnection).AddInterceptors(failure).Options);
