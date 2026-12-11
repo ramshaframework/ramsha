@@ -68,72 +68,29 @@ public sealed class AuditedPermissionsService(
         Func<Task<IRamshaResult>> action,
         CancellationToken cancellationToken)
     {
-        var (targetUserId, targetRoleName, companyId, branchId) = ParseAuditTarget(providerName, providerKey);
         try
         {
             var result = await action();
             if (!result.Succeeded)
             {
-                await auditService.RecordAsync(new PermissionAuditEntry(
-                    Operation: operation,
-                    ProviderName: providerName,
-                    ProviderKey: providerKey,
-                    TargetUserId: targetUserId,
-                    TargetRoleId: null,
-                    TargetRoleName: targetRoleName,
-                    CompanyId: companyId,
-                    BranchId: branchId,
-                    Changes: changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(),
-                    Succeeded: false,
-                    ErrorCode: result.Status.ToString(),
-                    ErrorMessage: result.Error?.ToString()),
-                    CancellationToken.None);
+                await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
+                    changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(), false,
+                    result.Error?.Code ?? result.Status.ToString(), result.Error?.ToString()), CancellationToken.None);
             }
             return result;
         }
         catch (RamshaErrorException ex)
         {
-            await auditService.RecordAsync(new PermissionAuditEntry(
-                Operation: operation,
-                ProviderName: providerName,
-                ProviderKey: providerKey,
-                TargetUserId: targetUserId,
-                TargetRoleId: null,
-                TargetRoleName: targetRoleName,
-                CompanyId: companyId,
-                BranchId: branchId,
-                Changes: changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(),
-                Succeeded: false,
-                ErrorCode: ex.Status.ToString(),
-                ErrorMessage: ex.Message),
-                CancellationToken.None);
+            await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
+                changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(), false,
+                ex.ToResult().Code, ex.LocalizationKey ?? ex.Message), CancellationToken.None);
             throw;
         }
         catch (Exception)
         {
-            await auditService.RecordAsync(new(operation, providerName, providerKey, targetUserId, null, targetRoleName,
-                companyId, branchId, changes, false, "Unexpected", "Permission operation failed."), CancellationToken.None);
+            await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
+                changes, false, "Unexpected", "Permission operation failed."), CancellationToken.None);
             throw;
         }
-    }
-    private static (Guid? TargetUserId, string? TargetRoleName, Guid? CompanyId, Guid? BranchId)
-        ParseAuditTarget(string? providerName, string? providerKey)
-    {
-        if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey))
-            return (null, null, null, null);
-        if (providerName == PermissionProviderNames.User &&
-            ScopedPermissionKey.TryParseUser(providerKey, out var u))
-            return (u, null, null, null);
-        if (providerName == PermissionProviderNames.Role)
-            return (null, providerKey, null, null);
-        if (providerName == PermissionProviderNames.UserCompany &&
-            ScopedPermissionKey.TryParseUserCompany(providerKey, out var ucu, out var ucc))
-            return (ucu, null, ucc, null);
-        if (providerName == PermissionProviderNames.UserCompanyBranch &&
-            ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var ucbu, out var ucbc, out var ucbb))
-            return (ucbu, null, ucbc, ucbb);
-        if (providerName == PermissionProviderNames.RoleCompany && ScopedPermissionKey.TryParseRoleCompany(providerKey, out var role, out var company)) return (null, role, company, null);
-        if (providerName == PermissionProviderNames.RoleCompanyBranch && ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out role, out company, out var branch)) return (null, role, company, branch);
-        return (null, null, null, null);
     }
 }

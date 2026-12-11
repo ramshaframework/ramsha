@@ -40,6 +40,17 @@ public sealed class PermissionManagementAuthorizeAttribute(PermissionManagementO
         catch (RamshaErrorException error) when ((int)error.Status is >= 400 and < 500)
         {
             var result = error.ToResult().LocalizeForResponse(context.HttpContext);
+            if (Operation == PermissionManagementOperation.UpdateAssignments &&
+                context.HttpContext.RequestServices.GetService<IPermissionAuditWriter>() is { } audit)
+            {
+                var method = context.HttpContext.Request.Method;
+                var auditOperation = HttpMethods.IsPut(method) ? "Permission.UpdateBatch"
+                    : HttpMethods.IsDelete(method) ? "Permission.Revoke" : "Permission.Assign";
+                // The action/decorator is never reached on rejection. Record exactly this
+                // failed attempt without using the possibly-spoofed active scope headers.
+                await audit.RecordAsync(PermissionAuditEntry.FromTarget(auditOperation, providerName, providerKey,
+                    changes?.Select(c => new { c.Name, c.IsEnabled }).ToArray(), false, result.Code, result.Message), CancellationToken.None);
+            }
             context.Result = new ObjectResult(result) { StatusCode = result.GetHttpStatusCode() };
             return;
         }
