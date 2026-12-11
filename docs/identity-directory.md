@@ -80,12 +80,11 @@ builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
 
 This composes IdentityPermissionsModule and OrganizationIdentityModule, then adds only UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
-It adds `ScopedRolePermissionValueResolver` without replacing global role resolution.
-Global roles apply across all companies/branches, while scoped roles add permissions only
-within their valid assignment scope. Both read the same R + exact RoleName grants.
-The role-link adapter checks both global UserRole and scoped membership for shared-role
-self-escalation protection. Global permission grants never create organization membership.
-Base module families have no reverse references to either integration project.
+It adds independent RC/RCB resolvers and separate RoleCompanyAccess / RoleBranchAccess
+user-role membership sources, without replacing global R. Scoped sources read only
+RC/RCB grants, never R grants. Global permission grants never create organization
+membership. See [Scoped role access](scoped-role-access.md) for keys, management,
+security and the breaking application-owned storage upgrade.
 
 ## Role deletion ownership and rollback
 
@@ -110,5 +109,6 @@ writes deliberately retain their separate UoW and do not change this primary-wri
   Custom user systems register framework finders instead.
 - `PermissionAwareRoleManager` lives in Permissions.Identity, not Permissions.Organization.
 - Keep separate AppIdentityDbContext, AppPermissionsDbContext and AppOrganizationDbContext.
-  No schema, grant keys, ordinary UserRole rows or routes changed. No migration,
-  automatic seeding or key conversion is generated/applied.
+  Ordinary UserRole and R keys remain unchanged. Scoped role storage now requires
+  an explicit application-owned migration; no migration, seeding or key conversion
+  is generated/applied automatically. See the scoped role access upgrade guide.

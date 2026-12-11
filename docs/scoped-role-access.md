@@ -1,0 +1,108 @@
+# User-role access by company and branch (R / RC / RCB)
+
+## Membership and permission grants are separate
+
+| Membership source | Stored permission provider | Where it applies |
+| --- | --- | --- |
+| Ordinary Identity UserRole / configured global role-key source | R + exact RoleName | Everywhere, like direct U grants |
+| RoleCompanyAccess(UserId, RoleId, CompanyId) | RC + role/company key | That company and its branches |
+| RoleBranchAccess(UserId, RoleId, CompanyId, BranchId) | RCB + role/company/branch key | That exact branch only |
+
+Both scoped access entities also retain `Id`, `IsActive`, and optional `ExpiresAtUtc`.
+They have separate tables and unique user/role/scope indexes. A branch access row does
+not require a company role access row and does not imply one. Neither row creates an
+ordinary UserRole or grants organization membership. Scoped role reads check the user,
+active company/branch ownership, user organization access, live active/unexpired role
+access, and existing role before reading permission grants.
+
+Example: Ahmed can be Accountant in company A and Sara Accountant only in company B's
+branch B1, using the same role definition. Ahmed reads Accountant's RC grants for A;
+Sara reads its RCB grants for B/B1. Neither consumes its R grants unless independently
+assigned that ordinary global role. RC and RCB do not fall back to R or to each other.
+A company access row permits consuming RC grants in the company's branches, but does
+not permit consuming RCB grants without an exact RoleBranchAccess row.
+
+Company-wide operations/snapshots still require the user's AllBranches access. A user
+with only selected-branch access can consume company RC grants in an accessible branch,
+but cannot use them for a branchless company-wide operation.
+
+## Opt-in and three independent role resolvers
+
+```csharp
+builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+```
+
+- Authorization retains `RolePermissionValueResolver` for R (global authenticated role
+  claims by default, or a host-supplied `IRolePermissionKeyProvider`).
+- Permissions.Organization adds `RoleCompanyPermissionValueResolver` (RC) and
+  `RoleCompanyBranchPermissionValueResolver` (RCB), alongside UC and UCB.
+- Organization.Identity enables role-access management and Identity role-deletion cleanup;
+  it no longer supplies a permission resolver or a scoped role-key provider.
+- All six permission provider names are independent: U, R, RC, RCB, UC, UCB.
+  `Providers = []` means all registered providers; `["R"]` means global role grants only,
+  `["RC", "RCB"]` permits scoped role grants, and `["U"]` excludes every role resolver.
+- Effective snapshots preload exact grant targets from each membership source before
+  evaluating through the real checker. EffectiveRoles reports the deduplicated names;
+  GrantedPermissions applies provider restrictions and exact scope. No scope is broadened
+  by seeing the same role name in multiple sources.
+
+## Keys and management
+
+R keys remain exact RoleName (never RoleId). RC/RCB keys preserve the exact role name
+inside a length-prefixed segment, avoiding ambiguity even for Unicode, pipes or colons:
+
+```text
+RC:  role:10:Accountant|company:<canonical-guid>
+RCB: role:10:Accountant|company:<canonical-guid>|branch:<canonical-guid>
+```
+
+The length is the .NET UTF-16 string length. **Clients must not construct these keys.**
+Use the existing target resolver with ProviderName RC/RCB, RoleId (preferred) or exact
+RoleName, CompanyId, and BranchId for RCB. The backend validates ownership and returns
+ProviderKey for the existing permission editor/update endpoints. The codec rejects
+extra segments, noncanonical GUIDs/length prefixes and provider/key-shape mismatches.
+
+The role assignment API remains the unified use case for assigning a user a role:
+`/api/organization/role-assignments`. Omitting BranchId routes to RoleCompanyAccess;
+providing it routes to RoleBranchAccess. GET returns only the selected table's exact
+scope. Create/update/delete retain authorization, target access validation, duplicate
+prevention, activation/expiry and commit-aware audit/revision/cache invalidation.
+The assignment DTO/service/controller are still used; they are not compatibility shells.
+
+Shared scoped role grant edits require authorized management of the corresponding
+company or branch. Delegated managers cannot grant unheld or reserved permissions;
+new permission grants to one's own scoped role are rejected. Role access activation
+cannot be used to assign a role to oneself or bypass the grant delegation ceiling.
+Existing stale grants/access can still be revoked without pretending membership exists.
+R grant writes retain global authority and global self-escalation checks.
+
+Role renaming, deletion and orphan-name reuse detection cover R, RC and RCB. Renaming
+preserves the provider and scope and merges exact duplicates. Organization owns removal
+of **both** access tables on Identity role deletion, without requiring Permissions.
+Permission grant cleanup and optional role access cleanup join the existing owning UoW;
+rollback preserves roles, grants and access and publishes no success notification.
+
+## Breaking storage upgrade (application-owned migration)
+
+No migration is generated, applied, or seeded automatically by Ramsha. Keep independent
+AppIdentityDbContext, AppOrganizationDbContext and AppPermissionsDbContext. Applications
+replacing IOrganizationDbContext must expose RoleCompanyAccesses and RoleBranchAccesses.
+
+Review and implement the data migration in the owning application:
+
+1. Create RoleCompanyAccesses and RoleBranchAccesses with the new mappings/indexes/FKs.
+2. Copy each old OrganizationRoleAssignments row with BranchId NULL to RoleCompanyAccesses;
+   copy each non-null BranchId row to RoleBranchAccesses. Preserve Id, UserId, RoleId,
+   CompanyId, IsActive and ExpiresAtUtc; preserve BranchId in the branch table. ScopeKey
+   is no longer needed. Validate branch ownership and resolve duplicates before copying.
+3. Review legacy R grants formerly consumed by scoped assignments. They are **not**
+   automatically converted or copied. Create intentional RC/RCB grants for the appropriate
+   role/scope through the canonical backend codec/management flow. Keep genuine global R
+   grants unchanged. A blind move or copy could broaden/revoke authority unintentionally.
+4. Verify migrated memberships, grants, expiry, rollback, provider allowlists and independent
+   ordinary UserRole behavior before dropping the legacy table. Retain historical audit
+   records; do not rewrite them as if RC/RCB existed previously.
+
+The old OrganizationRoleAssignment entity, ScopeKey uniqueness workaround, same-R scoped
+resolver and IScopedRolePermissionKeyProvider are removed. No alias or legacy runtime
+fallback continues consuming old scoped grants.

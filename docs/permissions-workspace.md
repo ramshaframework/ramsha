@@ -38,13 +38,13 @@ required by the Organization adapter; custom/non-Identity systems can implement
 | `EffectivePermissionsService`, target resolver, audit service | Permissions.Application |
 | audited canonical-service decorator, grant lifecycle maintenance, explicit admin-grant seeder | Permissions.Application |
 | target-aware management authorizer (formerly `ErpPermissionManagementAuthorizer`) | Permissions.Application |
-| UC/UCB resolvers (enabled by Organization composition only) | Permissions.Organization |
+| UC/UCB and RC/RCB resolvers (enabled by Organization composition only) | Permissions.Organization |
 | effective/target/audit workspace endpoints | Permissions.Api |
-| Shared user/role reader | Identity.Contracts / Identity.Domain |
-| Identity projection adapter, global membership guard and permission role-manager integration | Permissions.Identity |
+| Shared user/role finder contracts / Identity-backed query implementations | Common.Domain / Identity.Domain |
+| Global membership guard and permission role-manager integration | Permissions.Identity |
 | Scoped assignment delegation/audit bridge | Permissions.Organization |
 | Scoped link cleanup on role deletion | Organization.Identity |
-| company/branch memberships, scoped assignment relation and R runtime role keys | Organization / Organization.Identity |
+| user/role company and branch access tables, role access management and deletion cleanup | Organization / Organization.Identity |
 
 There is no `ExplicitRegistration` attribute or new discovery exclusion mechanism.
 Workspace service implementations are ordinary module-local DI registrations.
@@ -122,17 +122,12 @@ possible without pretending their target still has a valid membership.
 The old bootstrap **claim bypass was deliberately not copied**.
 
 Branchless effective snapshots require AllBranches access, not merely company
-membership. Global roles remain effective across every company/branch (like U),
-while scoped roles contribute only within their active, accessible assignment scope.
-`OrganizationIdentityModule` installs `ScopedRolePermissionValueResolver` alongside
-`RolePermissionValueResolver`; it does not replace `IRolePermissionKeyProvider`.
-The runtime R store key remains RoleName for both sources. A missing scoped role does
-not remove a global role, and a global role does not grant organization membership.
-Effective snapshots preload/deduplicate both role-name sets and report their union.
-Provider catalogs list R once; definition restrictions apply to both R resolvers and
-Deny retains precedence. Shared-role self-escalation checks inspect global UserRole
-membership as well as scoped assignments, and scope-only authority cannot be promoted
-into one's own shared role grants. Role lifecycle integration moves exact-name grants on rename, removes
+membership. Global R, company RC and branch RCB evaluate independent memberships and
+independent grant keys; scoped memberships never consume R grants or fall back to the
+other scope's grants. RoleCompanyAccess and RoleBranchAccess preserve per-user role
+assignment. See [Scoped role access](scoped-role-access.md) for resolver details, scoped
+target management and the application-owned storage/grant upgrade.
+ Role lifecycle integration moves exact-name grants on rename, removes
 them and scoped assignments on deletion, merges duplicate grant rows, rejects
 orphan-grant role-name reuse on create, and notifies revisions/caches/audit only
 on the real owning UoW's completion. Explicit custom RoleManager replacements
@@ -186,7 +181,7 @@ cache, UC/UCB resolvers, scoped role-key/resolver implementation, audit model/ma
 workspace controller/services, role-grant maintenance, audited decorator and
 seeder implementations/registrations from ERP once its schema/data mapping has
 been reviewed. Import the framework contracts instead of retaining duplicate
-interfaces. Remove legacy ERP copies; the framework global and scoped role sources intentionally coexist. Do not run duplicate audited decorators.
+interfaces. Remove legacy ERP copies; the framework R/RC/RCB resolvers intentionally coexist. Do not run duplicate audited decorators.
 Replace references to `ErpPermissionManagementAuthorizer` with the new
 `WorkspacePermissionManagementAuthorizer` only where needed; ordinary consumers
 should use `IPermissionManagementAuthorizer` / `IScopedRoleAssignmentAuthorizer`.

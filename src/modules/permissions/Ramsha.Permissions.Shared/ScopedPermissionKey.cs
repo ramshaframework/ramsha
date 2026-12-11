@@ -128,7 +128,7 @@ $"{UserPrefix}{FormatGuid(userId)}{SegmentSeparator}{CompanyPrefix}{FormatGuid(c
     {
         BuildRole(roleName);
         if (companyId == Guid.Empty) throw new ArgumentException("CompanyId must not be empty.", nameof(companyId));
-        return $"role:{Uri.EscapeDataString(roleName)}|company:{FormatGuid(companyId)}";
+        return $"role:{roleName.Length.ToString(CultureInfo.InvariantCulture)}:{roleName}|company:{FormatGuid(companyId)}";
     }
     public static string BuildRoleCompanyBranch(string roleName, Guid companyId, Guid branchId)
     {
@@ -138,27 +138,32 @@ $"{UserPrefix}{FormatGuid(userId)}{SegmentSeparator}{CompanyPrefix}{FormatGuid(c
     public static bool TryParseRoleCompany(string? key, out string roleName, out Guid companyId)
     {
         roleName = ""; companyId = Guid.Empty;
-        var parts = key?.Split(SegmentSeparator);
-        if (parts is not { Length: 2 } || !TryParseRoleSegment(parts[0], out var role) ||
-            !TryParseSegment(parts[1], CompanyPrefix, out var company) || key != BuildRoleCompany(role, company)) return false;
+        if (!TrySplitRoleKey(key, out var role, out var parts) || parts.Length != 1 ||
+            !TryParseSegment(parts[0], CompanyPrefix, out var company) || key != BuildRoleCompany(role, company)) return false;
         roleName = role; companyId = company; return true;
     }
     public static bool TryParseRoleCompanyBranch(string? key, out string roleName, out Guid companyId, out Guid branchId)
     {
         roleName = ""; companyId = branchId = Guid.Empty;
-        var parts = key?.Split(SegmentSeparator);
-        if (parts is not { Length: 3 } || !TryParseRoleSegment(parts[0], out var role) ||
-            !TryParseSegment(parts[1], CompanyPrefix, out var company) || !TryParseSegment(parts[2], BranchPrefix, out var branch) ||
+        if (!TrySplitRoleKey(key, out var role, out var parts) || parts.Length != 2 ||
+            !TryParseSegment(parts[0], CompanyPrefix, out var company) || !TryParseSegment(parts[1], BranchPrefix, out var branch) ||
             key != BuildRoleCompanyBranch(role, company, branch)) return false;
         roleName = role; companyId = company; branchId = branch; return true;
     }
-    private static bool TryParseRoleSegment(string part, out string role)
+    // Length-prefix the exact UTF-16 role name rather than escaping it: delimiter-containing
+    // names are unambiguous and even maximum-length Unicode names fit the existing key column.
+    private static bool TrySplitRoleKey(string? key, out string role, out string[] scope)
     {
-        role = "";
-        if (!part.StartsWith("role:", StringComparison.Ordinal)) return false;
-        try { role = Uri.UnescapeDataString(part[5..]); }
-        catch (UriFormatException) { return false; }
-        return !string.IsNullOrWhiteSpace(role);
+        role = ""; scope = [];
+        if (key is null || !key.StartsWith("role:", StringComparison.Ordinal)) return false;
+        var separator = key.IndexOf(':', 5);
+        if (separator < 0 || !int.TryParse(key.AsSpan(5, separator - 5), NumberStyles.None, CultureInfo.InvariantCulture, out var length) ||
+            length <= 0 || length > key.Length - separator - 2) return false;
+        var end = separator + 1 + length;
+        if (key[end] != '|') return false;
+        role = key.Substring(separator + 1, length);
+        if (string.IsNullOrWhiteSpace(role)) return false;
+        scope = key[(end + 1)..].Split(SegmentSeparator); return true;
     }
     private static bool TryParseSegment(string segment, string prefix, out Guid id)
     {

@@ -47,7 +47,7 @@ public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants,
     }
     private async Task<List<Permission>> ReadRoleRows(string name, bool tracking, CancellationToken ct)
     {
-        var prefix = "role:" + Uri.EscapeDataString(name) + "|company:";
+        var prefix = "role:" + name.Length.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + name + "|company:";
         System.Linq.Expressions.Expression<Func<Permission, bool>> filter = p =>
             p.ProviderName == "R" && p.ProviderKey == name ||
             (p.ProviderName == "RC" || p.ProviderName == "RCB") && p.ProviderKey != null && p.ProviderKey.StartsWith(prefix);
