@@ -26,7 +26,6 @@ public sealed class EffectivePermissionsService(
     IPrincipalAccessor principalAccessor,
     IPermissionChecker permissionChecker,
     IRolePermissionKeyProvider roleKeys,
-    IScopedRolePermissionKeyProvider scopedRoleKeys,
     IPermissionDefinitionManager definitionManager,
     ICurrentOrganization currentOrganization,
     ScopedPermissionEvaluationCache evaluationCache,
@@ -107,13 +106,15 @@ public sealed class EffectivePermissionsService(
 companyId.Value, branchId.Value)));
                 }
             }
-            // Both runtime R sources read the same grant rows. Preload their union even in a scope,
-            // otherwise a global role disappears from the snapshot or triggers per-role lazy queries.
-            effectiveRoles = (await roleKeys.GetRoleKeysAsync(principal!))
-                .Concat(await scopedRoleKeys.GetRoleKeysAsync(principal!))
-                .Where(name => !string.IsNullOrWhiteSpace(name))
-                .Distinct(StringComparer.Ordinal).ToArray();
-            foreach (var role in effectiveRoles) preloadTargets.Add((PermissionProviderNames.Role, role));
+            var globalNames = await roleKeys.GetRoleKeysAsync(principal!);
+            preloadTargets.AddRange(globalNames.Select(name => (PermissionProviderNames.Role, name)));
+            var scopedTargets = companyId.HasValue
+                ? await evaluationCache.GetScopedRoleTargetsAsync(userId, companyId.Value, branchId, cancellationToken) : [];
+            preloadTargets.AddRange(scopedTargets);
+            var scopedNames = scopedTargets.Select(target => target.ProviderName == PermissionProviderNames.RoleCompany
+                ? ScopedPermissionKey.TryParseRoleCompany(target.ProviderKey, out var companyRole, out _) ? companyRole : ""
+                : ScopedPermissionKey.TryParseRoleCompanyBranch(target.ProviderKey, out var branchRole, out _, out _) ? branchRole : "");
+            effectiveRoles = globalNames.Concat(scopedNames).Where(name => !string.IsNullOrWhiteSpace(name)).Distinct(StringComparer.Ordinal).ToArray();
             await batchPreloader.PreloadAsync(preloadTargets, cancellationToken);
             // Evaluate sequentially through the real Ramsha IPermissionChecker (always passing principal).
             foreach (var permissionName in candidateNames)

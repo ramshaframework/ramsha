@@ -13,10 +13,14 @@ public sealed class OrganizationPermissionsModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, OrganizationPermissionRoleAssignments>());
+        context.Services.AddScoped<RoleCompanyPermissionValueResolver>();
+        context.Services.AddScoped<RoleCompanyBranchPermissionValueResolver>();
         context.Services.AddScoped<UserCompanyPermissionValueResolver>();
         context.Services.AddScoped<UserCompanyBranchPermissionValueResolver>();
         context.Services.Configure<RamshaPermissionOptions>(o =>
         {
+            o.ValueResolvers.TryAdd<RoleCompanyPermissionValueResolver>();
+            o.ValueResolvers.TryAdd<RoleCompanyBranchPermissionValueResolver>();
             o.ValueResolvers.TryAdd<UserCompanyPermissionValueResolver>();
             o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();
         });

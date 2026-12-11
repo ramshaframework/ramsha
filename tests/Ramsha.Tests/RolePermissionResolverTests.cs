@@ -1,7 +1,6 @@
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
-using Ramsha.Organization.Identity;
 using Moq;
 using Ramsha.Authorization;
 
@@ -59,67 +58,6 @@ public class RolePermissionResolverTests
         using var scope = root.CreateScope();
         Assert.Same(keys, scope.ServiceProvider.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.Equal("R", scope.ServiceProvider.GetRequiredService<RolePermissionValueResolver>().GetProviderName());
-    }
-
-    [Theory]
-    [InlineData(false, false, false)]
-    [InlineData(true, false, true)]
-    [InlineData(false, true, true)]
-    [InlineData(true, true, true)]
-    public async Task Independent_global_and_scoped_R_sources_union_under_one_logical_provider(bool global, bool scoped, bool expected)
-    {
-        var store = new Mock<IPermissionStore>();
-        store.Setup(x => x.IsAssignedAsync("Orders", "R", "GlobalAdmin")).ReturnsAsync(global);
-        store.Setup(x => x.IsAssignedAsync("Orders", "R", "BranchManager")).ReturnsAsync(scoped);
-        var globalKeys = new Mock<IRolePermissionKeyProvider>();
-        globalKeys.Setup(x => x.GetRoleKeysAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(["GlobalAdmin"]);
-        var scopedKeys = new Mock<IScopedRolePermissionKeyProvider>();
-        scopedKeys.Setup(x => x.GetRoleKeysAsync(It.IsAny<ClaimsPrincipal>())).ReturnsAsync(["BranchManager", "BranchManager", ""]);
-        var services = new ServiceCollection();
-        services.AddSingleton(store.Object); services.AddSingleton(globalKeys.Object); services.AddSingleton(scopedKeys.Object);
-        services.AddTransient<RolePermissionValueResolver>(); services.AddTransient<ScopedRolePermissionValueResolver>();
-        var options = new RamshaPermissionOptions();
-        options.ValueResolvers.TryAdd<RolePermissionValueResolver>(); options.ValueResolvers.TryAdd<ScopedRolePermissionValueResolver>();
-        using var root = services.BuildServiceProvider();
-        var manager = new PermissionProviderResolversManager(root, Options.Create(options));
-        Assert.Equal(2, manager.PermissionResolvers.Count);
-        Assert.All(manager.PermissionResolvers, resolver => Assert.Equal("R", resolver.GetProviderName()));
-        var definitions = new Mock<IPermissionDefinitionStore>();
-        definitions.Setup(x => x.GetPermissionAsync("Orders")).ReturnsAsync(new PermissionDefinition { Name = "Orders", Providers = ["R"] });
-        var checker = new PermissionChecker(manager, definitions.Object);
-        Assert.Equal(expected, await checker.IsAssignedAsync(Context().Principal, "Orders"));
-        store.Verify(x => x.IsAssignedAsync("Orders", "R", "GlobalAdmin"), Times.Once);
-        store.Verify(x => x.IsAssignedAsync("Orders", "R", "BranchManager"), Times.Once);
-        foreach (var resolver in manager.PermissionResolvers)
-            Assert.Equal(PermissionStatus.None, await resolver.ResolveAsync(new(new PermissionDefinition { Name = "Orders" }, null)));
-    }
-
-    [Fact]
-    public async Task Multiple_sources_preserve_Deny_precedence_and_permission_provider_allowlists()
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<AllowRoleSource>(); services.AddSingleton<DenyRoleSource>();
-        var options = new RamshaPermissionOptions();
-        options.ValueResolvers.TryAdd<AllowRoleSource>(); options.ValueResolvers.TryAdd<DenyRoleSource>();
-        using var root = services.BuildServiceProvider();
-        var manager = new PermissionProviderResolversManager(root, Options.Create(options));
-        Assert.Equal(2, manager.PermissionResolvers.Count);
-        var definition = new PermissionDefinition { Name = "Orders", Providers = ["R"] };
-        var definitions = new Mock<IPermissionDefinitionStore>();
-        definitions.Setup(x => x.GetPermissionAsync("Orders")).ReturnsAsync(definition);
-        var checker = new PermissionChecker(manager, definitions.Object);
-        Assert.False(await checker.IsAssignedAsync(Context().Principal, "Orders"));
-        definition.Providers = ["U"];
-        Assert.False(await checker.IsAssignedAsync(Context().Principal, "Orders"));
-    }
-
-    public sealed class AllowRoleSource() : PermissionValueResolver("R")
-    {
-        public override Task<PermissionStatus> ResolveAsync(PermissionResolveContext context) => Task.FromResult(PermissionStatus.Allow);
-    }
-    public sealed class DenyRoleSource() : PermissionValueResolver("R")
-    {
-        public override Task<PermissionStatus> ResolveAsync(PermissionResolveContext context) => Task.FromResult(PermissionStatus.Deny);
     }
 
     private static PermissionResolveContext Context() => new(new PermissionDefinition { Name = "Orders" },

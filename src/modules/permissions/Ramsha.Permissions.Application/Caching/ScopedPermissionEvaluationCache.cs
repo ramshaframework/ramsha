@@ -60,7 +60,11 @@ public sealed class ScopedPermissionEvaluationCache(
         _allBranchesAccess[key] = allowed;
         return allowed;
     }
-    public async Task<IReadOnlyList<string>> GetEffectiveRoleNamesAsync(
+    public Task<IReadOnlyList<string>> GetCompanyRoleNamesAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default)
+        => GetRoleNamesAsync(userId, companyId, null, cancellationToken);
+    public Task<IReadOnlyList<string>> GetBranchRoleNamesAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
+        => GetRoleNamesAsync(userId, companyId, branchId, cancellationToken);
+    private async Task<IReadOnlyList<string>> GetRoleNamesAsync(
         Guid userId,
         Guid companyId,
         Guid? branchId,
@@ -84,15 +88,9 @@ public sealed class ScopedPermissionEvaluationCache(
             _roleKeys[key] = [];
             return [];
         }
-        // Scope semantics:
-        // - Request with (companyId, null): ONLY company-wide assignments (BranchId == null).
-        //   A single-branch role NEVER authorizes an all-branches/company-wide operation.
-        // - Request with (companyId, branchId): company-wide (BranchId == null) AND exact branchId.
-        var roleIds = await roleAssignments.FindEffectiveRoleIdsAsync(
-            userId,
-            companyId,
-            branchId,
-            cancellationToken);
+        var roleIds = branchId.HasValue
+            ? await roleAssignments.FindBranchRoleIdsAsync(userId, companyId, branchId.Value, cancellationToken)
+            : await roleAssignments.FindCompanyRoleIdsAsync(userId, companyId, cancellationToken);
         var roles = await roleFinder.FindByIdsAsync(roleIds, cancellationToken);
         var rawNames = roles.Select(role => role.Name).ToArray();
         // Preserve exact RoleName casing (Ordinal) to stay compatible with stored R grants.
@@ -104,11 +102,37 @@ public sealed class ScopedPermissionEvaluationCache(
         _roleKeys[key] = distinct;
         return distinct;
     }
+    public async Task<IReadOnlyList<(string ProviderName, string ProviderKey)>> GetScopedRoleTargetsAsync(
+        Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default)
+    {
+        var targets = new List<(string, string)>();
+        // A branch request may consume company access without requiring AllBranches on the user.
+        var companyNames = branchId.HasValue
+            ? await GetCompanyRolesForBranchAsync(userId, companyId, branchId.Value, cancellationToken)
+            : await GetCompanyRoleNamesAsync(userId, companyId, cancellationToken);
+        targets.AddRange(companyNames.Select(name => (PermissionProviderNames.RoleCompany, ScopedPermissionKey.BuildRoleCompany(name, companyId))));
+        if (branchId.HasValue)
+            targets.AddRange((await GetBranchRoleNamesAsync(userId, companyId, branchId.Value, cancellationToken))
+                .Select(name => (PermissionProviderNames.RoleCompanyBranch, ScopedPermissionKey.BuildRoleCompanyBranch(name, companyId, branchId.Value))));
+        return targets;
+    }
+    public async Task<IReadOnlyList<string>> GetCompanyRolesForBranchAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken ct = default)
+    {
+        if (!await IsActiveUserAsync(userId, ct) || !await HasScopeAccessAsync(userId, companyId, branchId, ct)) return [];
+        // Separate key from company-wide evaluation, which requires AllBranches.
+        var key = (userId, companyId, (Guid?)branchId);
+        if (_companyRolesForBranch.TryGetValue(key, out var names)) return names;
+        var ids = await roleAssignments.FindCompanyRoleIdsAsync(userId, companyId, ct);
+        names = (await roleFinder.FindByIdsAsync(ids, ct)).Where(x => !string.IsNullOrWhiteSpace(x.Name)).Select(x => x.Name!).Distinct(StringComparer.Ordinal).ToArray();
+        _companyRolesForBranch[key] = names; return names;
+    }
+    private readonly Dictionary<(Guid, Guid, Guid?), IReadOnlyList<string>> _companyRolesForBranch = new();
     public void Clear()
     {
         _activeUsers.Clear();
         _scopeAccess.Clear();
         _allBranchesAccess.Clear();
         _roleKeys.Clear();
+        _companyRolesForBranch.Clear();
     }
 }

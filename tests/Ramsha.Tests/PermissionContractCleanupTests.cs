@@ -36,14 +36,14 @@ public class PermissionContractCleanupTests
         var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid(); var role = Guid.NewGuid();
         using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
         var reader = new Mock<IOrganizationRoleAssignmentReader>(MockBehavior.Strict);
-        reader.Setup(x => x.FindEffectiveRoleIdsAsync(user, company, branch, token)).ReturnsAsync(new[] { role });
+        reader.Setup(x => x.FindBranchRoleIdsAsync(user, company, branch, token)).ReturnsAsync(new[] { role });
         reader.Setup(x => x.HasActiveRoleAssignmentAsync(user, role, token)).ReturnsAsync(true);
         var adapter = new OrganizationPermissionRoleAssignments(reader.Object, Mock.Of<IUserFinder<Guid>>());
-        Assert.Equal(new[] { role }, await adapter.FindEffectiveRoleIdsAsync(user, company, branch, token));
+        Assert.Equal(new[] { role }, await adapter.FindBranchRoleIdsAsync(user, company, branch, token));
         Assert.True(await adapter.HasActiveRoleAssignmentAsync(user, role, token));
         reader.VerifyAll();
         var fallback = new DefaultPermissionRoleAssignments();
-        Assert.Empty(await fallback.FindEffectiveRoleIdsAsync(user, company, branch));
+        Assert.Empty(await fallback.FindBranchRoleIdsAsync(user, company, branch));
         Assert.True(await fallback.HasActiveRoleAssignmentAsync(user, role)); // Unknown membership cannot bypass the self-escalation ceiling.
     }
 

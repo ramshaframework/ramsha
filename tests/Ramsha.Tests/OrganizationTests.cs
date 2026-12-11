@@ -120,16 +120,12 @@ public partial class OrganizationTests
     }
 
     [Fact]
-    public async Task Scoped_roles_do_not_fall_back_to_token_roles_or_query_without_valid_scope()
+    public void Role_access_types_require_user_role_and_exact_scope_identifiers()
     {
-        var current = new CurrentOrganization(); var access = new Mock<IOrganizationScopeAccessValidator>();
-        var users = new Mock<IUserFinder<Guid>>(); var roles = new Mock<IRoleFinder<Guid>>(); var assignments = new Mock<IRepository<OrganizationRoleAssignment>>(MockBehavior.Strict);
-        users.Setup(x => x.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((Guid id, CancellationToken _) => new UserInfo<Guid>(id, "user"));
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, users.Object, roles.Object, new OrganizationRoleAssignmentReader(assignments.Object));
-        var user = User(); ((ClaimsIdentity)user.Identity!).AddClaim(new Claim(ClaimTypes.Role, "admin"));
-        Assert.Empty(await provider.GetRoleKeysAsync(user));
-        using (current.Change(Guid.NewGuid())) Assert.Empty(await provider.GetRoleKeysAsync(user));
-        assignments.VerifyNoOtherCalls();
+        Assert.Throws<ArgumentException>(() => new RoleCompanyAccess(Guid.Empty, Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => new RoleBranchAccess(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Empty));
+        var access = new RoleCompanyAccess(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Assert.True(access.IsActive); access.Update(false, null); Assert.False(access.IsActive);
     }
 
     public class OwnedRow : ICompanyOwned, IBranchOwned

@@ -27,6 +27,8 @@ public sealed class PermissionGrantChangeHandler(IPermissionRevisionInvalidator 
         if (provider == "R") return (null, key, null, null);
         if (provider == "UC" && ScopedPermissionKey.TryParseUserCompany(key, out user, out var company)) return (user, null, company, null);
         if (provider == "UCB" && ScopedPermissionKey.TryParseUserCompanyBranch(key, out user, out company, out var branch)) return (user, null, company, branch);
+        if (provider == "RC" && ScopedPermissionKey.TryParseRoleCompany(key, out var role, out company)) return (null, role, company, null);
+        if (provider == "RCB" && ScopedPermissionKey.TryParseRoleCompanyBranch(key, out role, out company, out branch)) return (null, role, company, branch);
         return (null, null, null, null);
     }
 }

@@ -61,7 +61,7 @@ public class PermissionWorkspaceTests
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
-        Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()).Distinct(StringComparer.Ordinal));
+        Assert.Equal(new[] { "U", "R", "RC", "RCB", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()).Distinct(StringComparer.Ordinal));
     }
 
     [Fact]
@@ -80,7 +80,7 @@ public class PermissionWorkspaceTests
         var company=Guid.NewGuid(); var branch=Guid.NewGuid();
         database.Access.Setup(x=>x.HasScopeAccessAsync(database.ActorId,company,branch,It.IsAny<CancellationToken>())).ReturnsAsync(true);
         await manager.AssignAsync("security:permissions:manage","U",database.ActorId.ToString("D"));
-        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name="security:permissions:manageGlobal",ProviderName="R",ProviderKey="Reserved"});
+        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name="security:permissions:manageGlobal",ProviderName="RCB",ProviderKey=ScopedPermissionKey.BuildRoleCompanyBranch("Reserved",company,branch)});
         await services.GetRequiredService<IUnitOfWorkManager>().Current!.SaveChangesAsync();
         await Assert.ThrowsAsync<RamshaErrorException>(()=>services.GetRequiredService<IScopedRoleAssignmentAuthorizer>().AuthorizeWriteAsync(
             database.ActorId,database.OtherId,Guid.NewGuid(),"Reserved",company,branch,true));
@@ -240,7 +240,7 @@ public class PermissionWorkspaceTests
         using(current.Change(company,Guid.NewGuid())) Assert.False(await checker.IsAssignedAsync(principal,"test:read"));
         using(current.Change(company)) Assert.False(await checker.IsAssignedAsync(principal,"test:read"));
         // A stale/shared R row must not bypass the delegated assignment ceiling.
-        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name=PermissionManagementPermissions.ManageGlobal,ProviderName="R",ProviderKey="Elevated"});
+        await services.GetRequiredService<IPermissionRepository>().AddAsync(new Permission{Id=Guid.NewGuid(),Name=PermissionManagementPermissions.ManageGlobal,ProviderName="RCB",ProviderKey=ScopedPermissionKey.BuildRoleCompanyBranch("Elevated",company,branch)});
         await services.GetRequiredService<IUnitOfWorkManager>().Current!.SaveChangesAsync();
         await Assert.ThrowsAsync<RamshaErrorException>(()=>services.GetRequiredService<IScopedRoleAssignmentAuthorizer>().AuthorizeWriteAsync(
             database.ActorId,database.OtherId,Guid.NewGuid(),"Elevated",company,branch,true));
@@ -316,6 +316,8 @@ public class PermissionWorkspaceTests
             if(permissionName is not null) builder.Services.Configure<PermissionManagementOptions>(o=>{o.PermissionName=permissionName;o.GlobalOnlyPermissions.Clear();});
             if(scoped)
             {
+                builder.Services.AddScoped<RoleCompanyPermissionValueResolver>(); builder.Services.AddScoped<RoleCompanyBranchPermissionValueResolver>();
+                builder.Services.Configure<RamshaPermissionOptions>(o=>{o.ValueResolvers.TryAdd<RoleCompanyPermissionValueResolver>();o.ValueResolvers.TryAdd<RoleCompanyBranchPermissionValueResolver>();});
                 builder.Services.AddScoped<UserCompanyPermissionValueResolver>();
                 builder.Services.AddScoped<UserCompanyBranchPermissionValueResolver>();
                 builder.Services.Configure<RamshaPermissionOptions>(o=>{o.ValueResolvers.TryAdd<UserCompanyPermissionValueResolver>();o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();});

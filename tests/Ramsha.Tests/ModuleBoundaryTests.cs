@@ -104,27 +104,22 @@ public class ModuleBoundaryTests
 public partial class OrganizationTests
 {
     [Fact]
-    public async Task Shared_assignment_reader_enforces_scope_expiry_liveness_and_distinct_roles()
+    public async Task Shared_assignment_reader_separates_company_and_branch_memberships()
     {
         var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
         var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid();
-        var disabled = new OrganizationRoleAssignment(user, Guid.NewGuid(), company); disabled.Update(false, null);
-        var rows = new List<OrganizationRoleAssignment>
-        {
-            new(user, companyRole, company), new(user, companyRole, company, branch),
-            new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()),
-            new(user, Guid.NewGuid(), company, null, DateTimeOffset.UtcNow.AddDays(-1)), disabled,
-            new(Guid.NewGuid(), Guid.NewGuid(), company), new(user, Guid.NewGuid(), Guid.NewGuid())
-        };
-        var reader = new OrganizationRoleAssignmentReader(ReadRepository(rows).Object);
-        Assert.Equal(new[] { companyRole }, await reader.FindEffectiveRoleIdsAsync(user, company, null));
-        Assert.Equal(new[] { companyRole, branchRole }.Order(), (await reader.FindEffectiveRoleIdsAsync(user, company, branch)).Order());
+        var disabled = new RoleCompanyAccess(user, Guid.NewGuid(), company); disabled.Update(false, null);
+        var companies = new List<RoleCompanyAccess> { new(user, companyRole, company), disabled,
+            new(user, Guid.NewGuid(), company, DateTimeOffset.UtcNow.AddDays(-1)) };
+        var branches = new List<RoleBranchAccess> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
+        var reader = new OrganizationRoleAssignmentReader(ReadRepository(companies).Object, ReadRepository(branches).Object);
+        Assert.Equal(new[] { companyRole }, await reader.FindCompanyRoleIdsAsync(user, company));
+        Assert.Equal(new[] { branchRole }, await reader.FindBranchRoleIdsAsync(user, company, branch));
         Assert.True(await reader.HasActiveRoleAssignmentAsync(user, branchRole));
         Assert.False(await reader.HasActiveRoleAssignmentAsync(user, disabled.RoleId));
-        Assert.False(await reader.HasActiveRoleAssignmentAsync(user, rows[4].RoleId));
-        Assert.Empty(await reader.FindEffectiveRoleIdsAsync(user, company, Guid.Empty));
-        Assert.Empty(await reader.FindEffectiveRoleIdsAsync(Guid.Empty, company, null));
-        rows[0].Update(false, null); rows[1].Update(false, null);
-        Assert.Equal(new[] { branchRole }, await reader.FindEffectiveRoleIdsAsync(user, company, branch));
+        Assert.False(await reader.HasActiveRoleAssignmentAsync(user, companies[2].RoleId));
+        Assert.Empty(await reader.FindBranchRoleIdsAsync(user, company, Guid.Empty));
+        Assert.Empty(await reader.FindCompanyRoleIdsAsync(Guid.Empty, company));
+        branches[0].Update(false, null); Assert.Empty(await reader.FindBranchRoleIdsAsync(user, company, branch));
     }
 }

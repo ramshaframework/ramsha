@@ -200,6 +200,29 @@ public sealed class PermissionTargetResolverService(
                         CanRead: true,
                         CanUpdate: capabilities.HasManageGlobal);
                 }
+            case PermissionProviderNames.RoleCompany:
+            case PermissionProviderNames.RoleCompanyBranch:
+            {
+                var branchRequired = provider == PermissionProviderNames.RoleCompanyBranch;
+                if (request.CompanyId is not { } companyId || companyId == Guid.Empty ||
+                    (branchRequired ? !request.BranchId.HasValue || request.BranchId == Guid.Empty : request.BranchId.HasValue))
+                    return Invalid(message: "RC requires a company; RCB requires a company and exact branch.");
+                var role = request.RoleId is { } roleId && roleId != Guid.Empty
+                    ? await roleFinder.FindAsync(roleId, cancellationToken)
+                    : !string.IsNullOrWhiteSpace(request.RoleName) ? await roleFinder.FindByNameAsync(request.RoleName, cancellationToken) : null;
+                if (role is not { Name: not null } || string.IsNullOrWhiteSpace(role.Name)) return NotFound(message: "Role was not found.");
+                var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
+                if (company is not { IsActive: true }) return NotFound(message: "Company was not found or is inactive.");
+                var branch = branchRequired ? await orgAccessValidator.GetBranchAsync(companyId, request.BranchId!.Value, cancellationToken) : null;
+                if (branchRequired && branch is not { IsActive: true }) return NotFound(message: "Invalid branch or branch ownership.");
+                var key = branchRequired ? ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, companyId, request.BranchId!.Value)
+                    : ScopedPermissionKey.BuildRoleCompany(role.Name, companyId);
+                await authorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
+                var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, companyId, request.BranchId, cancellationToken);
+                return new ResolvedPermissionTargetDto(provider, key, role.Name, role.Id.ToString("D"), null, role.Id, role.Name,
+                    role.IsBase, null, null, companyId, company.Code, company.DisplayName, branch?.Id, branch?.Code, branch?.DisplayName,
+                    !branchRequired, false, true, true, canUpdate);
+            }
             case PermissionProviderNames.UserCompany:
                 {
                     if (!request.UserId.HasValue || request.UserId.Value == Guid.Empty)

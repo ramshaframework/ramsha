@@ -33,7 +33,6 @@ public static class ServiceCollectionExtensions
 
         services.AddScoped<PermissionProviderResolversManager>();
         services.TryAddScoped<IRolePermissionKeyProvider, ClaimsRolePermissionKeyProvider>();
-        services.TryAddScoped<IScopedRolePermissionKeyProvider, DefaultScopedRolePermissionKeyProvider>();
 
 
         var permissionResolverInterfaceType = typeof(IPermissionValueResolver);

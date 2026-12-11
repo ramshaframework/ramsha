@@ -1,0 +1,22 @@
+using Ramsha.Common.Domain;
+namespace Ramsha.Organization.Domain;
+
+/// <summary>Explicit user-role membership in one company and its branches. Never implies global UserRole membership or organization access.</summary>
+public class RoleCompanyAccess : Entity<Guid>
+{
+    protected RoleCompanyAccess() { }
+    public RoleCompanyAccess(Guid userId, Guid roleId, Guid companyId, DateTimeOffset? expiresAtUtc = null)
+    {
+        if (userId == Guid.Empty || roleId == Guid.Empty || companyId == Guid.Empty)
+            throw new ArgumentException("Invalid role access.");
+        Id = Guid.NewGuid(); UserId = userId; RoleId = roleId; CompanyId = companyId;
+        Update(true, expiresAtUtc);
+    }
+    public Guid UserId { get; private set; }
+    public Guid RoleId { get; private set; }
+    public Guid CompanyId { get; private set; }
+    public bool IsActive { get; private set; }
+    public DateTimeOffset? ExpiresAtUtc { get; private set; }
+    public void Update(bool active, DateTimeOffset? expiresAtUtc)
+    { IsActive = active; ExpiresAtUtc = expiresAtUtc?.ToUniversalTime(); }
+}

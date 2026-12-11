@@ -213,6 +213,8 @@ cancellationToken)))
         var providers = new List<string>();
         if (canManageCompany && registeredProviders.Contains(PermissionProviderNames.UserCompany))
             providers.Add(PermissionProviderNames.UserCompany);
+        if (canManageCompany && registeredProviders.Contains(PermissionProviderNames.RoleCompany)) providers.Add(PermissionProviderNames.RoleCompany);
+        if (canManageBranch && registeredProviders.Contains(PermissionProviderNames.RoleCompanyBranch)) providers.Add(PermissionProviderNames.RoleCompanyBranch);
         if (canManageBranch && registeredProviders.Contains(PermissionProviderNames.UserCompanyBranch))
             providers.Add(PermissionProviderNames.UserCompanyBranch);
         return new ActorPermissionCapabilities(
@@ -294,8 +296,11 @@ cancellationToken);
         // assigning a role that carries permissions they do not effectively hold in this scope.
         if (isActivatingOrCreating && !hasManageGlobal)
         {
+            var roleProvider = branchId.HasValue ? PermissionProviderNames.RoleCompanyBranch : PermissionProviderNames.RoleCompany;
+            var roleKey = branchId.HasValue ? ScopedPermissionKey.BuildRoleCompanyBranch(exactRoleName, companyId, branchId.Value)
+                : ScopedPermissionKey.BuildRoleCompany(exactRoleName, companyId);
             var rolePermissions = (await grants.ReadOnlyListAsync(
-                p => p.ProviderName == PermissionProviderNames.Role && p.ProviderKey == exactRoleName,
+                p => p.ProviderName == roleProvider && p.ProviderKey == roleKey,
                 cancellationToken: cancellationToken)).Select(p => p.Name).Distinct(StringComparer.Ordinal).ToArray();
             await EnsureActorHoldsAllPermissionsInScopeAsync(
                 actor,
@@ -392,6 +397,36 @@ cancellationToken);
                     if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actorId, cancellationToken))
                         throw Forbidden("You do not have permission to read shared role (R) grants.");
                 }
+                return;
+            }
+            case PermissionProviderNames.RoleCompany:
+            case PermissionProviderNames.RoleCompanyBranch:
+            {
+                string roleName; Guid companyId; Guid? branchId = null;
+                if (providerName == PermissionProviderNames.RoleCompany)
+                {
+                    if (!ScopedPermissionKey.TryParseRoleCompany(providerKey, out roleName, out companyId)) throw Invalid("Invalid RC key.");
+                }
+                else
+                {
+                    if (!ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out roleName, out companyId, out var branch)) throw Invalid("Invalid RCB key.");
+                    branchId = branch;
+                }
+                var role = await roleFinder.FindByNameAsync(roleName, cancellationToken) ?? throw NotFound("Role was not found.");
+                if (await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true }) throw NotFound("Company is inactive or missing.");
+                if (branchId.HasValue && await orgAccessValidator.GetBranchAsync(companyId, branchId.Value, cancellationToken) is not { IsActive: true }) throw NotFound("Invalid branch ownership or inactive branch.");
+                if (!isUpdate)
+                {
+                    if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden("Cannot read this scope.");
+                    return;
+                }
+                if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden("Cannot manage this scope.");
+                if (enablingNames.Length == 0) return;
+                var actorRoles = branchId.HasValue
+                    ? await roleAssignments.FindBranchRoleIdsAsync(actorId, companyId, branchId.Value, cancellationToken)
+                    : await roleAssignments.FindCompanyRoleIdsAsync(actorId, companyId, cancellationToken);
+                if (actorRoles.Contains(role.Id)) throw Forbidden("Cannot add permissions to your own scoped role access.");
+                if (!hasManageGlobal) await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, enablingNames, cancellationToken);
                 return;
             }
             case PermissionProviderNames.UserCompany:
@@ -505,8 +540,8 @@ cancellationToken);
         Guid? branchId,
         CancellationToken cancellationToken)
     {
-        var roleNames = await evaluationCache.GetEffectiveRoleNamesAsync(actorId, companyId, branchId, cancellationToken);
-        var targets = new List<(string ProviderName, string ProviderKey)>(3 + roleNames.Count)
+        var roleTargets = await evaluationCache.GetScopedRoleTargetsAsync(actorId, companyId, branchId, cancellationToken);
+        var targets = new List<(string ProviderName, string ProviderKey)>
         {
             (PermissionProviderNames.User, ScopedPermissionKey.BuildUser(actorId)),
             (PermissionProviderNames.UserCompany, ScopedPermissionKey.BuildUserCompany(actorId, companyId))
@@ -514,7 +549,8 @@ cancellationToken);
         if (branchId.HasValue)
             targets.Add((PermissionProviderNames.UserCompanyBranch,  ScopedPermissionKey.BuildUserCompanyBranch(actorId,  companyId,
 branchId.Value)));
-        foreach (var roleName in roleNames.Concat(await globalRoleKeys.GetRoleKeysAsync(actor)).Distinct(StringComparer.Ordinal))
+        targets.AddRange(roleTargets);
+        foreach (var roleName in (await globalRoleKeys.GetRoleKeysAsync(actor)).Distinct(StringComparer.Ordinal))
             targets.Add((PermissionProviderNames.Role, roleName));
         await batchPreloader.PreloadAsync(targets, cancellationToken);
     }

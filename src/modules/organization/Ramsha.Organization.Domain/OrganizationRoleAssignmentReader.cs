@@ -1,26 +1,32 @@
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
-
 namespace Ramsha.Organization.Domain;
 
-/// <summary>Single source for active/expiry and company-wide versus exact-branch role link semantics.</summary>
-public sealed class OrganizationRoleAssignmentReader(IRepository<OrganizationRoleAssignment> assignments) : IOrganizationRoleAssignmentReader
+/// <summary>Separate live membership sources for RC and RCB. Callers enforce user/scope access.</summary>
+public sealed class OrganizationRoleAssignmentReader(IRepository<RoleCompanyAccess> companies, IRepository<RoleBranchAccess> branches) : IOrganizationRoleAssignmentReader
 {
-    public async Task<IReadOnlyList<Guid>> FindEffectiveRoleIdsAsync(Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default)
+    public async Task<IReadOnlyList<Guid>> FindCompanyRoleIdsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (userId == Guid.Empty || companyId == Guid.Empty) return [];
+        var now = DateTimeOffset.UtcNow;
+        return (await companies.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.IsActive &&
+            (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken: cancellationToken)).Select(x => x.RoleId).Distinct().ToArray();
+    }
+    public async Task<IReadOnlyList<Guid>> FindBranchRoleIdsAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
         if (userId == Guid.Empty || companyId == Guid.Empty || branchId == Guid.Empty) return [];
         var now = DateTimeOffset.UtcNow;
-        var rows = await assignments.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.IsActive &&
-            (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now) &&
-            (branchId == null ? x.BranchId == null : x.BranchId == null || x.BranchId == branchId), cancellationToken: cancellationToken);
-        return rows.Select(x => x.RoleId).Distinct().ToArray();
+        return (await branches.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.BranchId == branchId && x.IsActive &&
+            (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken: cancellationToken)).Select(x => x.RoleId).Distinct().ToArray();
     }
-
-    public Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
+    public async Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
     {
-        if (userId == Guid.Empty || roleId == Guid.Empty) return Task.FromResult(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        if (userId == Guid.Empty || roleId == Guid.Empty) return false;
         var now = DateTimeOffset.UtcNow;
-        return assignments.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive &&
-            (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken);
+        return await companies.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive && (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken) ||
+            await branches.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive && (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken);
     }
 }

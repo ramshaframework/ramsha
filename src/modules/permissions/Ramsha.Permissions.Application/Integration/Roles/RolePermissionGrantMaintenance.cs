@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Logging;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
@@ -11,7 +12,7 @@ public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants,
     public async Task<bool> HasRoleNameGrantsAsync(string roleName, CancellationToken cancellationToken = default)
     {
         using var unit = work.Begin(new());
-        return await grants.AnyAsync(p => p.ProviderName == "R" && p.ProviderKey == roleName, cancellationToken);
+        return (await ReadRoleRows(roleName, false, cancellationToken)).Count > 0;
     }
     public Task<int> RenameRoleGrantsAsync(string oldRoleName, string newRoleName, CancellationToken cancellationToken = default)
         => Mutate(oldRoleName, newRoleName, cancellationToken);
@@ -24,12 +25,14 @@ public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants,
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
         try
         {
-            var rows = await grants.GetListAsync(p => p.ProviderName == "R" && p.ProviderKey == name, cancellationToken: ct);
-            var existing = replacement is null ? new HashSet<string>() : (await grants.ReadOnlyListAsync(p => p.ProviderName == "R" && p.ProviderKey == replacement, cancellationToken: ct)).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+            var rows = await ReadRoleRows(name, true, ct);
+            var existing = replacement is null ? new HashSet<(string, string?, string)>()
+                : (await ReadRoleRows(replacement, false, ct)).Select(p => (p.ProviderName, p.ProviderKey, p.Name)).ToHashSet();
             foreach (var row in rows)
             {
-                if (replacement is null || !existing.Add(row.Name)) await grants.DeleteAsync(row, cancellationToken: ct);
-                else row.ProviderKey = replacement;
+                var newKey = replacement is null ? null : RenameKey(row.ProviderName, row.ProviderKey!, replacement);
+                if (replacement is null || !existing.Add((row.ProviderName, newKey, row.Name))) await grants.DeleteAsync(row, cancellationToken: ct);
+                else row.ProviderKey = newKey;
             }
             unit.OnCompleted(async () =>
             {
@@ -41,5 +44,22 @@ public sealed class RolePermissionGrantMaintenance(IPermissionRepository grants,
             await unit.CompleteAsync(ct); return rows.Count;
         }
         catch { if (!unit.IsCompleted) await unit.RollbackAsync(CancellationToken.None); throw; }
+    }
+    private async Task<List<Permission>> ReadRoleRows(string name, bool tracking, CancellationToken ct)
+    {
+        var prefix = "role:" + Uri.EscapeDataString(name) + "|company:";
+        System.Linq.Expressions.Expression<Func<Permission, bool>> filter = p =>
+            p.ProviderName == "R" && p.ProviderKey == name ||
+            (p.ProviderName == "RC" || p.ProviderName == "RCB") && p.ProviderKey != null && p.ProviderKey.StartsWith(prefix);
+        var rows = tracking ? await grants.GetListAsync(filter, cancellationToken: ct) : await grants.ReadOnlyListAsync(filter, cancellationToken: ct);
+        return rows.Where(p => p.ProviderName == "R" ? p.ProviderKey == name
+            : p.ProviderName == "RC" ? ScopedPermissionKey.TryParseRoleCompany(p.ProviderKey, out var rc, out _) && rc == name
+            : ScopedPermissionKey.TryParseRoleCompanyBranch(p.ProviderKey, out var rcb, out _, out _) && rcb == name).ToList();
+    }
+    private static string RenameKey(string provider, string key, string name)
+    {
+        if (provider == "RC" && ScopedPermissionKey.TryParseRoleCompany(key, out _, out var company)) return ScopedPermissionKey.BuildRoleCompany(name, company);
+        if (provider == "RCB" && ScopedPermissionKey.TryParseRoleCompanyBranch(key, out _, out company, out var branch)) return ScopedPermissionKey.BuildRoleCompanyBranch(name, company, branch);
+        return name;
     }
 }

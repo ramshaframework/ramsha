@@ -13,7 +13,8 @@ public interface IOrganizationDbContext : IRamshaEFDbContext
     DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses { get; }
     DbSet<UserCompanyAccess> UserCompanyAccesses { get; }
     DbSet<UserBranchAccess> UserBranchAccesses { get; }
-    DbSet<OrganizationRoleAssignment> OrganizationRoleAssignments { get; }
+    DbSet<RoleCompanyAccess> RoleCompanyAccesses { get; }
+    DbSet<RoleBranchAccess> RoleBranchAccesses { get; }
 }
 [ConnectionString("Organization")]
 public class OrganizationDbContext(DbContextOptions<OrganizationDbContext> options)
@@ -25,7 +26,8 @@ public class OrganizationDbContext(DbContextOptions<OrganizationDbContext> optio
     public DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses => Set<GlobalOrganizationAccess>();
     public DbSet<UserCompanyAccess> UserCompanyAccesses => Set<UserCompanyAccess>();
     public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
-    public DbSet<OrganizationRoleAssignment> OrganizationRoleAssignments => Set<OrganizationRoleAssignment>();
+    public DbSet<RoleCompanyAccess> RoleCompanyAccesses => Set<RoleCompanyAccess>();
+    public DbSet<RoleBranchAccess> RoleBranchAccesses => Set<RoleBranchAccess>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.ConfigureOrganization();
@@ -70,15 +72,21 @@ public static class OrganizationModelBuilderExtensions
             e.HasOne<UserCompanyAccess>().WithMany().HasForeignKey(x => new { x.UserId, x.CompanyId }).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => new { x.CompanyId, x.BranchId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<OrganizationRoleAssignment>(e =>
+        builder.Entity<RoleCompanyAccess>(e =>
         {
-            e.ToTable("OrganizationRoleAssignments"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
-            // ScopeKey is never null; portable uniqueness for company-wide assignments too.
-            e.Property(x => x.ScopeKey).HasMaxLength(36).IsRequired();
-            e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId, x.ScopeKey }).IsUnique();
+            e.ToTable("RoleCompanyAccesses"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId }).IsUnique();
+            e.HasIndex(x => new { x.UserId, x.CompanyId });
+            e.Property(x => x.ExpiresAtUtc).HasConversion(
+                value => value.HasValue ? value.Value.UtcTicks : (long?)null,
+                value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
+            e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<RoleBranchAccess>(e =>
+        {
+            e.ToTable("RoleBranchAccesses"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId, x.BranchId }).IsUnique();
             e.HasIndex(x => new { x.UserId, x.CompanyId, x.BranchId });
-            // UTC ticks support indexed expiry comparisons on SQLite as well as
-            // SQL Server/PostgreSQL; DateTimeOffset ordering is not portable.
             e.Property(x => x.ExpiresAtUtc).HasConversion(
                 value => value.HasValue ? value.Value.UtcTicks : (long?)null,
                 value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : (DateTimeOffset?)null);

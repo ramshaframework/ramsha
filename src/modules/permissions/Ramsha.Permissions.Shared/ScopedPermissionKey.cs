@@ -124,6 +124,42 @@ $"{UserPrefix}{FormatGuid(userId)}{SegmentSeparator}{CompanyPrefix}{FormatGuid(c
         branchId = parsedBranch;
         return true;
     }
+    public static string BuildRoleCompany(string roleName, Guid companyId)
+    {
+        BuildRole(roleName);
+        if (companyId == Guid.Empty) throw new ArgumentException("CompanyId must not be empty.", nameof(companyId));
+        return $"role:{Uri.EscapeDataString(roleName)}|company:{FormatGuid(companyId)}";
+    }
+    public static string BuildRoleCompanyBranch(string roleName, Guid companyId, Guid branchId)
+    {
+        if (branchId == Guid.Empty) throw new ArgumentException("BranchId must not be empty.", nameof(branchId));
+        return $"{BuildRoleCompany(roleName, companyId)}|branch:{FormatGuid(branchId)}";
+    }
+    public static bool TryParseRoleCompany(string? key, out string roleName, out Guid companyId)
+    {
+        roleName = ""; companyId = Guid.Empty;
+        var parts = key?.Split(SegmentSeparator);
+        if (parts is not { Length: 2 } || !TryParseRoleSegment(parts[0], out var role) ||
+            !TryParseSegment(parts[1], CompanyPrefix, out var company) || key != BuildRoleCompany(role, company)) return false;
+        roleName = role; companyId = company; return true;
+    }
+    public static bool TryParseRoleCompanyBranch(string? key, out string roleName, out Guid companyId, out Guid branchId)
+    {
+        roleName = ""; companyId = branchId = Guid.Empty;
+        var parts = key?.Split(SegmentSeparator);
+        if (parts is not { Length: 3 } || !TryParseRoleSegment(parts[0], out var role) ||
+            !TryParseSegment(parts[1], CompanyPrefix, out var company) || !TryParseSegment(parts[2], BranchPrefix, out var branch) ||
+            key != BuildRoleCompanyBranch(role, company, branch)) return false;
+        roleName = role; companyId = company; branchId = branch; return true;
+    }
+    private static bool TryParseRoleSegment(string part, out string role)
+    {
+        role = "";
+        if (!part.StartsWith("role:", StringComparison.Ordinal)) return false;
+        try { role = Uri.UnescapeDataString(part[5..]); }
+        catch (UriFormatException) { return false; }
+        return !string.IsNullOrWhiteSpace(role);
+    }
     private static bool TryParseSegment(string segment, string prefix, out Guid id)
     {
         id = Guid.Empty;

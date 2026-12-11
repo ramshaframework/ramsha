@@ -76,8 +76,8 @@ public partial class OrganizationTests
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
         Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
-        Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IScopedRolePermissionKeyProvider>());
-        Assert.Contains(typeof(ScopedRolePermissionValueResolver), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RamshaPermissionOptions>>().Value.ValueResolvers);
+        Assert.DoesNotContain(sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RamshaPermissionOptions>>().Value.ValueResolvers,
+            type => type.Name == "ScopedRolePermissionValueResolver");
         Assert.IsNotType<DefaultUserFinder<Guid>>(sp.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsNotType<DefaultRoleFinder<Guid>>(sp.GetRequiredService<IRoleFinder<Guid>>());
         Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
@@ -145,7 +145,7 @@ public partial class OrganizationTests
         Assert.Equal(0, await services.GetRequiredService<IRepository<GlobalOrganizationAccess>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<UserCompanyAccess>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<UserBranchAccess>>().CountAsync());
-        Assert.Equal(0, await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<RoleCompanyAccess>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<Company, Guid>>().CountAsync());
         await unit.CompleteAsync();
     }
@@ -160,7 +160,8 @@ public partial class OrganizationTests
         public DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses => Set<GlobalOrganizationAccess>();
         public DbSet<UserCompanyAccess> UserCompanyAccesses => Set<UserCompanyAccess>();
         public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
-        public DbSet<OrganizationRoleAssignment> OrganizationRoleAssignments => Set<OrganizationRoleAssignment>();
+        public DbSet<RoleCompanyAccess> RoleCompanyAccesses => Set<RoleCompanyAccess>();
+        public DbSet<RoleBranchAccess> RoleBranchAccesses => Set<RoleBranchAccess>();
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.ConfigureOrganization();
@@ -208,37 +209,18 @@ public partial class OrganizationTests
     }
 
     [Fact]
-    public async Task Scoped_role_keys_are_live_names_and_exact_scope_with_expiry_and_lockout()
+    public async Task Company_and_branch_access_readers_keep_exact_scope_and_live_expiry()
     {
-        var current = new CurrentOrganization(); var company = Guid.NewGuid(); var branch = Guid.NewGuid(); var userId = Guid.NewGuid();
-        var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid(); var otherRole = Guid.NewGuid();
-        var rows = new List<OrganizationRoleAssignment>
-        {
-            new(userId, companyRole, company), new(userId, branchRole, company, branch),
-            new(userId, otherRole, company, Guid.NewGuid()),
-            new(userId, Guid.NewGuid(), company, null, DateTimeOffset.UtcNow.AddDays(-1)),
-            new(userId, Guid.NewGuid(), Guid.NewGuid())
-        };
-        var users = new Mock<IUserFinder<Guid>>(); var roles = new Mock<IRoleFinder<Guid>>(); var access = new Mock<IOrganizationScopeAccessValidator>();
-        users.Setup(x => x.FindAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(new UserInfo<Guid>(userId, "user"));
-        var name = "Manager";
-        roles.Setup(x => x.FindAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync(() => new RoleInfo<Guid>(companyRole, name));
-        roles.Setup(x => x.FindAsync(branchRole, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleInfo<Guid>(branchRole, "Clerk"));
-        access.Setup(x => x.HasScopeAccessAsync(userId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        access.Setup(x => x.HasAllBranchesAccessAsync(userId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, users.Object, roles.Object, new OrganizationRoleAssignmentReader(ReadRepository(rows).Object));
-        var user = User(userId);
-        using (current.Change(company)) Assert.Equal(new[] { "Manager" }, await provider.GetRoleKeysAsync(user));
-        using (current.Change(company,branch))
-        {
-            Assert.Equal(new[] { "Clerk", "Manager" }, (await provider.GetRoleKeysAsync(user)).OrderBy(x => x));
-            name = "Renamed"; Assert.Contains("Renamed", await provider.GetRoleKeysAsync(user));
-            rows[1].Update(false, null); Assert.Equal(new[] { "Renamed" }, await provider.GetRoleKeysAsync(user));
-            roles.Setup(x => x.FindAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync((RoleInfo<Guid>?)null);
-            Assert.Empty(await provider.GetRoleKeysAsync(user));
-            users.Setup(x => x.FindAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync((UserInfo<Guid>?)null);
-            Assert.Empty(await provider.GetRoleKeysAsync(user));
-        }
+        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid();
+        var companies = new List<RoleCompanyAccess> { new(user, companyRole, company),
+            new(user, Guid.NewGuid(), company, DateTimeOffset.UtcNow.AddDays(-1)), new(user, Guid.NewGuid(), Guid.NewGuid()) };
+        var branches = new List<RoleBranchAccess> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
+        var reader = new OrganizationRoleAssignmentReader(ReadRepository(companies).Object, ReadRepository(branches).Object);
+        Assert.Equal(new[] { companyRole }, await reader.FindCompanyRoleIdsAsync(user, company));
+        Assert.Equal(new[] { branchRole }, await reader.FindBranchRoleIdsAsync(user, company, branch));
+        branches[0].Update(false, null); Assert.Empty(await reader.FindBranchRoleIdsAsync(user, company, branch));
+        companies[0].Update(true, DateTimeOffset.UtcNow.AddSeconds(-1)); Assert.Empty(await reader.FindCompanyRoleIdsAsync(user, company));
     }
 
     private sealed class MutationProbe(IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
@@ -282,9 +264,9 @@ public partial class OrganizationTests
         var company = new Company("a", "A"); var other = new Company("b", "B"); var branch = new Branch(company.Id, "1", "One");
         db.AddRange(company, other, branch); await db.SaveChangesAsync();
         var user = Guid.NewGuid(); var role = Guid.NewGuid();
-        db.Add(new OrganizationRoleAssignment(user, role, company.Id, branch.Id, DateTimeOffset.UtcNow.AddDays(1))); await db.SaveChangesAsync();
+        db.Add(new RoleBranchAccess(user, role, company.Id, branch.Id, DateTimeOffset.UtcNow.AddDays(1))); await db.SaveChangesAsync();
         var now = DateTimeOffset.UtcNow;
-        Assert.Single(await db.OrganizationRoleAssignments.Where(x => x.ExpiresAtUtc > now).ToListAsync());
+        Assert.Single(await db.RoleBranchAccesses.Where(x => x.ExpiresAtUtc > now).ToListAsync());
         db.Add(new UserCompanyAccess(user, other.Id, BranchAccessMode.SelectedBranches)); await db.SaveChangesAsync();
         db.Add(new UserBranchAccess(user, other.Id, branch.Id));
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

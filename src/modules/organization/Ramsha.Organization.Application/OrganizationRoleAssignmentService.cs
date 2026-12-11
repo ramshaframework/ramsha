@@ -4,17 +4,23 @@ using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
-public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssignment> assignments,
+public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAccess> companies, IRepository<RoleBranchAccess> branches,
     IUserFinder<Guid> users, IRoleFinder<Guid> roles, IOrganizationScopeAccessValidator access,
     IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationRoleAssignmentService
 {
-    private static OrganizationRoleAssignmentDto Dto(OrganizationRoleAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
+    private static OrganizationRoleAssignmentDto Dto(RoleCompanyAccess x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, null, x.IsActive, x.ExpiresAtUtc);
+    private static OrganizationRoleAssignmentDto Dto(RoleBranchAccess x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
+    private async Task<OrganizationRoleAssignmentDto> Find(Guid id, CancellationToken ct)
+        => await companies.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } company ? Dto(company)
+            : await branches.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } branch ? Dto(branch) : throw Missing("Role access");
     public virtual async Task<IReadOnlyList<OrganizationRoleAssignmentDto>> GetAsync(Guid userId, Guid companyId, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.RoleAssignments.Default, cancellationToken, companyId, branchId);
         // Exact target and permission check precede filtering/paging; no global 500-row truncation.
-        return (await assignments.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.BranchId == branchId, cancellationToken: cancellationToken)).Select(Dto).ToArray();
+        return branchId.HasValue
+            ? (await branches.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.BranchId == branchId.Value, cancellationToken: cancellationToken)).Select(Dto).ToArray()
+            : (await companies.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId, cancellationToken: cancellationToken)).Select(Dto).ToArray();
     }
     public virtual async Task<OrganizationRoleAssignmentDto> CreateAsync(CreateOrganizationRoleAssignment input, CancellationToken cancellationToken = default)
     {
@@ -23,37 +29,57 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
         {
             await AuthorizePolicies(input.UserId, input.RoleId, input.CompanyId, input.BranchId, true, cancellationToken);
             await ValidateTarget(input.UserId, input.RoleId, input.CompanyId, input.BranchId, input.ExpiresAtUtc, cancellationToken);
-            if (await assignments.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId && x.BranchId == input.BranchId, cancellationToken))
-                throw Conflict("Role assignment already exists for this exact scope.");
-            var row = new OrganizationRoleAssignment(input.UserId, input.RoleId, input.CompanyId, input.BranchId, input.ExpiresAtUtc);
-            await assignments.AddAsync(row, cancellationToken: cancellationToken); Notify("RoleAssignment.Create", row); return Dto(row);
+            OrganizationRoleAssignmentDto dto;
+            if (input.BranchId is { } branchId)
+            {
+                if (await branches.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId && x.BranchId == branchId, cancellationToken))
+                    throw Conflict("Role branch access already exists.");
+                var row = new RoleBranchAccess(input.UserId, input.RoleId, input.CompanyId, branchId, input.ExpiresAtUtc);
+                await branches.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
+            }
+            else
+            {
+                if (await companies.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId, cancellationToken))
+                    throw Conflict("Role company access already exists.");
+                var row = new RoleCompanyAccess(input.UserId, input.RoleId, input.CompanyId, input.ExpiresAtUtc);
+                await companies.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
+            }
+            Notify("RoleAccess.Create", dto); return dto;
         }, cancellationToken, input.UserId, input.CompanyId);
     }
     public virtual async Task<OrganizationRoleAssignmentDto> UpdateAsync(Guid id, UpdateOrganizationRoleAssignment input, CancellationToken cancellationToken = default)
     {
         // Read target only; it is not returned or mutated before authorization.
-        var target = await assignments.ReadOnlyAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
+        var target = await Find(id, cancellationToken);
         await Authorize(OrganizationPermissions.RoleAssignments.Manage, cancellationToken, target.CompanyId, target.BranchId);
         return await Mutate(async () =>
         {
-            var row = await assignments.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
-            await AuthorizePolicies(row.UserId, row.RoleId, row.CompanyId, row.BranchId, input.IsActive, cancellationToken);
-            if (input.IsActive) await ValidateTarget(row.UserId, row.RoleId, row.CompanyId, row.BranchId, input.ExpiresAtUtc, cancellationToken);
-            row.Update(input.IsActive, input.ExpiresAtUtc); Notify("RoleAssignment.Update", row); return Dto(row);
+            await AuthorizePolicies(target.UserId, target.RoleId, target.CompanyId, target.BranchId, input.IsActive, cancellationToken);
+            if (input.IsActive) await ValidateTarget(target.UserId, target.RoleId, target.CompanyId, target.BranchId, input.ExpiresAtUtc, cancellationToken);
+            OrganizationRoleAssignmentDto dto;
+            if (target.BranchId.HasValue)
+            {
+                var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role access");
+                row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
+            }
+            else
+            {
+                var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role access");
+                row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
+            }
+            Notify("RoleAccess.Update", dto); return dto;
         }, cancellationToken, target.UserId, target.CompanyId);
     }
     public virtual async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        var target = await assignments.ReadOnlyAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
+        var target = await Find(id, cancellationToken);
         await Authorize(OrganizationPermissions.RoleAssignments.Manage, cancellationToken, target.CompanyId, target.BranchId);
         await Mutate(async () =>
         {
-            var row = await assignments.FindAsync(x => x.Id == id, cancellationToken: cancellationToken);
-            if (row is not null)
-            {
-                await AuthorizePolicies(row.UserId, row.RoleId, row.CompanyId, row.BranchId, false, cancellationToken);
-                await assignments.DeleteAsync(row, cancellationToken: cancellationToken); Notify("RoleAssignment.Delete", row);
-            }
+            await AuthorizePolicies(target.UserId, target.RoleId, target.CompanyId, target.BranchId, false, cancellationToken);
+            if (target.BranchId.HasValue) await branches.DeleteRangeAsync(await branches.GetListAsync(x => x.Id == id, cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+            else await companies.DeleteRangeAsync(await companies.GetListAsync(x => x.Id == id, cancellationToken: cancellationToken), cancellationToken: cancellationToken);
+            Notify("RoleAccess.Delete", target);
             return true;
         }, cancellationToken, target.UserId, target.CompanyId);
     }
@@ -61,9 +87,8 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
     {
         foreach (var policy in policies ?? []) await policy.AuthorizeWriteAsync(user, role, company, branch, activating, ct);
     }
-    private void Notify(string operation, OrganizationRoleAssignment row)
+    private void Notify(string operation, OrganizationRoleAssignmentDto dto)
     {
-        var dto = Dto(row);
         work.Current!.OnCompleted(async () =>
         {
             foreach (var policy in policies ?? []) await policy.OnCommittedAsync(operation, dto, CancellationToken.None);

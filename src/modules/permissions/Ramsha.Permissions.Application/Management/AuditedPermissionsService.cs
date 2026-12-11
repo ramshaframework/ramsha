@@ -132,6 +132,8 @@ public sealed class AuditedPermissionsService(
         if (providerName == PermissionProviderNames.UserCompanyBranch &&
             ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var ucbu, out var ucbc, out var ucbb))
             return (ucbu, null, ucbc, ucbb);
+        if (providerName == PermissionProviderNames.RoleCompany && ScopedPermissionKey.TryParseRoleCompany(providerKey, out var role, out var company)) return (null, role, company, null);
+        if (providerName == PermissionProviderNames.RoleCompanyBranch && ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out role, out company, out var branch)) return (null, role, company, branch);
         return (null, null, null, null);
     }
 }

@@ -28,9 +28,8 @@ public class PermissionProviderResolversManager
             .Select(type => (ServiceProvider.GetRequiredService(type) as IPermissionValueResolver)!)
             .ToList();
 
-        // Provider names identify stored grants, not a unique membership source.
-        // Global and scoped role resolvers both evaluate R; PermissionChecker unions
-        // their results (with Deny precedence) and applies the same provider allowlist.
+        if (providers.GroupBy(p => p.GetProviderName(), StringComparer.Ordinal).Any(group => group.Count() > 1))
+            throw new InvalidOperationException("Duplicate permission value provider name detected.");
         return providers;
     }
 }
