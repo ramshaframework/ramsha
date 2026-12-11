@@ -78,7 +78,7 @@ public class PermissionRoleLifecycleTests
 
     [ConnectionString("Permissions")]
     public sealed class Context(DbContextOptions<Context> options) : RamshaEFDbContext<Context>(options),
-        IPermissionWorkspaceDbContext, IOrganizationDbContext,
+        IPermissionsDbContext, IOrganizationDbContext,
         IIdentityDbContext<RamshaIdentityUser,RamshaIdentityRole,Guid,RamshaIdentityUserRole<Guid>,RamshaIdentityRoleClaim<Guid>,RamshaIdentityUserClaim<Guid>,RamshaIdentityUserLogin<Guid>,RamshaIdentityUserToken<Guid>>
     {
         public DbSet<Permission> Permissions=>Set<Permission>();
@@ -98,7 +98,7 @@ public class PermissionRoleLifecycleTests
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.ConfigureIdentity<RamshaIdentityUser,RamshaIdentityRole,Guid>();
-            builder.ConfigureOrganization().ConfigurePermissions().ConfigurePermissionWorkspace();
+            builder.ConfigureOrganization().ConfigurePermissions();
             base.OnModelCreating(builder);
         }
     }
@@ -114,7 +114,7 @@ public class PermissionRoleLifecycleTests
             builder.Services.AddRamsha(r=>r.AddIdentity().AddOrganizationPermissions());
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
             builder.Services.AddRamshaDbContext<Context>(o=>o
-                .ReplaceDbContext<IPermissionsDbContext>().ReplaceDbContext<IPermissionWorkspaceDbContext>().ReplaceDbContext<IOrganizationDbContext>()
+                .ReplaceDbContext<IPermissionsDbContext>().ReplaceDbContext<IOrganizationDbContext>()
                 .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser,RamshaIdentityRole,Guid,RamshaIdentityUserRole<Guid>,RamshaIdentityRoleClaim<Guid>,RamshaIdentityUserClaim<Guid>,RamshaIdentityUserLogin<Guid>,RamshaIdentityUserToken<Guid>>> ());
             builder.Services.AddTransient<PermissionWorkspaceTests.Definitions>();
             builder.Services.Configure<Ramsha.Authorization.RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<PermissionWorkspaceTests.Definitions>());

@@ -3,7 +3,7 @@
 The reusable services formerly registered by ERP `AppPermissionsModule` now live
 in **Ramsha.Permissions**. No ERP implementation project is referenced by Ramsha.
 Ordinary `AddPermissions()` behavior and its database contract are preserved.
-The extended workspace/audit schema and scoped management policy are opt-in:
+Workspace services and scoped management policy are opt-in; grants and audit storage share one Permissions context:
 
 ```csharp
 // General permission workspace, with an application-supplied identity directory:
@@ -51,13 +51,13 @@ Keep only **Permissions** + **Permissions.Contracts** in ERP. The first contains
 ```csharp
 [ConnectionString("Permissions")]
 public sealed class AppPermissionsDbContext(DbContextOptions<AppPermissionsDbContext> options)
-    : DbContextBase<AppPermissionsDbContext>(options), IPermissionWorkspaceDbContext
+    : DbContextBase<AppPermissionsDbContext>(options), IPermissionsDbContext
 {
     public DbSet<Permission> Permissions => Set<Permission>();
     public DbSet<PermissionAuditLog> PermissionAuditLogs => Set<PermissionAuditLog>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
-        builder.ConfigurePermissions().ConfigurePermissionWorkspace();
+        builder.ConfigurePermissions();
         base.OnModelCreating(builder);
     }
 }
@@ -69,17 +69,20 @@ for `AppIdentityDbContext` and `AppOrganizationDbContext`:
 ```csharp
 context.Services.ConfigureCommonPersistenceModule<AppPermissionsDbContext>(
     AppPermissionsDbContextProperties.DefaultSchema,
-    dbContextBuilder: options => options
-        .ReplaceDbContext<IPermissionsDbContext>()
-        .ReplaceDbContext<IPermissionWorkspaceDbContext>());
+    dbContextBuilder: options => options.ReplaceDbContext<IPermissionsDbContext>());
 ```
 
-**Replace both contracts**: the grant repository uses `IPermissionsDbContext`,
-while audit uses `IPermissionWorkspaceDbContext`. No general AppDbContext merging
-is necessary. Keep the deployed table/schema/history names and review your own
-migration/baseline/data transfer. No migration files or schema application are
-included. Enabling workspace requires mapping/provisioning `PermissionAuditLogs`;
-plain Permissions apps do not gain a new required audit table.
+**Replace one contract only**: both grant and audit repositories use `IPermissionsDbContext`.
+The framework has one `PermissionsDbContext`, containing both sets; Workspace does not register
+or replace persistence. Keep AppPermissionsDbContext independent from AppIdentityDbContext and
+AppOrganizationDbContext. No general AppDbContext merging is necessary.
+
+`ConfigurePermissions()` now maps both `Permissions` and `PermissionAuditLogs` using their
+existing table/column/index names. Apps upgrading from the old grants-only model must review
+and provision the added audit table via their own migrations. Apps already using the previous
+Workspace model keep the same schema; removing the second context does not require moving data.
+No migration is generated or applied by this patch. Audit services/writes remain opt-in even
+though the unified EF model includes the audit entity.
 
 ## Contracts and keys
 
@@ -233,3 +236,14 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
 
 The seeder is a trusted explicit operation, not an Identity startup hook. No duplicate models,
 new projects, discovery exclusions, legacy endpoints or forwarding wrappers were introduced.
+
+
+### Single-context persistence upgrade
+
+- Remove `PermissionWorkspaceDbContext` / `IPermissionWorkspaceDbContext` usage; those types were deleted.
+- Implement `IPermissionsDbContext` with `Permissions` and `PermissionAuditLogs` sets.
+- Replace only `IPermissionsDbContext` and call only `ConfigurePermissions()`.
+- Remove `ConfigurePermissionWorkspace()` and the second context replacement/registration.
+- Both repositories resolve through the same contract and participate in the owning UoW.
+  Audit writer still deliberately persists post-commit audit entries in its independent UoW;
+  one context type does not mean one DbContext instance across independent transactions.

@@ -310,7 +310,7 @@ public class PermissionWorkspaceTests
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
             var builder = WebApplication.CreateBuilder();
             builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
-            builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionWorkspaceDbContext>().UseSqlite(connection).Options);
+            builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionsDbContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
             if(permissionName is not null) builder.Services.Configure<PermissionManagementOptions>(o=>{o.PermissionName=permissionName;o.GlobalOnlyPermissions.Clear();});
             if(scoped)
@@ -333,7 +333,7 @@ public class PermissionWorkspaceTests
         public Task Initialize()
         {
             connection.Open();
-            Services.GetRequiredService<PermissionWorkspaceDbContext>().Database.EnsureCreated();
+            Services.GetRequiredService<PermissionsDbContext>().Database.EnsureCreated();
             principal=Services.GetRequiredService<IPrincipalAccessor>().Change(Actor);
             unit=Services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
             return Task.CompletedTask;
