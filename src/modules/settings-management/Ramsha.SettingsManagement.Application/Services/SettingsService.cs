@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
@@ -75,14 +76,14 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         SettingManagementOperation operation = SettingManagementOperation.Read, string? groupName = null)
     {
         if (principal.Principal?.Identity?.IsAuthenticated != true)
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AuthenticationIsRequired);
         SettingProviderScope.Validate(provider, key);
         var resolvers = options.Value.ManagerResolvers
             .Select(type => (ISettingManagerResolver)services.GetRequiredService(type)).ToArray();
         if (resolvers.GroupBy(r => r.GetProviderName()).Any(g => g.Count() > 1))
             throw new InvalidOperationException("Duplicate setting management provider.");
         var resolver = resolvers.SingleOrDefault(r => r.GetProviderName() == provider)
-            ?? throw new RamshaErrorException((RamshaResultStatus)400, "Unknown setting management provider.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.UnknownSettingManagementProvider);
         var normalized = resolver.NormalizeProviderKey(key);
         SettingProviderScope.Validate(provider, normalized);
         var access = await Access.AuthorizeAsync(new(operation, provider, normalized, GroupName: groupName));
@@ -111,11 +112,11 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     private async Task<SettingDefinition> Definition(string name, string provider, bool admin)
     {
         var definition = await definitions.FindAsync(name)
-            ?? throw new RamshaErrorException((RamshaResultStatus)404, "Setting definition not found.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)404).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.SettingDefinitionNotFound);
         if (!admin && (!definition.IsUserEditable || definition.IsEncrypted))
-            throw new RamshaErrorException((RamshaResultStatus)403, "This setting is not self-editable.");
+            throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.ThisSettingIsNotSelfEditable);
         if (definition.Providers.Count > 0 && !definition.Providers.Contains(provider))
-            throw new RamshaErrorException((RamshaResultStatus)400, "Provider is not allowed for this setting.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.ProviderIsNotAllowedForThisSetting);
         return definition;
     }
 
@@ -134,9 +135,9 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     private async Task RequireGroup(string groupName)
     {
         if (string.IsNullOrWhiteSpace(groupName) || groupName.Length > 192)
-            throw new RamshaErrorException((RamshaResultStatus)400, "Invalid setting group name.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.InvalidSettingGroupName);
         if (await definitions.FindGroupAsync(groupName) is null)
-            throw new RamshaErrorException((RamshaResultStatus)404, "Setting group not found.");
+            throw new RamshaErrorException((RamshaResultStatus)404).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.SettingGroupNotFound);
     }
 
     public Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey)
@@ -149,7 +150,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     {
         var scope = await Scope(providerName, providerKey, groupName: groupName);
         if (includeChildren && groupName is null)
-            throw new RamshaErrorException((RamshaResultStatus)400, "includeChildren requires a groupName.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.IncludeChildrenRequiresAGroupName);
         if (groupName is not null) await RequireGroup(groupName);
         var selected = groupName is null ? await definitions.GetAllAsync()
             : includeChildren ? await definitions.GetByGroupAsync(groupName, true) : await definitions.GetByGroupAsync(groupName);
@@ -230,7 +231,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     public async Task<IReadOnlyList<SettingManagementProviderDto>> GetProvidersAsync()
     {
         if (principal.Principal?.Identity?.IsAuthenticated != true)
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AuthenticationIsRequired);
         var names = options.Value.ManagerResolvers.Select(t => ((ISettingManagerResolver)services.GetRequiredService(t)).GetProviderName()).ToArray();
         if (names.Distinct(StringComparer.Ordinal).Count() != names.Length)
             throw new InvalidOperationException("Duplicate setting management provider.");
@@ -251,7 +252,7 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
     {
         var scope = await Scope(providerName, providerKey, groupName: groupName);
         if (includeChildren && groupName is null)
-            throw new RamshaErrorException((RamshaResultStatus)400, "includeChildren requires a groupName.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.IncludeChildrenRequiresAGroupName);
         if (groupName is not null) await RequireGroup(groupName);
         var selected = groupName is null ? await definitions.GetAllAsync()
             : await definitions.GetByGroupAsync(groupName, includeChildren);

@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
@@ -16,9 +17,9 @@ public class OrganizationManagementAuthorizer(IPrincipalAccessor principal, IPer
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (principal.Principal?.Identities.Any(i => i.IsAuthenticated) != true)
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.AuthenticationIsRequired);
         if (!await checker.IsAssignedAsync(principal.Principal, permissionName))
-            throw new RamshaErrorException((RamshaResultStatus)403, "Organization management is not allowed.");
+            throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.OrganizationManagementIsNotAllowed);
     }
 }
 public abstract class OrganizationApplicationServiceBase(IOrganizationManagementAuthorizer authorizer,
@@ -53,9 +54,9 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
             throw;
         }
     }
-    protected static RamshaErrorException Missing(string what) => new((RamshaResultStatus)404, what + " was not found.");
-    protected static RamshaErrorException Invalid(string message) => new((RamshaResultStatus)400, message);
-    protected static RamshaErrorException Conflict(string message) => new((RamshaResultStatus)409, message);
+    protected static RamshaErrorException Missing() => new((RamshaResultStatus)404);
+    protected static RamshaErrorException Invalid(string? message = null) => new((RamshaResultStatus)400, message);
+    protected static RamshaErrorException Conflict(string? message = null) => new((RamshaResultStatus)409, message);
 }
 public class OrganizationApplicationModule : RamshaModule
 {

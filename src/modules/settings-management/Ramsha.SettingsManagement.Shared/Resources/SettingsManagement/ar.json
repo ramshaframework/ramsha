@@ -2,5 +2,19 @@
   "SettingsManagement:DefinitionNotFound": "لم يتم العثور على تعريف الإعداد.",
   "SettingsManagement:GroupNotFound": "لم يتم العثور على مجموعة الإعدادات.",
   "SettingsManagement:ProviderNotAllowed": "المصدر غير مسموح لهذا الإعداد.",
-  "SettingsManagement:TargetDenied": "لا يمكنك إدارة هدف الإعدادات هذا."
+  "SettingsManagement:TargetDenied": "لا يمكنك إدارة هدف الإعدادات هذا.",
+  "SettingsManagement:Messages:AuthenticationIsRequired": "يجب تسجيل الدخول.",
+  "SettingsManagement:Messages:YouCannotManageThisSettingsTarget": "لا يمكنك إدارة هدف الإعدادات هذا.",
+  "SettingsManagement:Messages:UnknownSettingManagementProvider": "مصدر إدارة الإعدادات غير معروف.",
+  "SettingsManagement:Messages:SettingDefinitionNotFound": "لم يتم العثور على تعريف الإعداد.",
+  "SettingsManagement:Messages:ThisSettingIsNotSelfEditable": "لا يُسمح للمستخدم بتعديل هذا الإعداد لنفسه.",
+  "SettingsManagement:Messages:ProviderIsNotAllowedForThisSetting": "المصدر غير مسموح لهذا الإعداد.",
+  "SettingsManagement:Messages:InvalidSettingGroupName": "اسم مجموعة الإعدادات غير صالح.",
+  "SettingsManagement:Messages:SettingGroupNotFound": "لم يتم العثور على مجموعة الإعدادات.",
+  "SettingsManagement:Messages:IncludeChildrenRequiresAGroupName": "يتطلب تضمين المجموعات الفرعية تحديد اسم المجموعة.",
+  "SettingsManagement:Messages:GlobalSettingsDoNotAcceptAProviderKey": "الإعدادات العامة لا تقبل مفتاح مصدر.",
+  "SettingsManagement:Messages:AUserIdentifierIsRequired": "معرّف المستخدم مطلوب.",
+  "SettingsManagement:Messages:InvalidSettingsProviderScope": "نطاق مصدر الإعدادات غير صالح.",
+  "SettingsManagement:Messages:TheSettingWasChangedByAnotherRequestReloadAndRetry": "عُدّل الإعداد بطلب آخر. أعد التحميل والمحاولة.",
+  "SettingsManagement:Messages:AConcurrentSettingWriteConflictedReloadAndRetry": "تعارضت عملية كتابة متزامنة للإعداد. أعد التحميل والمحاولة."
 }

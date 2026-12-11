@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Ramsha.Security.Claims;
@@ -13,13 +14,13 @@ public sealed class SettingManagementAuthorizer(IPrincipalAccessor principal, IC
     {
         var user = principal.Principal ?? new ClaimsPrincipal();
         if (user.Identity?.IsAuthenticated != true)
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AuthenticationIsRequired);
         if ((await authorization.AuthorizeAsync(user, resource, SettingsAuthorizationPolicies.Manage)).Succeeded)
             return new(true);
         var ownUser = resource.ProviderName == "U" && !string.IsNullOrWhiteSpace(currentUser.Id) &&
             (resource.Operation == SettingManagementOperation.DiscoverProvider || resource.ProviderKey == currentUser.Id);
         if (!ownUser || (resource.SettingName is not null && (!resource.IsUserEditable || resource.IsSecret)))
-            throw new RamshaErrorException((RamshaResultStatus)403, "You cannot manage this settings target.");
+            throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.YouCannotManageThisSettingsTarget);
         return new(false);
     }
 }

@@ -25,7 +25,7 @@ public sealed class PermissionTargetResolverService(
         var (actor, actorId) = await authorizer.RequireAuthenticatedActiveActorAsync(cancellationToken);
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
         if (!capabilities.CanReadCatalog)
-            return Forbidden(message: "You do not have permission to access the permissions workspace.");
+            return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToAccessThePermissionsWorkspace);
         var term = search?.Trim();
         var users = (await userFinder.SearchAsync(term, 200, cancellationToken))
             .Select(user => new PermissionTargetUserOptionDto(
@@ -85,15 +85,15 @@ public sealed class PermissionTargetResolverService(
         CancellationToken cancellationToken = default)
     {
         if (companyId == Guid.Empty)
-            return Invalid(message: "Company id is required.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyIdIsRequired);
         var (actor, actorId) = await authorizer.RequireAuthenticatedActiveActorAsync(cancellationToken);
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
         if (!capabilities.CanReadCatalog)
-            return Forbidden(message: "You do not have permission to view branches for permission management.");
+            return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToViewBranchesForPermission);
 
         var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
         if (company is null || !company.IsActive)
-            return NotFound(message: "Company was not found or is inactive.");
+            return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyWasNotFoundOrIsInactive);
         var branches = await orgAccessValidator.GetAccessibleBranchesAsync(actorId, companyId, cancellationToken);
         var result = new List<PermissionTargetBranchOptionDto>(branches.Count);
         foreach (var branch in branches)
@@ -115,17 +115,17 @@ public sealed class PermissionTargetResolverService(
         var (actor, actorId) = await authorizer.RequireAuthenticatedActiveActorAsync(cancellationToken);
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
         if (!capabilities.CanReadCatalog)
-            return Forbidden(message: "You do not have permission to access the permissions workspace.");
+            return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToAccessThePermissionsWorkspace);
         var provider = request.ProviderName?.Trim() ?? string.Empty;
         switch (provider)
         {
             case PermissionProviderNames.User:
                 {
                     if (!request.UserId.HasValue || request.UserId.Value == Guid.Empty)
-                        return Invalid(message: "UserId is required for provider U.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserIdIsRequiredForProviderU);
                     var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
-                        return NotFound(message: "User was not found.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserWasNotFound);
                     var key = ScopedPermissionKey.BuildUser(user.Id);
                     await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.User, key),
@@ -169,10 +169,10 @@ public sealed class PermissionTargetResolverService(
                     }
                     else
                     {
-                        return Invalid(message: "RoleId (preferred) or RoleName is required for provider R.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RoleIdPreferredOrRoleNameIsRequiredForProviderR);
                     }
                     if (role is null || string.IsNullOrWhiteSpace(role.Name))
-                        return NotFound(message: "Role was not found.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RoleWasNotFound2);
                     // Resolve stable RoleId -> exact stored RoleName used as R ProviderKey.
                     var key = ScopedPermissionKey.BuildRole(role.Name);
                     await managementAuthorizer.AuthorizeAsync(
@@ -208,15 +208,15 @@ public sealed class PermissionTargetResolverService(
                 var branchRequired = provider == PermissionProviderNames.RoleCompanyBranch;
                 if (request.CompanyId is not { } companyId || companyId == Guid.Empty ||
                     (branchRequired ? !request.BranchId.HasValue || request.BranchId == Guid.Empty : request.BranchId.HasValue))
-                    return Invalid(message: "RC requires a company; RCB requires a company and exact branch.");
+                    return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RCRequiresACompanyRCBRequiresACompanyAndExact);
                 var role = request.RoleId is { } roleId && roleId != Guid.Empty
                     ? await roleFinder.FindAsync(roleId, cancellationToken)
                     : !string.IsNullOrWhiteSpace(request.RoleName) ? await roleFinder.FindByNameAsync(request.RoleName, cancellationToken) : null;
-                if (role is not { Name: not null } || string.IsNullOrWhiteSpace(role.Name)) return NotFound(message: "Role was not found.");
+                if (role is not { Name: not null } || string.IsNullOrWhiteSpace(role.Name)) return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RoleWasNotFound2);
                 var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
-                if (company is not { IsActive: true }) return NotFound(message: "Company was not found or is inactive.");
+                if (company is not { IsActive: true }) return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyWasNotFoundOrIsInactive);
                 var branch = branchRequired ? await orgAccessValidator.GetBranchAsync(companyId, request.BranchId!.Value, cancellationToken) : null;
-                if (branchRequired && branch is not { IsActive: true }) return NotFound(message: "Invalid branch or branch ownership.");
+                if (branchRequired && branch is not { IsActive: true }) return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidBranchOrBranchOwnership);
                 var key = branchRequired ? ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, companyId, request.BranchId!.Value)
                     : ScopedPermissionKey.BuildRoleCompany(role.Name, companyId);
                 await managementAuthorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
@@ -228,18 +228,18 @@ public sealed class PermissionTargetResolverService(
             case PermissionProviderNames.UserCompany:
                 {
                     if (!request.UserId.HasValue || request.UserId.Value == Guid.Empty)
-                        return Invalid(message: "UserId is required for provider UC.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserIdIsRequiredForProviderUC);
                     if (!request.CompanyId.HasValue || request.CompanyId.Value == Guid.Empty)
-                        return Invalid(message: "CompanyId is required for provider UC.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyIdIsRequiredForProviderUC);
                     if (request.BranchId.HasValue)
-                        return Invalid(message: "BranchId must be omitted for provider UC (company and all branches).");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.BranchIdMustBeOmittedForProviderUCCompanyAndAll);
                     var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
 
-                        return NotFound(message: "User was not found.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserWasNotFound);
                     var company = await orgAccessValidator.GetCompanyAsync(request.CompanyId.Value, cancellationToken);
                     if (company is null || !company.IsActive)
-                        return NotFound(message: "Company was not found or is inactive.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyWasNotFoundOrIsInactive);
                     var key = ScopedPermissionKey.BuildUserCompany(user.Id, company.Id);
                     await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompany, key),
@@ -273,20 +273,20 @@ public sealed class PermissionTargetResolverService(
             case PermissionProviderNames.UserCompanyBranch:
                 {
                     if (!request.UserId.HasValue || request.UserId.Value == Guid.Empty)
-                        return Invalid(message: "UserId is required for provider UCB.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserIdIsRequiredForProviderUCB);
                     if (!request.CompanyId.HasValue || request.CompanyId.Value == Guid.Empty)
-                        return Invalid(message: "CompanyId is required for provider UCB.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyIdIsRequiredForProviderUCB);
                     if (!request.BranchId.HasValue || request.BranchId.Value == Guid.Empty)
-                        return Invalid(message: "BranchId is required for provider UCB.");
+                        return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.BranchIdIsRequiredForProviderUCB);
                     var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
-                        return NotFound(message: "User was not found.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UserWasNotFound);
                     var company = await orgAccessValidator.GetCompanyAsync(request.CompanyId.Value, cancellationToken);
                     if (company is null || !company.IsActive)
-                        return NotFound(message: "Company was not found or is inactive.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyWasNotFoundOrIsInactive);
                     var branch = await orgAccessValidator.GetBranchAsync(company.Id, request.BranchId.Value, cancellationToken);
                     if (branch is null || !branch.IsActive)
-                        return NotFound(message: "Branch was not found, is inactive, or does not belong to the selected company.");
+                        return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.BranchWasNotFoundIsInactiveOrDoesNotBelong);
                     var key = ScopedPermissionKey.BuildUserCompanyBranch(user.Id, company.Id, branch.Id);
                     await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompanyBranch, key),
@@ -319,7 +319,7 @@ public sealed class PermissionTargetResolverService(
                         CanUpdate: canUpdate);
                 }
             default:
-                return Invalid(message: $"Unsupported permission provider '{provider}'.");
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnsupportedPermissionProvider, provider);
         }
     }
 }

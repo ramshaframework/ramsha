@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,7 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         SettingProviderScope.Validate(name, key);
         var resolver = Resolvers.FirstOrDefault(r => r.GetProviderName() == name)
-            ?? throw new RamshaErrorException((RamshaResultStatus)400, "Unknown setting management provider.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.UnknownSettingManagementProvider);
         var normalized = resolver.NormalizeProviderKey(key);
         SettingProviderScope.Validate(name, normalized);
         return (resolver, normalized);
@@ -32,9 +33,9 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     private async Task<SettingDefinition> Definition(string name, string provider)
     {
         var definition = await settingDefinition.FindAsync(name)
-            ?? throw new RamshaErrorException((RamshaResultStatus)404, "Setting definition not found.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)404).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.SettingDefinitionNotFound);
         if (definition.Providers.Count > 0 && !definition.Providers.Contains(provider))
-            throw new RamshaErrorException((RamshaResultStatus)400, "Provider is not allowed for this setting.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.ProviderIsNotAllowedForThisSetting);
         return definition;
     }
 

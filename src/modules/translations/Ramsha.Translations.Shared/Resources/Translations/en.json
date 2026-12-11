@@ -2,5 +2,19 @@
   "Translations:ResourceNotFound": "Unknown localization resource.",
   "Translations:LanguageNotFound": "Unknown language.",
   "Translations:InvalidCulture": "Invalid culture.",
-  "Translations:InvalidPagination": "Page number must be positive and page size must be between 1 and 200."
+  "Translations:InvalidPagination": "Page number must be positive and page size must be between 1 and 200.",
+  "Translations:Messages:UnknownLocalizationResource": "Unknown localization resource.",
+  "Translations:Messages:InvalidPagination": "Invalid pagination.",
+  "Translations:Messages:InvalidCulture": "Invalid culture.",
+  "Translations:Messages:UnknownLanguage": "Unknown language.",
+  "Translations:Messages:PageNumberMustBePositiveAndPageSizeMustBeBetween1": "PageNumber must be positive and PageSize must be between 1 and 200.",
+  "Translations:Messages:NoLanguageFoundForThisCulture": "no language found for this culture",
+  "Translations:Messages:NoLanguageFoundWithThisCulture": "No language found with this culture.",
+  "Translations:Messages:ActivateTheLanguageFirstToSetItAsDefault": "Activate the language first to set it as default.",
+  "Translations:Messages:SelectAnotherDefaultLanguageBeforeDeactivatingThisLanguage": "Select another default language before deactivating this language.",
+  "Translations:Messages:ThereIsAlreadyALanguageWithThisCulture": "There is already a language with this culture.",
+  "Translations:Messages:SelectAnotherDefaultLanguageBeforeDeletingThisLanguage": "Select another default language before deleting this language.",
+  "Translations:Messages:AKeyAndValidCultureAreRequired": "A key and valid culture are required.",
+  "Translations:Messages:InvalidResourceName": "Invalid resourceName.",
+  "Translations:Messages:AKeyValueAndValidCultureAreRequired": "A key, value and valid culture are required."
 }

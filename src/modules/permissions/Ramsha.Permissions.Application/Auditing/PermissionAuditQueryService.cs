@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
@@ -11,7 +12,7 @@ public sealed class PermissionAuditQueryService(IPermissionAuditRepository repos
         filter ??= new();
         var (actor, actorId) = await authorizer.RequireAuthenticatedActiveActorAsync(cancellationToken);
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
-        if (!capabilities.CanReadCatalog) return Forbidden(message: "Permission audit access is denied.");
+        if (!capabilities.CanReadCatalog) return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionAuditAccessIsDenied);
         var companies = new List<Guid>(); var branches = new List<Guid>();
         if (!capabilities.HasManageGlobal)
             foreach (var company in await organization.GetAccessibleCompaniesAsync(actorId, cancellationToken))

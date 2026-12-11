@@ -17,7 +17,7 @@ public sealed class DefaultAdminPermissionSeeder(IPermissionDefinitionManager de
             foreach (var batch in missing.Chunk(1000))
             {
                 var result = await manager.UpdateAsync(provider, key, batch, cancellationToken);
-                if (!result.Succeeded) throw new RamshaErrorException(result.Status, "Permission bootstrap failed.");
+                if (!result.Succeeded) throw new RamshaErrorException(result.Status).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionBootstrapFailed);
             }
             return missing.Length;
         }

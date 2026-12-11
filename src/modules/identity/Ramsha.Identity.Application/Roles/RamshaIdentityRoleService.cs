@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
         return ToDto(role);
@@ -86,7 +87,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
         var result = await manager.DeleteAsync(role);
@@ -104,11 +105,11 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
         if (role.IsSystem && !string.Equals(role.Name, updateDto.Name, StringComparison.Ordinal))
-            return Invalid(code: "Identity:Roles:SystemRoleProtected", message: "A system role cannot be renamed.");
+            return Invalid(code: "Identity:Roles:SystemRoleProtected").WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.ASystemRoleCannotBeRenamed);
         MapUpdate(role, updateDto);
         var result = await manager.UpdateAsync(role);
         if (!result.Succeeded)

@@ -125,7 +125,7 @@ public class PermissionsService(
         var services = localizationServices ?? ServiceProvider;
         var access = services?.GetService<IPermissionManagementAuthorizer>();
         // A manually constructed service without an authorization dependency must never bypass management security.
-        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403, "Permission management authorization is not configured.");
+        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionManagementAuthorizationIsNotConfigured);
         await access.AuthorizeAsync(resource, cancellationToken);
     }
 
@@ -133,7 +133,7 @@ public class PermissionsService(
     {
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey) ||
             !providerResolversManager.PermissionResolvers.Any(p => p.GetProviderName() == providerName))
-            throw new RamshaErrorException((RamshaResultStatus)400, "A registered provider and non-empty provider key are required.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ARegisteredProviderAndNonEmptyProviderKeyAreRequired);
     }
 
     // Metadata localization can fall back to keys; authorization above must still be configured.

@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Text.Json;
 using Ramsha.Settings;
 using Ramsha.UnitOfWork.Abstractions;
@@ -127,7 +128,7 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
     {
         SettingProviderScope.Validate(providerName, providerKey);
         if (def.Providers.Count > 0 && !def.Providers.Contains(providerName))
-            throw new RamshaErrorException((RamshaResultStatus)400, "Provider is not allowed for this setting.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.ProviderIsNotAllowedForThisSetting);
         // A null value means restore inheritance: delete the exact override, never store a sentinel.
         var parsed = jsonSettingValue is null || jsonSettingValue.Trim() == "null" ? null : SettingValues.Parse(jsonSettingValue, def);
         await SettingValueValidation.ValidateAsync(def, parsed, providerName, providerKey,

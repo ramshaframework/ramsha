@@ -1,3 +1,5 @@
+using Ramsha.Permissions.Shared;
+
 namespace Ramsha.Permissions.Contracts;
 
 /// <summary>Application-configurable management hierarchy and delegation policy.</summary>

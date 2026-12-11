@@ -20,8 +20,6 @@ public static class ServiceCollectionExtensions
         services.AddRamshaService<IPermissionsService, PermissionsService>();
         services.AddAuthorizationCore(PermissionManagementPolicies.Configure);
         services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
-        services.AddTransient<PermissionWorkspaceDefinitionProvider>();
-        services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.TryAddScoped<IScopedPermissionEvaluation>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());

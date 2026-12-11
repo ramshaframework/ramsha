@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 
 using Ramsha.Identity.Contracts;
 using Ramsha.Identity.Domain;
@@ -175,7 +176,7 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
         var user = await repository.FindAsync(id);
         if (user is null)
         {
-            return NotFound(message: "no user with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoUserWithThisId);
         }
 
         return ToDto(user);

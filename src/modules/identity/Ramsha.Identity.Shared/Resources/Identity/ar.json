@@ -26,5 +26,11 @@
   "User:AllowedUserNameCharacters:Description": "النص الفارغ يسمح بأي حرف؛ وحفظ null يعيد الوراثة.",
   "Identity:Roles:SystemRoleProtected": "لا يمكن إعادة تسمية دور النظام أو حذفه.",
   "Identity:UserNotFound": "لم يتم العثور على المستخدم.",
-  "Identity:RoleNotFound": "لم يتم العثور على الدور."
+  "Identity:RoleNotFound": "لم يتم العثور على الدور.",
+  "Identity:Messages:NoRoleFoundWithThisId": "لم يتم العثور على دور بهذا المعرّف.",
+  "Identity:Messages:ASystemRoleCannotBeRenamed": "لا يمكن إعادة تسمية دور النظام.",
+  "Identity:Messages:NoUserWithThisId": "لم يتم العثور على مستخدم بهذا المعرّف.",
+  "Identity:Messages:NoUserFoundWithThisId": "لم يتم العثور على مستخدم بهذا المعرّف.",
+  "Identity:Messages:InvalidIdentityPolicyValueFor": "قيمة سياسة الهوية '{0}' غير صالحة.",
+  "Identity:Messages:IdentityPoliciesCanOnlyBeManagedGloballyG": "لا يمكن إدارة سياسات الهوية إلا على المستوى العام (G)."
 }

@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
@@ -17,9 +18,9 @@ public sealed class PermissionOrganizationManagementAuthorizer(IPermissionWorksp
             // requested permission. No dependency on an Application-layer implementation.
             cancellationToken.ThrowIfCancellationRequested();
             if (principal.Principal?.Identities.Any(i => i.IsAuthenticated) != true)
-                throw new RamshaErrorException(RamshaResultStatus.Unauthenticated, "Authentication is required.");
+                throw new RamshaErrorException(RamshaResultStatus.Unauthenticated).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
             if (!await checker.IsAssignedAsync(principal.Principal, permissionName))
-                throw new RamshaErrorException(RamshaResultStatus.Forbidden, "Organization management is not allowed.");
+                throw new RamshaErrorException(RamshaResultStatus.Forbidden).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.OrganizationManagementIsNotAllowed);
             return;
         }
         var (actor, actorId) = await workspace.RequireAuthenticatedActiveActorAsync(cancellationToken);

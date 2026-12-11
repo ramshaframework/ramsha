@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Ramsha.Identity.Contracts;
@@ -92,7 +93,7 @@ internal static class IdentityPolicyRules
             IdentitySettingNames.User.AllowedUserNameCharacters => value is null || value is string chars && chars.Length <= 4096,
             _ => value is bool
         };
-        if (!valid) throw new RamshaErrorException((RamshaResultStatus)400, $"Invalid Identity policy value for '{name}'.");
+        if (!valid) throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.InvalidIdentityPolicyValueFor, name);
     }
 }
 
@@ -102,7 +103,7 @@ public sealed class IdentitySettingValueValidator : ISettingValueValidator
     {
         if (!IdentitySettingNames.All.Contains(definition.Name, StringComparer.Ordinal)) return Task.CompletedTask;
         if (providerName != "G")
-            throw new RamshaErrorException((RamshaResultStatus)400, "Identity policies can only be managed globally (G).");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.IdentityPoliciesCanOnlyBeManagedGloballyG);
         IdentityPolicyRules.Validate(definition.Name, value);
         return Task.CompletedTask;
     }

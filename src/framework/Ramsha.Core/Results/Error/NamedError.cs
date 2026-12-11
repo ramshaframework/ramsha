@@ -19,6 +19,10 @@ public record NamedError(
 {
     [JsonIgnore]
     public object?[]? LocalizationArguments { get; init; }
+    [JsonIgnore]
+    public string? LocalizationKey { get; init; }
+    [JsonIgnore]
+    public Type? LocalizationResourceType { get; init; }
 
     public NamedError(string Key, string? Message = null, string? Code = null, params object?[] arguments)
         : this(Key, Message, Code)

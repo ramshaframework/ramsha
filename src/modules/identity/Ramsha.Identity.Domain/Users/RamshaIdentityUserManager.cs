@@ -160,7 +160,7 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         var user = await Store.FindByIdAsync(id.ToString(), CancellationToken);
         if (user == null)
         {
-            return RamshaResults.NotFound(message: "no user found with this id");
+            return RamshaResults.NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoUserFoundWithThisId);
         }
 
         return user;

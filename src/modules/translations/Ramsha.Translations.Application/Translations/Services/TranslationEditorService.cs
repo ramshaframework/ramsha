@@ -1,3 +1,4 @@
+using Ramsha.Translations.Shared;
 using System.Globalization;
 using Microsoft.Extensions.Options;
 using Ramsha.Common.Application;
@@ -21,23 +22,23 @@ public class TranslationEditorService(
     public async Task<IRamshaResult> GetListAsync(TranslationTextQuery input)
     {
         if (string.IsNullOrWhiteSpace(input.ResourceName) || !options.Value.Resources.TryGetValue(input.ResourceName, out var resource))
-            return NotFound(message: "Unknown localization resource.");
+            return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.UnknownLocalizationResource);
         if (input.Pagination.PageNumber < 1 || input.Pagination.PageSize is < 1 or > 200)
-            return Invalid(message: "Invalid pagination.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidPagination);
         CultureInfo baseCulture, targetCulture;
         try
         {
             baseCulture = CultureInfo.GetCultureInfo(input.BaseCulture ?? string.Empty);
             targetCulture = CultureInfo.GetCultureInfo(input.Culture ?? string.Empty);
         }
-        catch (CultureNotFoundException) { return Invalid(message: "Invalid culture."); }
+        catch (CultureNotFoundException) { return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture); }
         if (baseCulture.Name.Length == 0 || targetCulture.Name.Length == 0)
-            return Invalid(message: "Invalid culture.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture);
         var baseName = baseCulture.Name;
         var targetName = targetCulture.Name;
         if (await languages.FindAsync(l => l.Culture == baseName) is null ||
             await languages.FindAsync(l => l.Culture == targetName) is null)
-            return NotFound(message: "Unknown language.");
+            return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.UnknownLanguage);
         var baseline = await loader.LoadAsync(resource, baseCulture, includeParents: true);
         // Do not mark inherited/parent-culture text as a translated target entry.
         var target = await loader.LoadAsync(resource, targetCulture,
@@ -63,17 +64,17 @@ public class TranslationEditorService(
     public async Task<IRamshaResult> GetAsync(string resourceName, string culture, PaginationParams pagination, string? search = null)
     {
         if (string.IsNullOrWhiteSpace(resourceName) || !options.Value.Resources.TryGetValue(resourceName, out var resource))
-            return NotFound(message: "Unknown localization resource.");
+            return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.UnknownLocalizationResource);
         if (pagination.PageNumber < 1 || pagination.PageSize is < 1 or > 200)
-            return Invalid(message: "PageNumber must be positive and PageSize must be between 1 and 200.");
+            return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.PageNumberMustBePositiveAndPageSizeMustBeBetween1);
         CultureInfo selected;
         try { selected = CultureInfo.GetCultureInfo(culture ?? string.Empty); }
-        catch (CultureNotFoundException) { return Invalid(message: "Invalid culture."); }
-        if (selected.Name.Length == 0) return Invalid(message: "Invalid culture.");
+        catch (CultureNotFoundException) { return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture); }
+        if (selected.Name.Length == 0) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture);
         var name = selected.Name;
         // Administrators can prepare inactive languages, unlike UI resource reads.
         if (await languages.FindAsync(l => l.Culture == name) is null)
-            return NotFound(message: "Unknown language.");
+            return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.UnknownLanguage);
 
         var hierarchy = options.Value.Resources.GetHierarchy(resource);
         var baseline = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);

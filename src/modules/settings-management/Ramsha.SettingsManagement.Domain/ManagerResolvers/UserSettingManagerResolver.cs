@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using Ramsha.Security.Users;
 
 namespace Ramsha.SettingsManagement.Domain;
@@ -10,7 +11,7 @@ public class UserSettingManagerResolver(ISettingManagerStore store, ICurrentUser
     {
         var key = string.IsNullOrWhiteSpace(providerKey) ? currentUser.Id : providerKey;
         if (string.IsNullOrWhiteSpace(key))
-            throw new RamshaErrorException((RamshaResultStatus)400, "A user identifier is required.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AUserIdentifierIsRequired);
         return key;
     }
 }

@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using System.Security.Claims;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
@@ -15,7 +16,7 @@ public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> glo
     public virtual async Task GrantGlobalAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.ManageGlobal, cancellationToken);
-        if (userId == Guid.Empty || !await users.ExistsAsync(userId, cancellationToken)) throw Missing("User");
+        if (userId == Guid.Empty || !await users.ExistsAsync(userId, cancellationToken)) throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.UserWasNotFound);
         await Mutate(async () =>
         {
             if (!await global.AnyAsync(x => x.UserId == userId, cancellationToken)) await global.AddAsync(new(userId), cancellationToken: cancellationToken);
@@ -35,15 +36,15 @@ public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> glo
     public virtual async Task SetCompanyAccessAsync(Guid userId, Guid companyId, SetCompanyAccessRequest input, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
-        if (userId == Guid.Empty || !await users.ExistsAsync(userId, cancellationToken)) throw Missing("User");
-        if (!Enum.IsDefined(input.BranchAccessMode)) throw Invalid("Invalid branch access mode.");
+        if (userId == Guid.Empty || !await users.ExistsAsync(userId, cancellationToken)) throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.UserWasNotFound);
+        if (!Enum.IsDefined(input.BranchAccessMode)) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidBranchAccessMode);
         var ids = (input.BranchIds ?? []).Distinct().ToArray();
-        if (ids.Length > 1000 || ids.Contains(Guid.Empty) || input.BranchAccessMode == BranchAccessMode.AllBranches && ids.Length > 0) throw Invalid("Invalid branch selection.");
+        if (ids.Length > 1000 || ids.Contains(Guid.Empty) || input.BranchAccessMode == BranchAccessMode.AllBranches && ids.Length > 0) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidBranchSelection);
         await Mutate(async () =>
         {
-            if (await access.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true }) throw Missing("Active company");
+            if (await access.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true }) throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.ActiveCompanyWasNotFound);
             foreach (var id in ids)
-                if (await access.GetBranchAsync(companyId, id, cancellationToken) is not { IsActive: true }) throw Invalid("Branch is inactive or belongs to another company.");
+                if (await access.GetBranchAsync(companyId, id, cancellationToken) is not { IsActive: true }) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.BranchIsInactiveOrBelongsToAnotherCompany);
             var membership = await memberships.FindAsync(x => x.UserId == userId && x.CompanyId == companyId, cancellationToken: cancellationToken);
             if (membership is null) await memberships.AddAsync(new(userId, companyId, input.BranchAccessMode), cancellationToken: cancellationToken);
             else membership.ChangeBranchAccessMode(input.BranchAccessMode);
@@ -67,7 +68,7 @@ public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> glo
     {
         if (principal.Principal?.Identities.Any(x => x.IsAuthenticated) != true ||
             !Guid.TryParse(principal.Principal.FindFirst(ClaimTypes.NameIdentifier)?.Value, out var id) || id == Guid.Empty)
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.AuthenticationIsRequired);
         return id;
     }
     public virtual Task<IReadOnlyList<OrganizationScopeCompanyInfo>> GetMyCompaniesAsync(CancellationToken cancellationToken = default)

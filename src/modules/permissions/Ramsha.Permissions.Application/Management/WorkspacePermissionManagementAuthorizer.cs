@@ -42,7 +42,7 @@ public sealed class WorkspacePermissionManagementAuthorizer(
             {
                 var capabilities = await EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
                 if (!capabilities.CanReadCatalog)
-                    throw Forbidden("You do not have permission to view the permission catalog.");
+                    throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToViewThePermissionCatalog);
                 return;
             }
             case PermissionManagementOperation.ReadAssignments:
@@ -55,7 +55,7 @@ cancellationToken
     );
                 return;
             default:
-                throw Forbidden("Unsupported permission management operation.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnsupportedPermissionManagementOperation);
         }
     }
     public async Task AuthorizeWriteAsync(
@@ -86,7 +86,7 @@ cancellationToken
     {
         var (actor, currentActorId) = await RequireAuthenticatedActiveActorAsync(cancellationToken);
         if (currentActorId != actorUserId)
-            throw new RamshaErrorException(RamshaResultStatus.Unauthenticated, "Authentication is required.");
+            throw new RamshaErrorException(RamshaResultStatus.Unauthenticated).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
         return actor;
     }
     public async Task<(ClaimsPrincipal Actor, Guid ActorUserId)> RequireAuthenticatedActiveActorAsync(
@@ -94,9 +94,9 @@ cancellationToken
     {
         var actor = principalAccessor.Principal ?? new ClaimsPrincipal();
         if (!PrincipalUserIdHelper.TryGetAuthenticatedUserId(actor, out var actorId))
-            throw new RamshaErrorException(RamshaResultStatus.Unauthenticated, "Authentication is required.");
+            throw new RamshaErrorException(RamshaResultStatus.Unauthenticated).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
         if (!await evaluationCache.IsActiveUserAsync(actorId, cancellationToken))
-            throw Forbidden("Your account is inactive or locked.");
+            throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YourAccountIsInactiveOrLocked);
         return (actor, actorId);
     }
     public async Task<bool> HasGlobalManagementAsync(
@@ -250,17 +250,17 @@ cancellationToken);
                 ? await evaluationCache.HasAllBranchesAccessAsync(actorId, companyId, cancellationToken)
                 : await evaluationCache.HasScopeAccessAsync(actorId, companyId, branchId, cancellationToken);
             if (!allowedMembership)
-                throw Forbidden("You do not have organization scope access to manage role assignments here.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHaveOrganizationScopeAccessToManageRole);
             var canAssign =
                 await HasScopedPermissionAsync(actor, actorId, companyId, branchId, options.Value.ManageRoleAssignmentsPermissionName,
 cancellationToken)
                 ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.ManagePermissionName,
 cancellationToken);
             if (!canAssign)
-                throw Forbidden("You do not have permission to manage scoped role assignments in this scope.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToManageScopedRoleAssignments);
         }
         if (isActivatingOrCreating && targetUserId == actorId)
-            throw Forbidden("You cannot assign or activate a role for your own account.");
+            throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouCannotAssignOrActivateARoleForYourOwn);
         // Prevent a delegated manager from bypassing the UC/UCB delegation ceiling by
         // assigning a role that carries permissions they do not effectively hold in this scope.
         if (isActivatingOrCreating && !hasManageGlobal)
@@ -290,9 +290,9 @@ cancellationToken);
         CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey))
-            throw Invalid("Provider name and provider key are required.");
+            throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ProviderNameAndProviderKeyAreRequired);
         if (!resolversManager.PermissionResolvers.Any(r => string.Equals(r.GetProviderName(), providerName, StringComparison.Ordinal)))
-            throw Invalid($"Unknown permission provider: {providerName}");
+            throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnknownPermissionProvider, providerName);
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
         var enablingNames = isUpdate && changes is not null
             ? changes.Where(c => c is not null && c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name))
@@ -305,23 +305,23 @@ cancellationToken);
             case PermissionProviderNames.User:
             {
                 if (!ScopedPermissionKey.TryParseUser(providerKey, out var targetUserId))
-                    throw Invalid("Invalid user provider key. Expected a valid non-empty user GUID.");
+                    throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidUserProviderKeyExpectedAValidNonEmptyUser);
                 var user = await userFinder.FindAsync(targetUserId, cancellationToken);
                 if (user is null)
-                    throw NotFound("Target user was not found.");
+                    throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.TargetUserWasNotFound);
                 if (isUpdate)
                 {
                     if (!hasManageGlobal)
-                        throw Forbidden("Global user (U) direct grants require global permission management authority.");
+                        throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.GlobalUserUDirectGrantsRequireGlobalPermissionManagementAuthority);
                     if (targetUserId == actorId && enablingNames.Length > 0)
-                        throw Forbidden("Self-escalation is not allowed: you cannot grant global permissions to yourself.");
+                        throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.SelfEscalationIsNotAllowedYouCannotGrantGlobalPermissions);
                     if (user.IsLockedOut && enablingNames.Length > 0)
-                        throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
+                        throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotAddNewGrantsToALockedUserExistingGrants);
                 }
                 else
                 {
                     if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actorId, cancellationToken))
-                        throw Forbidden("You do not have permission to read global user (U) grants.");
+                        throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToReadGlobalUserU);
                 }
                 return;
             }
@@ -331,13 +331,13 @@ cancellationToken);
                 // Preserve exact stored RoleName match (never change casing/normalization).
                 var role = await roleFinder.FindByNameAsync(providerKey, cancellationToken);
                 if (role is null || !string.Equals(role.Name, providerKey, StringComparison.Ordinal))
-                    throw NotFound($"Role '{providerKey}' was not found.");
+                    throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RoleWasNotFound, providerKey);
                 // Roles in the current ERP model are shared across companies; a screen
                 // company filter does not localize modifying R grants.
                 if (isUpdate)
                 {
                     if (!hasManageGlobal)
-                        throw Forbidden("Shared role (R) permission grants require global permission management authority.");
+                        throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.SharedRoleRPermissionGrantsRequireGlobalPermissionManagementAuthority);
                     if (enablingNames.Length > 0)
                     {
                         var actorHoldsRole = await userFinder.HasRoleAsync(
@@ -355,7 +355,7 @@ cancellationToken);
                             foreach (var name in enablingNames)
                             {
                                 if (!await permissionChecker.IsAssignedAsync(actor, name))
-                                    throw Forbidden($"Cannot grant '{name}' to a role currently assigned to your own account without holding it globally.")
+                                    throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotGrantToARoleCurrentlyAssignedToYourOwn, name)
     ;
                             }
                         }
@@ -364,7 +364,7 @@ cancellationToken);
                 else
                 {
                     if (!hasManageGlobal && !await HasDirectGlobalReadAsync(actorId, cancellationToken))
-                        throw Forbidden("You do not have permission to read shared role (R) grants.");
+                        throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToReadSharedRoleR);
                 }
                 return;
             }
@@ -374,34 +374,34 @@ cancellationToken);
                 string roleName; Guid companyId; Guid? branchId = null;
                 if (providerName == PermissionProviderNames.RoleCompany)
                 {
-                    if (!ScopedPermissionKey.TryParseRoleCompany(providerKey, out roleName, out companyId)) throw Invalid("Invalid RC key.");
+                    if (!ScopedPermissionKey.TryParseRoleCompany(providerKey, out roleName, out companyId)) throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidRCKey);
                 }
                 else
                 {
-                    if (!ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out roleName, out companyId, out var branch)) throw Invalid("Invalid RCB key.");
+                    if (!ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out roleName, out companyId, out var branch)) throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidRCBKey);
                     branchId = branch;
                 }
-                var role = await roleFinder.FindByNameAsync(roleName, cancellationToken) ?? throw NotFound("Role was not found.");
-                if (await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true }) throw NotFound("Company is inactive or missing.");
-                if (branchId.HasValue && await orgAccessValidator.GetBranchAsync(companyId, branchId.Value, cancellationToken) is not { IsActive: true }) throw NotFound("Invalid branch ownership or inactive branch.");
+                var role = await roleFinder.FindByNameAsync(roleName, cancellationToken) ?? throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.RoleWasNotFound2);
+                if (await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true }) throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CompanyIsInactiveOrMissing);
+                if (branchId.HasValue && await orgAccessValidator.GetBranchAsync(companyId, branchId.Value, cancellationToken) is not { IsActive: true }) throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidBranchOwnershipOrInactiveBranch);
                 if (!isUpdate)
                 {
-                    if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden("Cannot read this scope.");
+                    if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotReadThisScope);
                     return;
                 }
-                if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden("Cannot manage this scope.");
+                if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotManageThisScope);
                 if (enablingNames.Length == 0) return;
                 var actorRoles = branchId.HasValue
                     ? await roleAssignments.FindBranchRoleIdsAsync(actorId, companyId, branchId.Value, cancellationToken)
                     : await roleAssignments.FindCompanyRoleIdsAsync(actorId, companyId, cancellationToken);
-                if (actorRoles.Contains(role.Id)) throw Forbidden("Cannot add permissions to your own scoped role access.");
+                if (actorRoles.Contains(role.Id)) throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotAddPermissionsToYourOwnScopedRoleAccess);
                 if (!hasManageGlobal) await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, enablingNames, cancellationToken);
                 return;
             }
             case PermissionProviderNames.UserCompany:
             {
                 if (!ScopedPermissionKey.TryParseUserCompany(providerKey, out var targetUserId, out var companyId))
-                    throw Invalid("Invalid UC provider key format. Resolve the target through the server.");
+                    throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidUCProviderKeyFormatResolveTheTargetThroughThe);
                 await AuthorizeScopedTargetAsync(actor, actorId, targetUserId, companyId, null,
                     isUpdate, enablingNames, hasManageGlobal, cancellationToken);
                 return;
@@ -409,7 +409,7 @@ cancellationToken);
             case PermissionProviderNames.UserCompanyBranch:
             {
                 if (!ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var targetUserId, out var companyId, out var branchId))
-                    throw Invalid("Invalid UCB provider key format. Resolve the target through the server.");
+                    throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidUCBProviderKeyFormatResolveTheTargetThroughThe);
                 await AuthorizeScopedTargetAsync(actor, actorId, targetUserId, companyId, branchId,
                     isUpdate, enablingNames, hasManageGlobal, cancellationToken);
                 return;
@@ -417,7 +417,7 @@ cancellationToken);
             default:
                 // Any future custom provider requires explicit global management authority until scoped rules are added.
                 if (!hasManageGlobal)
-                    throw Forbidden($"Managing provider '{providerName}' requires global permission management authority.");
+                    throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ManagingProviderRequiresGlobalPermissionManagementAuthority, providerName);
                 return;
         }
     }
@@ -426,33 +426,33 @@ cancellationToken);
         bool isUpdate, IReadOnlyCollection<string> enablingNames, bool hasManageGlobal, CancellationToken cancellationToken)
     {
         var user = await userFinder.FindAsync(targetUserId, cancellationToken)
-            ?? throw NotFound("Target user was not found.");
+            ?? throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.TargetUserWasNotFound);
         var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
         if (company is null || !company.IsActive)
-            throw NotFound("Target company was not found or is inactive.");
+            throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.TargetCompanyWasNotFoundOrIsInactive);
         if (branchId.HasValue)
         {
             var branch = await orgAccessValidator.GetBranchAsync(companyId, branchId.Value, cancellationToken);
             if (branch is null || !branch.IsActive)
-                throw NotFound("Target branch was not found, is inactive, or does not belong to the specified company.");
+                throw NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.TargetBranchWasNotFoundIsInactiveOrDoesNot);
         }
         if (!isUpdate)
         {
             if (!await CanReadScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
-                throw Forbidden("You do not have permission to read grants in this scope.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToReadGrantsInThis);
             return;
         }
         // Branchless management still requires AllBranches, not mere company membership.
         if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken))
-            throw Forbidden("You do not have permission management access in this scope.");
+            throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionManagementAccessInThisScope);
         // Revoking stale grants does not require a currently active target membership.
         if (enablingNames.Count == 0) return;
         if (user.IsLockedOut)
-            throw Invalid("Cannot add new grants to a locked user. Existing grants may still be revoked.");
+            throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotAddNewGrantsToALockedUserExistingGrants);
         if (!await evaluationCache.HasScopeAccessAsync(targetUserId, companyId, branchId, cancellationToken))
-            throw Invalid("Target user does not have access to this scope. Existing grants may still be revoked.");
+            throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.TargetUserDoesNotHaveAccessToThisScopeExisting);
         if (targetUserId == actorId)
-            throw Forbidden("Self-escalation is not allowed: you cannot grant scoped permissions to yourself.");
+            throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.SelfEscalationIsNotAllowedYouCannotGrantScopedPermissions);
         if (!hasManageGlobal)
             await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, enablingNames, cancellationToken);
     }
@@ -490,7 +490,7 @@ cancellationToken);
         foreach (var permission in permissionNames)
         {
             if (permission == options.Value.ManageGlobalPermissionName || options.Value.GlobalOnlyPermissions.Contains(permission))
-                throw Forbidden($"Permission '{permission}' can only be delegated by a global permission administrator.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionCanOnlyBeDelegatedByAGlobalPermissionAdministrator, permission);
         }
         using var _ = currentOrganization.Change(companyId, branchId);
         await PreloadActorTargetsInScopeAsync(actor, actorId, companyId, branchId, cancellationToken);
@@ -499,7 +499,7 @@ cancellationToken);
             cancellationToken.ThrowIfCancellationRequested();
 
             if (!await permissionChecker.IsAssignedAsync(actor, permission))
-                throw Forbidden($"Delegation limit exceeded: you cannot grant '{permission}' because you do not hold it in this target scope.");
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.DelegationLimitExceededYouCannotGrantBecauseYouDoNot, permission);
         }
     }
     private async Task PreloadActorTargetsInScopeAsync(
@@ -523,10 +523,10 @@ branchId.Value)));
             targets.Add((PermissionProviderNames.Role, roleName));
         await batchPreloader.PreloadAsync(targets, cancellationToken);
     }
-    private static RamshaErrorException Forbidden(string message)
+    private static RamshaErrorException Forbidden(string? message = null)
         => new(RamshaResultStatus.Forbidden, message);
-    private static RamshaErrorException Invalid(string message)
+    private static RamshaErrorException Invalid(string? message = null)
         => new(RamshaResultStatus.Invalid, message);
-    private static RamshaErrorException NotFound(string message)
+    private static RamshaErrorException NotFound(string? message = null)
         => new(RamshaResultStatus.NotFound, message);
 }

@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authorization;
 using Ramsha.Permissions.Contracts;
@@ -13,8 +14,8 @@ public sealed class PermissionManagementAuthorizer(IPrincipalAccessor principal,
         cancellationToken.ThrowIfCancellationRequested();
         var user = principal.Principal ?? new ClaimsPrincipal();
         if (!user.Identities.Any(i => i.IsAuthenticated))
-            throw new RamshaErrorException((RamshaResultStatus)401, "Authentication is required.");
+            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
         if (!(await authorization.AuthorizeAsync(user, resource, PermissionManagementPolicies.Manage)).Succeeded)
-            throw new RamshaErrorException((RamshaResultStatus)403, "Permission management is not allowed for this target.");
+            throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionManagementIsNotAllowedForThisTarget);
     }
 }

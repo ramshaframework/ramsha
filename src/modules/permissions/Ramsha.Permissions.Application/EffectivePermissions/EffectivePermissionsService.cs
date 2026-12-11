@@ -40,23 +40,23 @@ public sealed class EffectivePermissionsService(
     {
         var principal = principalAccessor.Principal;
         if (!PrincipalUserIdHelper.TryGetAuthenticatedUserId(principal, out var userId))
-            return Unauthenticated(message: "Authentication is required.");
+            return Unauthenticated().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
         if (!await evaluationCache.IsActiveUserAsync(userId, cancellationToken))
-            return Forbidden(message: "Account is inactive or locked.");
+            return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AccountIsInactiveOrLocked);
         var companyId = request?.CompanyId;
         var branchId = request?.BranchId;
 
         if (branchId.HasValue && !companyId.HasValue)
-            return Invalid(message: "A company must be specified when requesting branch-scoped effective permissions.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective);
         if (companyId == Guid.Empty || branchId == Guid.Empty)
-            return Invalid(message: "Invalid organization identifier.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationIdentifier);
         if (companyId.HasValue)
         {
             var hasAccess = branchId.HasValue
                 ? await evaluationCache.HasScopeAccessAsync(userId, companyId.Value, branchId, cancellationToken)
                 : await evaluationCache.HasAllBranchesAccessAsync(userId, companyId.Value, cancellationToken);
             if (!hasAccess)
-                return Forbidden(message: "You do not have access to the requested company or branch.");
+                return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHaveAccessToTheRequestedCompanyOr);
         }
         // Collect all registered permission definitions without requiring admin catalog permissions.
         var allDefinitions = await definitionManager.GetPermissionsAsync();

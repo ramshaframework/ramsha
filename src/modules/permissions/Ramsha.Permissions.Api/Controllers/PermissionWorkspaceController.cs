@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using Ramsha.Permissions.Contracts;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -43,7 +44,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         var (headerCompanyId, headerBranchId, invalidHeader) = ReadScopeHeaders();
         if (invalidHeader)
-            return BadRequest(new { error = "Invalid organization scope header." });
+            return BadRequest(new { error = HttpContext.RequestServices.GetRequiredService<IRamshaErrorLocalizer>().Localize(RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader)).Message });
         var result = await effectivePermissionsService.GetForCurrentUserAsync(
             NormalizeScope(request, headerCompanyId, headerBranchId),
             cancellationToken);
@@ -58,7 +59,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         var (headerCompanyId, headerBranchId, invalidHeader) = ReadScopeHeaders();
         if (invalidHeader)
-            return BadRequest(new { error = "Invalid organization scope header." });
+            return BadRequest(new { error = HttpContext.RequestServices.GetRequiredService<IRamshaErrorLocalizer>().Localize(RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader)).Message });
         var request = companyId.HasValue || branchId.HasValue
             ? new EffectivePermissionsRequest { CompanyId = companyId, BranchId = branchId }
             : null;

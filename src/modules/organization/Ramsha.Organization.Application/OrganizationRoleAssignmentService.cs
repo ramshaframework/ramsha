@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Domain;
@@ -13,7 +14,7 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
     private static OrganizationRoleAssignmentDto Dto(RoleBranchAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
     private async Task<OrganizationRoleAssignmentDto> Find(Guid id, CancellationToken ct)
         => await companies.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } company ? Dto(company)
-            : await branches.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } branch ? Dto(branch) : throw Missing("Role assignment");
+            : await branches.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } branch ? Dto(branch) : throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleAssignmentWasNotFound);
     public virtual async Task<IReadOnlyList<OrganizationRoleAssignmentDto>> GetAsync(Guid userId, Guid companyId, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.RoleAssignments.Default, cancellationToken, companyId, branchId);
@@ -33,14 +34,14 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             if (input.BranchId is { } branchId)
             {
                 if (await branches.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId && x.BranchId == branchId, cancellationToken))
-                    throw Conflict("Role branch assignment already exists.");
+                    throw Conflict().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleBranchAssignmentAlreadyExists);
                 var row = new RoleBranchAssignment(input.UserId, input.RoleId, input.CompanyId, branchId, input.ExpiresAtUtc);
                 await branches.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
             }
             else
             {
                 if (await companies.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId, cancellationToken))
-                    throw Conflict("Role company assignment already exists.");
+                    throw Conflict().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleCompanyAssignmentAlreadyExists);
                 var row = new RoleCompanyAssignment(input.UserId, input.RoleId, input.CompanyId, input.ExpiresAtUtc);
                 await companies.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
             }
@@ -59,12 +60,12 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             OrganizationRoleAssignmentDto dto;
             if (target.BranchId.HasValue)
             {
-                var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
+                var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleAssignmentWasNotFound);
                 row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
             }
             else
             {
-                var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
+                var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleAssignmentWasNotFound);
                 row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
             }
             Notify("RoleAccess.Update", dto); return dto;
@@ -96,10 +97,10 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
     }
     private async Task ValidateTarget(Guid userId, Guid roleId, Guid companyId, Guid? branchId, DateTimeOffset? expiresAtUtc, CancellationToken ct)
     {
-        if (companyId == Guid.Empty || branchId == Guid.Empty || await users.FindAsync(userId, ct) is not { IsLockedOut: false }) throw Invalid("Invalid or locked target user.");
-        if (await roles.FindAsync(roleId, ct) is null) throw Missing("Role");
+        if (companyId == Guid.Empty || branchId == Guid.Empty || await users.FindAsync(userId, ct) is not { IsLockedOut: false }) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidOrLockedTargetUser);
+        if (await roles.FindAsync(roleId, ct) is null) throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleWasNotFound);
         if (branchId.HasValue ? !await access.HasScopeAccessAsync(userId, companyId, branchId, ct) : !await access.HasAllBranchesAccessAsync(userId, companyId, ct))
-            throw Invalid("Target user does not have access to this organization scope.");
-        if (expiresAtUtc.HasValue && expiresAtUtc <= DateTimeOffset.UtcNow) throw Invalid("Expiration must be in the future.");
+            throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.TargetUserDoesNotHaveAccessToThisOrganizationScope);
+        if (expiresAtUtc.HasValue && expiresAtUtc <= DateTimeOffset.UtcNow) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.ExpirationMustBeInTheFuture);
     }
 }
