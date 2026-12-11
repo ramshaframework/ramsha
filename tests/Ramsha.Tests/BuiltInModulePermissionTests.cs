@@ -127,4 +127,57 @@ public sealed class BuiltInModulePermissionTests
         Assert.Equal(HttpStatusCode.OK, (await client.PutAsync(write, null)).StatusCode);
         Assert.Equal(HttpStatusCode.Forbidden, (await client.GetAsync("/api/translations/resources")).StatusCode);
     }
+    [Fact]
+    public async Task Settings_authorizes_exact_operation_permissions_and_preserves_own_user_self_service()
+    {
+        var builder = Builder();
+        var grants = new HashSet<string>(StringComparer.Ordinal);
+        var store = new Mock<IPermissionStore>();
+        store.Setup(s => s.IsAssignedAsync(It.IsAny<string>(), "U", "manager"))
+            .ReturnsAsync((string name, string _, string _) => grants.Contains(name));
+        builder.Services.AddSingleton(store.Object);
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var actor = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity(
+            [new System.Security.Claims.Claim(System.Security.Claims.ClaimTypes.NameIdentifier, "manager")], "test"));
+        var principal = new Mock<Ramsha.Security.Claims.IPrincipalAccessor>(); principal.SetupGet(p => p.Principal).Returns(actor);
+        var user = new Mock<Ramsha.Security.Users.ICurrentUser>(); user.SetupGet(u => u.Id).Returns("manager");
+        var authorizer = new Ramsha.SettingsManagement.Application.SettingManagementAuthorizer(principal.Object, user.Object,
+            scope.ServiceProvider.GetRequiredService<IAuthorizationService>());
+        foreach (var (operation, permission) in new[] { (SettingManagementOperation.Read, SettingsManagementPermissions.Default),
+            (SettingManagementOperation.Write, SettingsManagementPermissions.Update), (SettingManagementOperation.Reset, SettingsManagementPermissions.Reset) })
+        {
+            grants.Clear();
+            Assert.Equal(403, (int)(await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(operation, "G", "")))).Status);
+            grants.Add(permission);
+            Assert.True((await authorizer.AuthorizeAsync(new(operation, "G", ""))).IsPrivileged);
+            grants.Clear();
+            Assert.False((await authorizer.AuthorizeAsync(new(operation, "U", "manager", "Theme", IsUserEditable: true))).IsPrivileged);
+            Assert.Equal(403, (int)(await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(operation, "U", "other", "Theme", IsUserEditable: true)))).Status);
+            Assert.Equal(403, (int)(await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(operation, "U", "manager", "Secret", IsSecret: true, IsUserEditable: true)))).Status);
+        }
+    }
+
+    [Fact]
+    public async Task Permission_endpoint_gate_passes_exact_target_and_changes_to_the_single_authorizer()
+    {
+        var expected = new PermissionManagementResource(PermissionManagementOperation.UpdateAssignments, "UC", "target-company", [new("sales:read", true)]);
+        var authorizer = new Mock<IPermissionManagementAuthorizer>(MockBehavior.Strict);
+        authorizer.Setup(a => a.AuthorizeAsync(It.Is<PermissionManagementResource>(r => r.Operation == expected.Operation
+            && r.ProviderName == expected.ProviderName && r.ProviderKey == expected.ProviderKey && r.Changes!.SequenceEqual(expected.Changes!)),
+            It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
+        using var services = new ServiceCollection().AddSingleton(authorizer.Object).BuildServiceProvider();
+        var http = new Microsoft.AspNetCore.Http.DefaultHttpContext { RequestServices = services,
+            User = new System.Security.Claims.ClaimsPrincipal(new System.Security.Claims.ClaimsIdentity([], "test")) };
+        http.Request.Method = "PUT";
+        var action = new ActionContext(http, new Microsoft.AspNetCore.Routing.RouteData(), new Microsoft.AspNetCore.Mvc.Abstractions.ActionDescriptor());
+        var arguments = new Dictionary<string, object?> { ["request"] = new UpdatePermissionsRequest("UC", "target-company", [new("sales:read", true)]) };
+        var context = new Microsoft.AspNetCore.Mvc.Filters.ActionExecutingContext(action, [], arguments, new object());
+        var reachedAction = false;
+        await new PermissionManagementAuthorizeAttribute(PermissionManagementOperation.UpdateAssignments).OnActionExecutionAsync(context, () =>
+        {
+            reachedAction = true;
+            return Task.FromResult(new Microsoft.AspNetCore.Mvc.Filters.ActionExecutedContext(action, [], context.Controller));
+        });
+        Assert.True(reachedAction); authorizer.VerifyAll();
+    }
 }
