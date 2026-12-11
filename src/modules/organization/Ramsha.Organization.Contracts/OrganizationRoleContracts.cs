@@ -18,7 +18,7 @@ public interface IOrganizationRoleAssignmentPolicy
     Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto assignment, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Live Organization-owned role links. Callers must authorize the user/scope first.</summary>
+/// <summary>Separate live company/branch user-role memberships. Callers authorize the user and scope first.</summary>
 public interface IOrganizationRoleAssignmentReader
 {
     Task<IReadOnlyList<Guid>> FindCompanyRoleIdsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default);

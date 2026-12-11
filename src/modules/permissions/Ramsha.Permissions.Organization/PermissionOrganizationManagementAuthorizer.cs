@@ -42,6 +42,6 @@ public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthoriz
     public async Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto row, CancellationToken cancellationToken = default)
     {
         preloader.Clear(); evaluation.Clear();
-        await audit.RecordAsync(new(operation, "R", null, row.UserId, row.RoleId, null, row.CompanyId, row.BranchId, row, true), cancellationToken);
+        await audit.RecordAsync(new(operation, row.BranchId.HasValue ? "RCB" : "RC", null, row.UserId, row.RoleId, null, row.CompanyId, row.BranchId, row, true), cancellationToken);
     }
 }

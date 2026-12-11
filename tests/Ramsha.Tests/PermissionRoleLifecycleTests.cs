@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using System.Security.Claims;
 using Ramsha.Authorization;
 using Ramsha.Security.Claims;
@@ -135,6 +136,140 @@ public class PermissionRoleLifecycleTests
         Assert.All(definitions, definition => Assert.Equal(definition.Providers.Count, definition.Providers.Distinct(StringComparer.Ordinal).Count()));
     }
 
+    [Fact]
+    public async Task Same_role_can_be_company_access_for_one_user_and_branch_access_for_another_without_cross_provider_fallback()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var role = new RamshaIdentityRole(Guid.NewGuid(), "Accountant");
+        Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
+        var alice = CreateActor(); var bob = new RamshaIdentityUser(Guid.NewGuid(), "Bob")
+            { Email = "bob@example.test", PasswordHash = "test-hash", SecurityStamp = "test-stamp", NormalizedUserName = "BOB" };
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddRangeAsync([alice, bob]);
+        var a = new Company("A", "A"); var b = new Company("B", "B");
+        var a1 = new Branch(a.Id, "A1", "A1"); var a2 = new Branch(a.Id, "A2", "A2"); var b1 = new Branch(b.Id, "B1", "B1");
+        await services.GetRequiredService<IRepository<Company>>().AddRangeAsync([a, b]);
+        await services.GetRequiredService<IRepository<Branch>>().AddRangeAsync([a1, a2, b1]);
+        await services.GetRequiredService<IRepository<UserCompanyAccess>>().AddRangeAsync([
+            new(alice.Id, a.Id, BranchAccessMode.AllBranches), new(alice.Id, b.Id, BranchAccessMode.AllBranches),
+            new(bob.Id, a.Id, BranchAccessMode.AllBranches), new(bob.Id, b.Id, BranchAccessMode.AllBranches)]);
+        var companyAccess = new RoleCompanyAccess(alice.Id, role.Id, a.Id);
+        var branchAccess = new RoleBranchAccess(bob.Id, role.Id, b.Id, b1.Id);
+        await services.GetRequiredService<IRepository<RoleCompanyAccess>>().AddAsync(companyAccess);
+        await services.GetRequiredService<IRepository<RoleBranchAccess>>().AddAsync(branchAccess);
+        await database.Work.Current!.SaveChangesAsync();
+        var grants = services.GetRequiredService<IPermissionManager>();
+        Assert.True((await grants.AssignAsync("test:company", "RC", ScopedPermissionKey.BuildRoleCompany(role.Name, a.Id))).Succeeded);
+        Assert.True((await grants.AssignAsync("test:scoped", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, b.Id, b1.Id))).Succeeded);
+        // Same role name, wrong grant family or membership source must not leak.
+        await grants.AssignAsync("test:read", "R", role.Name);
+        await grants.AssignAsync("test:read", "RC", ScopedPermissionKey.BuildRoleCompany(role.Name, b.Id));
+        var checker = services.GetRequiredService<IPermissionChecker>(); var current = services.GetRequiredService<ICurrentOrganization>();
+        foreach (var (user, company, branch, companyPermission, branchPermission) in new (Guid, Guid, Guid?, bool, bool)[] {
+            (alice.Id, a.Id, null, true, false), (alice.Id, a.Id, a1.Id, true, false), (alice.Id, a.Id, a2.Id, true, false),
+            (alice.Id, b.Id, b1.Id, false, false), (bob.Id, a.Id, a1.Id, false, false), (bob.Id, b.Id, b1.Id, false, true),
+            (bob.Id, b.Id, null, false, false) })
+        {
+            var actor = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, user.ToString("D"))], "test"));
+            using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(actor);
+            using var scope = current.Change(company, branch);
+            Assert.Equal(companyPermission, await checker.IsAssignedAsync(actor, "test:company"));
+            Assert.Equal(branchPermission, await checker.IsAssignedAsync(actor, "test:scoped"));
+            Assert.False(await checker.IsAssignedAsync(actor, "test:read"));
+            var snapshot = await services.GetRequiredService<IEffectivePermissionsService>().GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch });
+            Assert.True(snapshot.Succeeded); Assert.NotNull(snapshot.Value);
+            Assert.Equal(companyPermission, snapshot.Value.GrantedPermissions.Contains("test:company"));
+            Assert.Equal(branchPermission, snapshot.Value.GrantedPermissions.Contains("test:scoped"));
+        }
+        companyAccess.Update(false, null); branchAccess.Update(true, DateTimeOffset.UtcNow.AddDays(-1));
+        await database.Work.Current!.SaveChangesAsync(); services.GetRequiredService<IPermissionEvaluationCacheInvalidator>().Clear();
+        using (current.Change(a.Id, a1.Id)) Assert.False(await checker.IsAssignedAsync(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, alice.Id.ToString("D"))], "test")), "test:company"));
+        using (current.Change(b.Id, b1.Id)) Assert.False(await checker.IsAssignedAsync(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, bob.Id.ToString("D"))], "test")), "test:scoped"));
+    }
+
+    [Fact]
+    public async Task Role_lifecycle_maintains_R_RC_RCB_keys_and_both_access_tables_transactionally()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Before");
+         Assert.True((await roles.CreateAsync(role)).Succeeded);
+        var company = new Company("A", "A"); var branch = new Branch(company.Id, "A1", "A1");
+        await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
+        await services.GetRequiredService<IRepository<Branch>>().AddAsync(branch);
+        await services.GetRequiredService<IRepository<RoleCompanyAccess>>().AddAsync(new(Guid.NewGuid(), role.Id, company.Id));
+        await services.GetRequiredService<IRepository<RoleBranchAccess>>().AddAsync(new(Guid.NewGuid(), role.Id, company.Id, branch.Id));
+        await database.Work.Current!.SaveChangesAsync();
+        var grants = services.GetRequiredService<IPermissionManager>();
+        await grants.AssignAsync("test:read", "R", "Before");
+        await grants.AssignAsync("test:company", "RC", ScopedPermissionKey.BuildRoleCompany("Before", company.Id));
+        await grants.AssignAsync("test:scoped", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Before", company.Id, branch.Id));
+        var tracked = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(tracked); tracked.Name = "After";
+        Assert.True((await roles.UpdateAsync(tracked)).Succeeded);
+        var rows = await services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
+        Assert.Contains(rows, x => x.ProviderName == "R" && x.ProviderKey == "After");
+        Assert.Contains(rows, x => x.ProviderName == "RC" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompany("After", company.Id));
+        Assert.Contains(rows, x => x.ProviderName == "RCB" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompanyBranch("After", company.Id, branch.Id));
+        using (var parent = database.Work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true))
+        {
+            var deleting = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(deleting);
+            Assert.True((await roles.DeleteAsync(deleting)).Succeeded); await parent.RollbackAsync();
+        }
+        Assert.Equal(3, await services.GetRequiredService<IPermissionRepository>().CountAsync());
+        Assert.Single(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
+        Assert.Single(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
+        var loaded = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(loaded);
+        Assert.True((await roles.DeleteAsync(loaded)).Succeeded);
+        Assert.Empty(await services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync());
+        Assert.Empty(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
+        Assert.Empty(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
+    }
+
+    [Fact]
+    public async Task Role_access_management_and_permission_target_resolution_use_the_two_tables_and_exact_grant_families()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var role = new RamshaIdentityRole(Guid.NewGuid(), "ScopedAccountant");
+        Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
+        var actor = CreateActor(); var target = new RamshaIdentityUser(Guid.NewGuid(), "Target")
+            { Email = "target@example.test", NormalizedUserName = "TARGET", PasswordHash = "test-hash", SecurityStamp = "test-stamp" };
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddRangeAsync([actor, target]);
+        var company = new Company("A", "A"); var branch = new Branch(company.Id, "A1", "A1");
+        await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
+        await services.GetRequiredService<IRepository<Branch>>().AddAsync(branch);
+        await services.GetRequiredService<IRepository<UserCompanyAccess>>().AddAsync(new(target.Id, company.Id, BranchAccessMode.AllBranches));
+        await database.Work.Current!.SaveChangesAsync();
+        await services.GetRequiredService<IPermissionManager>().AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", actor.Id.ToString("D"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString("D"))], "test")));
+        var resolver = services.GetRequiredService<IPermissionTargetResolverService>();
+        var companyTarget = await resolver.ResolveAsync(new() { ProviderName = "RC", RoleId = role.Id, CompanyId = company.Id });
+        var branchTarget = await resolver.ResolveAsync(new() { ProviderName = "RCB", RoleId = role.Id, CompanyId = company.Id, BranchId = branch.Id });
+        Assert.True(companyTarget.Succeeded); Assert.NotNull(companyTarget.Value);
+        Assert.True(branchTarget.Succeeded); Assert.NotNull(branchTarget.Value);
+        Assert.Equal(ScopedPermissionKey.BuildRoleCompany(role.Name, company.Id), companyTarget.Value.ProviderKey);
+        Assert.Equal(ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, company.Id, branch.Id), branchTarget.Value.ProviderKey);
+        var permissions = services.GetRequiredService<IPermissionsService>();
+        Assert.True((await permissions.AssignAsync("test:company", "RC", companyTarget.Value.ProviderKey)).Succeeded);
+        Assert.True((await permissions.AssignAsync("test:scoped", "RCB", branchTarget.Value.ProviderKey)).Succeeded);
+        await Assert.ThrowsAsync<RamshaErrorException>(() => permissions.AssignAsync("test:userOnly", "RC", companyTarget.Value.ProviderKey));
+        var access = services.GetRequiredService<IOrganizationRoleAssignmentService>();
+        var companyAccess = await access.CreateAsync(new(target.Id, role.Id, company.Id));
+        var branchAccess = await access.CreateAsync(new(target.Id, role.Id, company.Id, branch.Id));
+        Assert.Single(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
+        Assert.Single(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
+        Assert.Single(await access.GetAsync(target.Id, company.Id)); Assert.Single(await access.GetAsync(target.Id, company.Id, branch.Id));
+        await Assert.ThrowsAsync<RamshaErrorException>(() => access.CreateAsync(new(target.Id, role.Id, company.Id)));
+        await access.UpdateAsync(companyAccess.Id, new(false, null));
+        Assert.False((await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync()).Single().IsActive);
+        await access.DeleteAsync(companyAccess.Id); await access.DeleteAsync(branchAccess.Id);
+        Assert.Empty(await services.GetRequiredService<IRepository<RoleCompanyAccess>>().ReadOnlyListAsync());
+        Assert.Empty(await services.GetRequiredService<IRepository<RoleBranchAccess>>().ReadOnlyListAsync());
+        var audit = await services.GetRequiredService<IPermissionAuditRepository>().ReadOnlyListAsync();
+        Assert.Contains(audit, row => row.ProviderName == "RC" && row.CompanyId == company.Id);
+        Assert.Contains(audit, row => row.ProviderName == "RCB" && row.CompanyId == company.Id && row.BranchId == branch.Id);
+    }
+
     private static RamshaIdentityUser CreateActor() => new(Guid.NewGuid(), "Actor")
     {
         Email = "actor@example.test", NormalizedUserName = "ACTOR",
@@ -145,6 +280,7 @@ public class PermissionRoleLifecycleTests
     {
         public void Define(IPermissionDefinitionContext context) => context.Group("additiveRoles", group =>
         {
+            group.Permission("test:company").WithProviders(["RC"]);
             group.Permission("test:scoped").WithProviders(["RCB"]);
             group.Permission("test:userOnly").WithProviders(["U"]);
         });

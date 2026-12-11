@@ -1,7 +1,6 @@
 namespace Ramsha.Permissions.Shared;
 /// <summary>
-/// Canonical uppercase permission provider names used across Ramsha (U, R) and
-/// ERP-scoped direct grants (UC, UCB).
+/// Canonical uppercase permission providers: global U/R, company UC/RC and exact-branch UCB/RCB.
 /// </summary>
 public static class PermissionProviderNames
 {
