@@ -8,6 +8,7 @@ using Ramsha.Permissions.Shared;
 namespace Ramsha.Permissions.Api;
 
 [Authorize]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class PermissionsController(IPermissionsService permissionsService) : RamshaApiController
 {
     [PermissionManagementAuthorize(PermissionManagementOperation.UpdateAssignments)]

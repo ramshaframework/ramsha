@@ -1,3 +1,4 @@
+using Ramsha.AspNetCore;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Filters;
@@ -32,7 +33,16 @@ public sealed class PermissionManagementAuthorizeAttribute(PermissionManagementO
         if (changes is null && Operation == PermissionManagementOperation.UpdateAssignments
             && Arg("permissionName") is string name)
             changes = [new(name, !HttpMethods.IsDelete(context.HttpContext.Request.Method))];
-        await authorizer.AuthorizeAsync(new(Operation, providerName, providerKey, changes), context.HttpContext.RequestAborted);
+        try
+        {
+            await authorizer.AuthorizeAsync(new(Operation, providerName, providerKey, changes), context.HttpContext.RequestAborted);
+        }
+        catch (RamshaErrorException error) when ((int)error.Status is >= 400 and < 500)
+        {
+            var result = error.ToResult().LocalizeForResponse(context.HttpContext);
+            context.Result = new ObjectResult(result) { StatusCode = result.GetHttpStatusCode() };
+            return;
+        }
         await next();
     }
 }

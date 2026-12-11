@@ -20,14 +20,16 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
 {
     private readonly TestServer _server;
     private readonly Mock<IPermissionsService> _service = new();
+    private readonly Mock<IPermissionManagementAuthorizer> _authorization = new();
 
     public PermissionUpdateEndpointTests()
     {
+        _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _service.Setup(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RamshaResults.Success());
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            services.AddSingleton(_service.Object);
+            services.AddSingleton(_service.Object).AddSingleton(_authorization.Object);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
             services.AddAuthorization();
             services.AddControllers().AddApplicationPart(typeof(PermissionsController).Assembly);
@@ -105,6 +107,17 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         Assert.Equal("role/a b", dto!.ProviderKey);
         _service.Verify(s => s.GetEditorAsync("R", "role/a b", It.IsAny<CancellationToken>()), Times.Once);
         _service.Verify(s => s.GetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Endpoint_rejects_denied_management_before_reaching_replaced_application_service()
+    {
+        _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
+        using var client = Client();
+        using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     private HttpClient Client()
