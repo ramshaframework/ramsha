@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Builder;
 using Ramsha.Identity;
 using Microsoft.AspNetCore.Authentication;
@@ -218,8 +219,8 @@ public sealed partial class SettingsTests
         first.Password.RequiredLength = 999;
         Assert.Equal(4, (await policies.GetAsync()).Password.RequiredLength);
         var json = typeof(RamshaIdentityResource).Assembly.GetManifestResourceNames();
-        Assert.Contains("Ramsha.Identity.Contracts.Resources.Identity.ar.json", json);
-        Assert.Contains("Ramsha.Identity.Contracts.Resources.Identity.en.json", json);
+        Assert.Contains("Ramsha.Identity.Shared.Resources.Identity.ar.json", json);
+        Assert.Contains("Ramsha.Identity.Shared.Resources.Identity.en.json", json);
     }
 
     [Fact]

@@ -1,6 +1,6 @@
 using Ramsha.Localization.Abstractions;
 
-namespace Ramsha.Organization.Contracts;
+namespace Ramsha.Organization.Shared;
 
 [ResourceName("RamshaOrganizationUi")]
 public class RamshaOrganizationUiResource;

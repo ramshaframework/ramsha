@@ -1,3 +1,4 @@
+using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Localization.Abstractions;

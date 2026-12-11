@@ -1,6 +1,6 @@
 using Ramsha.Localization.Abstractions;
 
-namespace Ramsha.Permissions.Contracts;
+namespace Ramsha.Permissions.Shared;
 
 [ResourceName("RamshaPermissions")]
 public class RamshaPermissionsResource;

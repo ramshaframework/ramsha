@@ -1,6 +1,6 @@
 using Ramsha.Localization.Abstractions;
 
-namespace Ramsha.Identity.Contracts;
+namespace Ramsha.Identity.Shared;
 
 [ResourceName("RamshaIdentity")]
 public class RamshaIdentityResource;

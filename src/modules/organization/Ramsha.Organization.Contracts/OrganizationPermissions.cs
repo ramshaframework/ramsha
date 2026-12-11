@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Ramsha.Authorization;
 using Ramsha.Localization.Abstractions;
 

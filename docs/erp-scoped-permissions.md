@@ -216,13 +216,14 @@ GlobalOrganizationAccessSeeder يستدعيانه بعد commit الفعلي؛ �
 ### 4.5 موارد الترجمة الجديدة في الفريمورك
 
 راجع [دليل موارد الوحدات](builtin-module-localization.md) المستند إلى نمط الـPDF المرفق.
-كل وحدة Identity/Translations/Organization/Permissions/SettingsManagement تملك في Contracts:
+كل وحدة Identity/Translations/Organization/Permissions/SettingsManagement تملك في Shared:
 - Ramsha…Resource يمتد من RamshaResource عبر Extend ويبقى server-only.
 - Ramsha…UiResource مستقل بلا آباء ومصنف ExposeToClient.
 
 فعّل AppIdentityResource بامتداد RamshaIdentityResource وAppIdentityUiResource بامتداد
 RamshaIdentityUiResource، وكرر النمط للوحدات الأخرى. سجّل ExposeToClient للـApp…Ui عند مالكه؛
-التصنيف لا يُورّث تلقائيًا. لا تجعل UI يرث المورد الخلفي أو AppResource الخلفي. استخدم أسماء
+التصنيف لا يُورّث تلقائيًا. الموارد وJSON والتسجيلات تكون في Shared، وContracts تعتمد عليها؛
+استخدم namespace Ramsha.…Shared لموارد الفريمورك. لا تجعل UI يرث المورد الخلفي أو AppResource الخلفي. استخدم أسماء
 موارد فريدة وEmbeddedResource prefixes المطابقة لمشروعك. أضف مفاتيح ERP فقط أو overrides
 مقصودة، ولا تنسخ كتالوج الفريمورك كاملًا ولا تنقل مفردات Department/dashboard إلى Ramsha.
 موارد IdentitySettings/Organization/PermissionsUi السابقة للفريمورك استُبدلت بالأسماء المذكورة

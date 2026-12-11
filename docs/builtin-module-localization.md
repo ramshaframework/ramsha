@@ -1,19 +1,19 @@
 # Built-in module resources and ERP extensions
 
-The built-in **Contracts** assemblies own two resources each, following the resource
+The built-in **Shared** assemblies own two resources each, following the resource
 composition pattern in the supplied ERP code export. Resource inheritance means
 `ResourceDefinition.Extend<T>()`; CLR inheritance alone does not register a parent.
 The public marker classes are not sealed, but no C# inheritance is required.
 
-| Owning Contracts module | Server resource / name | UI resource / name |
+| Owning Shared module | Server resource / name | UI resource / name |
 | --- | --- | --- |
-| IdentityContractsModule | RamshaIdentityResource / RamshaIdentity | RamshaIdentityUiResource / RamshaIdentityUi |
-| TranslationsContractsModule | RamshaTranslationsResource / RamshaTranslations | RamshaTranslationsUiResource / RamshaTranslationsUi |
-| OrganizationContractsModule | RamshaOrganizationResource / RamshaOrganization | RamshaOrganizationUiResource / RamshaOrganizationUi |
-| PermissionsContractsModule | RamshaPermissionsResource / RamshaPermissions | RamshaPermissionsUiResource / RamshaPermissionsUi |
-| SettingsManagementContractsModule | RamshaSettingsManagementResource / RamshaSettingsManagement | RamshaSettingsManagementUiResource / RamshaSettingsManagementUi |
+| IdentitySharedModule | RamshaIdentityResource / RamshaIdentity | RamshaIdentityUiResource / RamshaIdentityUi |
+| TranslationsSharedModule | RamshaTranslationsResource / RamshaTranslations | RamshaTranslationsUiResource / RamshaTranslationsUi |
+| OrganizationSharedModule | RamshaOrganizationResource / RamshaOrganization | RamshaOrganizationUiResource / RamshaOrganizationUi |
+| PermissionsSharedModule | RamshaPermissionsResource / RamshaPermissions | RamshaPermissionsUiResource / RamshaPermissionsUi |
+| SettingsManagementSharedModule | RamshaSettingsManagementResource / RamshaSettingsManagement | RamshaSettingsManagementUiResource / RamshaSettingsManagementUi |
 
-Namespaces are the corresponding `Ramsha.<Module>.Contracts`. Resource names include
+Namespaces are the corresponding `Ramsha.<Module>.Shared`. Resource names include
 `Ramsha` deliberately: consumer `Identity` / `IdentityUi` or `AppIdentity` /
 `AppIdentityUi` resources must not collide with framework definitions.
 
@@ -31,10 +31,10 @@ Namespaces are the corresponding `Ramsha.<Module>.Contracts`. Resource names inc
 - Module server catalogs supply module message templates; UI catalogs supply reusable
   administration labels, prompts and permission-source descriptions. They contain no
   credentials, user data, grants, policy values or tenant-specific configuration.
-- Registration is in Contracts, not Application. Referencing/activating Contracts does
+- Registration is in Shared, not Contracts or Application. Activating Shared alone does
   not activate a database, full API, Identity, or middleware. In particular Translations
-  resources do **not** require Translations persistence. Contracts now depend explicitly
-  on LocalizationModule where necessary; integration still has no Application dependency.
+  resources do **not** require Translations persistence. Shared modules depend explicitly on LocalizationModule. Contracts depend on their own
+  Shared module; integration still has no Application dependency.
 - The module does not change the host's global `RamshaErrorLocalizationOptions.ResourceType`.
   Applications can use a typed `IStringLocalizer<TheirResource>` or select an application
   error resource that extends the relevant module resources. Existing explicit error
@@ -48,8 +48,9 @@ semantics, IsDefault/IsSystem and module boundaries remain as currently document
 
 ## Consumer example: AppIdentity resources
 
-Place markers and JSON in the existing owning ERP assembly, normally Identity.Contracts.
-No extra project or parallel localization system is needed. Explicit names are important
+Place markers, JSON and registrations in the owning ERP Shared assembly/module, following
+the same layer ownership. Definition providers and API contracts can reference that Shared
+assembly; they do not own resource registration. No parallel localization system is needed. Explicit names are important
 also when consumer marker classes use CLR inheritance.
 
 ```csharp
@@ -62,25 +63,25 @@ public class AppIdentityResource;
 public class AppIdentityUiResource;
 ```
 
-In `AppIdentityModule` (or its owning Contracts module, activated by it), depend on
-`IdentityContractsModule` and register:
+In the owning `AppIdentitySharedModule`, activated transitively by `AppIdentityModule`,
+depend on `IdentitySharedModule` and register:
 
 ```csharp
 context.Services.Configure<RamshaLocalizationOptions>(options =>
 {
     options.Resources.Add<AppIdentityResource>()
         .Extend<RamshaIdentityResource>()
-        .SetEmbeddedJson<AppIdentityResource>("Identity.Contracts.Resources.Identity");
+        .SetEmbeddedJson<AppIdentityResource>("Identity.Shared.Resources.Identity");
 
     options.Resources.Add<AppIdentityUiResource>()
         .Extend<RamshaIdentityUiResource>()
         .ExposeToClient()
-        .SetEmbeddedJson<AppIdentityUiResource>("Identity.Contracts.Resources.IdentityUi");
+        .SetEmbeddedJson<AppIdentityUiResource>("Identity.Shared.Resources.IdentityUi");
 });
 ```
 
 Use the **actual assembly manifest prefixes** from the ERP csproj; the example assumes
-`Identity.Contracts`. EmbeddedResource LogicalName must match each SetEmbeddedJson prefix.
+`Identity.Shared`. EmbeddedResource LogicalName must match each SetEmbeddedJson prefix.
 The consumer can override framework keys in its own ar/en JSON and add ERP-only keys.
 Child values override parent values, without modifying the built-in resource. Inheritance
 and regional-language fallback work regardless of whether consumer options are configured
@@ -143,3 +144,14 @@ application already stores translation overrides under the former built-in resou
 review an application-owned data update preserving the keys/cultures/values and resolving
 name collisions; do not automatically rename ERP-owned rows. No schema changes, migration
 generation/application, ERP repository edits or compatibility fallback are included.
+
+## Shared ownership correction
+
+All ten resource marker types now live in `Ramsha.<Module>.Shared`, with their JSON
+and registrations in `<Module>SharedModule`. There are no forwarding types or resource
+registrations left in Contracts. `Ramsha.Organization.Shared` is the only newly created
+Shared project; the other four already existed. Update consumer `using` directives from
+`Ramsha.<Module>.Contracts` to `Ramsha.<Module>.Shared` for resource types. The manifest
+prefix changes to `Ramsha.<Module>.Shared.Resources.…`; the logical resource names and
+JSON keys remain unchanged by this layer correction, so no translation data rename or
+migration is needed for this move. Contracts activation continues to work transitively.

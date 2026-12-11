@@ -1,3 +1,8 @@
+using Ramsha.SettingsManagement.Shared;
+using Ramsha.Permissions.Shared;
+using Ramsha.Organization.Shared;
+using Ramsha.Translations.Shared;
+using Ramsha.Identity.Shared;
 using System.Globalization;
 using System.Net;
 using System.Text.Json;
@@ -31,14 +36,19 @@ public sealed class BuiltInModuleLocalizationTests
         (typeof(RamshaSettingsManagementResource), typeof(RamshaSettingsManagementUiResource), "SettingsManagement", "settings.title")
     ];
 
-    [Fact]
-    public async Task Contracts_own_both_resources_and_package_complete_bilingual_catalogues_without_activating_implementations()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Shared_owns_both_resources_and_contracts_only_activates_them_transitively(bool contracts)
     {
-        await using var app = CreateBuilder().Build();
+        await using var app = CreateBuilder(contracts: contracts).Build();
         var options = app.Services.GetRequiredService<IOptions<RamshaLocalizationOptions>>().Value;
         var loader = app.Services.GetRequiredService<IRamshaResourcesLoader>();
         foreach (var (serverType, uiType, folder, key) in Modules)
         {
+            Assert.Equal($"Ramsha.{folder}.Shared", serverType.Assembly.GetName().Name);
+            Assert.Equal(serverType.Assembly, uiType.Assembly);
+            Assert.DoesNotContain(serverType.Assembly.GetReferencedAssemblies(), a => a.Name == $"Ramsha.{folder}.Contracts");
             var server = options.Resources.Get(ResourceNameAttribute.GetName(serverType));
             var ui = options.Resources.Get(ResourceNameAttribute.GetName(uiType));
             Assert.False(server.IsClient); Assert.Equal(new[] { "Ramsha" }, server.Extends);
@@ -50,7 +60,7 @@ public sealed class BuiltInModuleLocalizationTests
                 var assembly = type.Assembly;
                 Dictionary<string, string> Read(string culture)
                 {
-                    using var stream = assembly.GetManifestResourceStream($"Ramsha.{folder}.Contracts.Resources.{folder}{suffix}.{culture}.json");
+                    using var stream = assembly.GetManifestResourceStream($"Ramsha.{folder}.Shared.Resources.{folder}{suffix}.{culture}.json");
                     Assert.NotNull(stream);
                     return JsonSerializer.Deserialize<Dictionary<string, string>>(stream)!;
                 }
@@ -70,7 +80,7 @@ public sealed class BuiltInModuleLocalizationTests
             Assert.NotEqual(englishUi[key], arabicUi[key]);
             Assert.DoesNotContain(RamshaErrorsCodes.FORBIDDEN, englishUi.Keys);
         }
-        // Resource registration must not enable full module APIs, EF persistence, or Identity.
+        // Shared-only and Contracts composition must not enable implementations.
         Assert.Null(app.Services.GetService<IPermissionsService>());
         Assert.Null(app.Services.GetService<ITranslationsService>());
         Assert.Null(app.Services.GetService<ISettingsService>());
@@ -126,13 +136,17 @@ public sealed class BuiltInModuleLocalizationTests
         Assert.DoesNotContain("Identity:Roles:SystemRoleProtected", json.RootElement.GetRawText());
     }
 
-    private static WebApplicationBuilder CreateBuilder(Action<IServiceCollection>? before = null, bool mvc = false)
+    private static WebApplicationBuilder CreateBuilder(Action<IServiceCollection>? before = null, bool mvc = false, bool contracts = true)
     {
         var builder = WebApplication.CreateBuilder(); before?.Invoke(builder.Services);
         builder.Services.AddRamsha(r =>
         {
-            r.AddModule<IdentityContractsModule>().AddModule<TranslationsContractsModule>()
-                .AddModule<OrganizationContractsModule>().AddModule<PermissionsContractsModule>().AddModule<SettingsManagementContractsModule>();
+            if (contracts)
+                r.AddModule<IdentityContractsModule>().AddModule<TranslationsContractsModule>()
+                    .AddModule<OrganizationContractsModule>().AddModule<PermissionsContractsModule>().AddModule<SettingsManagementContractsModule>();
+            else
+                r.AddModule<IdentitySharedModule>().AddModule<TranslationsSharedModule>()
+                    .AddModule<OrganizationSharedModule>().AddModule<PermissionsSharedModule>().AddModule<SettingsManagementSharedModule>();
             if (mvc) r.AddModule<AspNetCoreMvcModule>();
         });
         var cache = new Mock<IRamshaCache>();

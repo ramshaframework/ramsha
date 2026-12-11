@@ -10,12 +10,6 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <ProjectReference Include="../../../framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
-    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Shared\Ramsha.Identity.Shared.csproj" />
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Resources/Identity/*.json" LogicalName="Ramsha.Identity.Contracts.Resources.Identity.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Resources/IdentityUi/*.json" LogicalName="Ramsha.Identity.Contracts.Resources.IdentityUi.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

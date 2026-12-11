@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Ramsha.Localization.Abstractions;

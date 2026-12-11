@@ -1,6 +1,6 @@
 using Ramsha.Localization.Abstractions;
 
-namespace Ramsha.Translations.Contracts;
+namespace Ramsha.Translations.Shared;
 
 [ResourceName("RamshaTranslations")]
 public class RamshaTranslationsResource;

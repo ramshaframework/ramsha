@@ -2,14 +2,9 @@
   <Import Project="../../../../common.props" />
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../Ramsha.Organization.Shared/Ramsha.Organization.Shared.csproj" />
     <ProjectReference Include="../../../framework/Ramsha.Core/Ramsha.Core.csproj" />
     <ProjectReference Include="../../../framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
-    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
 
-  </ItemGroup>
-
-  <ItemGroup>
-    <EmbeddedResource Include="Resources/Organization/*.json" LogicalName="Ramsha.Organization.Contracts.Resources.Organization.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Resources/OrganizationUi/*.json" LogicalName="Ramsha.Organization.Contracts.Resources.OrganizationUi.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

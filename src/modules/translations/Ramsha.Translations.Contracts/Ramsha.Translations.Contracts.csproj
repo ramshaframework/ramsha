@@ -8,14 +8,8 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
     <ProjectReference Include="../../../framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj" />
     <ProjectReference Include="../Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj" />
   </ItemGroup>
 
-
-  <ItemGroup>
-    <EmbeddedResource Include="Resources/Translations/*.json" LogicalName="Ramsha.Translations.Contracts.Resources.Translations.%(Filename)%(Extension)" />
-    <EmbeddedResource Include="Resources/TranslationsUi/*.json" LogicalName="Ramsha.Translations.Contracts.Resources.TranslationsUi.%(Filename)%(Extension)" />
-  </ItemGroup>
 </Project>
