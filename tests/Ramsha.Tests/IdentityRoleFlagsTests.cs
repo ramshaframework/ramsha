@@ -37,7 +37,7 @@ public class IdentityRoleFlagsTests
             Assert.True(role.IsSystem); Assert.False(role.IsDefault);
             var found = await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(id);
             Assert.True(found!.IsSystem); Assert.False(found.IsDefault);
-            Assert.Throws<InvalidOperationException>(() => role.Name = "EntityBypass");
+            Assert.Throws<RamshaErrorException>(() => role.Name = "EntityBypass");
             Assert.False((await manager.SetRoleNameAsync(role, "ManagerBypass")).Succeeded);
             Assert.False((await manager.DeleteAsync(role)).Succeeded);
             Assert.True((await manager.SetRoleNameAsync(role, role.Name)).Succeeded);

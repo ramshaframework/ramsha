@@ -1,3 +1,4 @@
+using Ramsha.Organization.Shared;
 using Ramsha.Common.Domain;
 namespace Ramsha.Organization.Domain;
 
@@ -8,7 +9,7 @@ public class RoleCompanyAssignment : Entity<Guid>
     public RoleCompanyAssignment(Guid userId, Guid roleId, Guid companyId, DateTimeOffset? expiresAtUtc = null)
     {
         if (userId == Guid.Empty || roleId == Guid.Empty || companyId == Guid.Empty)
-            throw new ArgumentException("Invalid role assignment.");
+            throw new RamshaErrorException(RamshaResultStatus.Invalid).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidRoleAssignment);
         Id = Guid.NewGuid(); UserId = userId; RoleId = roleId; CompanyId = companyId;
         Update(true, expiresAtUtc);
     }

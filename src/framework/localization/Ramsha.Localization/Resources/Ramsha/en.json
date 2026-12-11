@@ -16,5 +16,12 @@
   "CriticalServiceUnavailable": "The service is temporarily unavailable. Please try again later.",
   "CriticalNotImplemented": "This operation is not implemented.",
   "CriticalInsufficientStorage": "There is not enough storage to complete this operation.",
-  "CriticalTimeout": "The operation timed out. Please try again later."
+  "CriticalTimeout": "The operation timed out. Please try again later.",
+  "Settings:InvalidValueType": "Invalid setting value type.",
+  "Settings:InvalidValue": "Invalid value for setting '{0}'.",
+  "Settings:UnsupportedValueType": "Unsupported setting value type.",
+  "Settings:NoOptions": "Setting '{0}' has no options.",
+  "Settings:InvalidOptionsQuery": "Invalid setting options query.",
+  "Settings:TooManyLookupValues": "Too many setting option lookup values.",
+  "Settings:InvalidOption": "Invalid option for setting '{0}': {1}."
 }

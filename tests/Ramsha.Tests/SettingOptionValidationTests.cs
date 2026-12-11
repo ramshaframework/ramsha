@@ -120,7 +120,7 @@ public class SettingOptionValidationTests
         new SettingDefinitionBuilder(secret).SingleOption(o => o.Add("known"));
         secret.IsEncrypted = true;
         var error = Assert.Throws<RamshaErrorException>(() => SettingValues.Parse("not-json-secret", secret));
-        Assert.DoesNotContain("not-json-secret", error.Message);
-        Assert.Contains("SecretChoice", error.Message);
+        Assert.DoesNotContain("not-json-secret", string.Join(" ", error.LocalizationArguments!));
+        Assert.Contains("SecretChoice", error.LocalizationArguments!);
     }
 }

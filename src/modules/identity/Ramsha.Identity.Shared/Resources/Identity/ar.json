@@ -28,7 +28,7 @@
   "Identity:UserNotFound": "لم يتم العثور على المستخدم.",
   "Identity:RoleNotFound": "لم يتم العثور على الدور.",
   "Identity:Messages:NoRoleFoundWithThisId": "لم يتم العثور على دور بهذا المعرّف.",
-  "Identity:Messages:ASystemRoleCannotBeRenamed": "لا يمكن إعادة تسمية دور النظام.",
+  "Identity:Messages:ASystemRoleCannotBeRenamed": "لا يمكن تغيير اسم دور النظام.",
   "Identity:Messages:NoUserWithThisId": "لم يتم العثور على مستخدم بهذا المعرّف.",
   "Identity:Messages:NoUserFoundWithThisId": "لم يتم العثور على مستخدم بهذا المعرّف.",
   "Identity:Messages:InvalidIdentityPolicyValueFor": "قيمة سياسة الهوية '{0}' غير صالحة.",

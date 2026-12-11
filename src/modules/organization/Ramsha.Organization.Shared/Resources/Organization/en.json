@@ -35,5 +35,14 @@
   "Validation:EmailAddress": "The field {0} is not a valid email address.",
   "Validation:StringLength": "The field {0} must contain between {2} and {1} characters.",
   "Validation:MinLength": "The field {0} must contain at least {1} items or characters.",
-  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters."
+  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters.",
+  "Organization:Messages:GroupIdIsRequired": "Group ID is required.",
+  "Organization:Messages:InvalidBranch": "Invalid branch.",
+  "Organization:Messages:UserIdIsRequired": "User ID is required.",
+  "Organization:Messages:InvalidMembership": "Invalid membership.",
+  "Organization:Messages:InvalidAccessMode": "Invalid access mode.",
+  "Organization:Messages:InvalidBranchMembership": "Invalid branch membership.",
+  "Organization:Messages:CodeMustContain1To50Characters": "Code must contain 1–50 characters.",
+  "Organization:Messages:DisplayNameMustContain1To250Characters": "Display name must contain 1–250 characters.",
+  "Organization:Messages:InvalidRoleAssignment": "Invalid role assignment."
 }

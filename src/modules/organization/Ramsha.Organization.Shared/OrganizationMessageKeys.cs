@@ -30,4 +30,13 @@ public static class OrganizationMessageKeys
     public const string SelectAnotherMainBranchBeforeDeletingThisOne = "Organization:Messages:SelectAnotherMainBranchBeforeDeletingThisOne";
     public const string TargetUserDoesNotHaveAccessToThisOrganizationScope = "Organization:Messages:TargetUserDoesNotHaveAccessToThisOrganizationScope";
     public const string UserWasNotFound = "Organization:Messages:UserWasNotFound";
+    public const string GroupIdIsRequired = "Organization:Messages:GroupIdIsRequired";
+    public const string InvalidBranch = "Organization:Messages:InvalidBranch";
+    public const string UserIdIsRequired = "Organization:Messages:UserIdIsRequired";
+    public const string InvalidMembership = "Organization:Messages:InvalidMembership";
+    public const string InvalidAccessMode = "Organization:Messages:InvalidAccessMode";
+    public const string InvalidBranchMembership = "Organization:Messages:InvalidBranchMembership";
+    public const string CodeMustContain1To50Characters = "Organization:Messages:CodeMustContain1To50Characters";
+    public const string DisplayNameMustContain1To250Characters = "Organization:Messages:DisplayNameMustContain1To250Characters";
+    public const string InvalidRoleAssignment = "Organization:Messages:InvalidRoleAssignment";
 }

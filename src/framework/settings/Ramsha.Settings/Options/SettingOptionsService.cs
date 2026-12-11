@@ -11,7 +11,7 @@ public sealed class SettingOptionsService(IServiceProvider? services = null) : I
     private static SettingOptionsDefinition Options(SettingDefinition definition)
     {
         if (definition.Options is null)
-            throw new RamshaErrorException((RamshaResultStatus)400, $"Setting '{definition.Name}' has no options.");
+            throw SettingValidationErrors.Invalid("Settings:NoOptions", definition.Name);
         SettingOptionRules.ValidateDefinition(definition);
         return definition.Options;
     }
@@ -29,7 +29,7 @@ public sealed class SettingOptionsService(IServiceProvider? services = null) : I
         cancellationToken.ThrowIfCancellationRequested();
         var options = Options(definition);
         if (query.Skip < 0 || query.Take < 1 || query.Take > SettingOptionRules.MaxPageSize || query.Search?.Length > 200)
-            throw new RamshaErrorException((RamshaResultStatus)400, "Invalid setting options query.");
+            throw SettingValidationErrors.Invalid("Settings:InvalidOptionsQuery");
         if (options.Source == SettingOptionsSource.Dynamic)
         {
             var page = await Provider(options).GetOptionsAsync(Context(definition, providerName, providerKey), query, cancellationToken);
@@ -48,7 +48,7 @@ public sealed class SettingOptionsService(IServiceProvider? services = null) : I
         cancellationToken.ThrowIfCancellationRequested();
         var options = Options(definition);
         if (values.Count > SettingOptionRules.MaxSelectionCount)
-            throw new RamshaErrorException((RamshaResultStatus)400, "Too many setting option lookup values.");
+            throw SettingValidationErrors.Invalid("Settings:TooManyLookupValues");
         var canonical = values.Select(value => SettingOptionRules.CanonicalValue(definition, value))
             .DistinctBy(value => value.GetRawText(), StringComparer.Ordinal).ToArray();
         if (canonical.Length == 0) return [];

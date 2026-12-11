@@ -134,6 +134,33 @@ public sealed class ModuleMessageLocalizationTests
         Assert.Equal(typeof(OrganizationSharedModule).Assembly, typeof(OrganizationPermissions).Assembly);
     }
 
+    [Theory]
+    [InlineData("en-US")]
+    [InlineData("ar-YE")]
+    public async Task Request_validation_and_entity_invariants_are_bilingual(string culture)
+    {
+        await using var app = Host(); var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
+            var ar = culture.StartsWith("ar");
+            var input = new Ramsha.Identity.Contracts.ChangePasswordRequest();
+            var context = new System.ComponentModel.DataAnnotations.ValidationContext(input, app.Services, null);
+            var failures = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
+            Assert.False(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(input, context, failures, true));
+            Assert.Contains(failures, r => r.ErrorMessage == (ar ? "الحقل OldPassword مطلوب." : "The field OldPassword is required."));
+            var localizer = app.Services.GetRequiredService<IRamshaErrorLocalizer>();
+            var entityError = Assert.Throws<RamshaErrorException>(() => new Ramsha.Organization.Domain.Company("", "Company"));
+            Assert.Equal(RamshaResultStatus.Invalid, entityError.Status);
+            Assert.Equal(ar ? "يجب أن يحتوي الرمز على عدد أحرف بين 1 و50." : "Code must contain 1–50 characters.", localizer.Localize(entityError.ToResult()).Message);
+            var setting = Ramsha.Settings.SettingDefinition.Create<int>("Count");
+            var settingError = Assert.Throws<RamshaErrorException>(() => Ramsha.Settings.SettingValues.Parse("invalid-secret-json", setting));
+            Assert.Equal(ar ? "قيمة الإعداد 'Count' غير صالحة." : "Invalid value for setting 'Count'.", localizer.Localize(settingError.ToResult()).Message);
+            Assert.DoesNotContain("invalid-secret-json", JsonSerializer.Serialize(localizer.Localize(settingError.ToResult())));
+        }
+        finally { CultureInfo.CurrentUICulture = previous; }
+    }
+
     private static WebApplication Host(Action<IServiceCollection>? configure = null)
     {
         var builder = WebApplication.CreateBuilder();

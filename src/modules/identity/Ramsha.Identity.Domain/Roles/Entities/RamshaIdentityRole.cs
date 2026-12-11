@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -79,7 +80,7 @@ public abstract class RamshaIdentityRoleBase<TId> : AggregateRoot<TId>
         set
         {
             if (IsSystem && !string.Equals(_name, value, StringComparison.Ordinal))
-                throw new InvalidOperationException("A system role cannot be renamed.");
+                throw new RamshaErrorException(RamshaResultStatus.Forbidden).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.ASystemRoleCannotBeRenamed);
             _name = value;
         }
     }

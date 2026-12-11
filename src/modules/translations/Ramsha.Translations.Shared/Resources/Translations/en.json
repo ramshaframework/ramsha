@@ -21,5 +21,7 @@
   "Validation:EmailAddress": "The field {0} is not a valid email address.",
   "Validation:StringLength": "The field {0} must contain between {2} and {1} characters.",
   "Validation:MinLength": "The field {0} must contain at least {1} items or characters.",
-  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters."
+  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters.",
+  "Translations:Messages:CannotDeactivateTheDefaultLanguage": "Cannot deactivate the default language.",
+  "Translations:Messages:DefaultLanguageMustBeActive": "Default language must be active."
 }

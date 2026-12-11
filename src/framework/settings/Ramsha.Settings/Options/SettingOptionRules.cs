@@ -112,5 +112,5 @@ public static class SettingOptionRules
         => definition.Options!.AllowEmpty && value.ValueKind == JsonValueKind.String && value.GetString() == "";
 
     public static RamshaErrorException Invalid(SettingDefinition definition, string? value)
-        => new((RamshaResultStatus)400, $"Invalid option for setting '{definition.Name}': {(definition.IsEncrypted ? "[redacted]" : value)}.");
+        => SettingValidationErrors.Invalid("Settings:InvalidOption", definition.Name, definition.IsEncrypted ? "[redacted]" : value);
 }

@@ -22,15 +22,15 @@ public static class SettingValues
     public static void CheckType<T>(SettingDefinition definition)
     {
         if (typeof(T) != typeof(object) && typeof(T) != definition.ValueType)
-            throw new RamshaErrorException((RamshaResultStatus)400, "Invalid setting value type.");
+            throw SettingValidationErrors.Invalid("Settings:InvalidValueType");
     }
 
     public static object? Parse(string json, SettingDefinition definition)
     {
         try { return System.Text.Json.JsonSerializer.Deserialize(json, definition.ValueType, definition.Options is null ? null : OptionsJson); }
         catch (System.Text.Json.JsonException)
-        { throw new RamshaErrorException((RamshaResultStatus)400, definition.Options is null ? "Invalid setting value." : $"Invalid value for setting '{definition.Name}': {(definition.IsEncrypted ? "[redacted]" : json)}."); }
+        { throw SettingValidationErrors.Invalid("Settings:InvalidValue", definition.Name); }
         catch (NotSupportedException)
-        { throw new RamshaErrorException((RamshaResultStatus)400, "Unsupported setting value type."); }
+        { throw SettingValidationErrors.Invalid("Settings:UnsupportedValueType"); }
     }
 }
