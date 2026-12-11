@@ -65,7 +65,7 @@ public class PermissionsService(
             x.Providers.Count > 0
                 ? new List<string>(x.Providers)
                 : new List<string>(allProviders ??= providerResolversManager.PermissionResolvers
-                    .Select(provider => provider.GetProviderName()).ToList()))
+                    .Select(provider => provider.GetProviderName()).Distinct(StringComparer.Ordinal).ToList()))
             {
                 DisplayName = Text(x.LocalizableDisplayName, x.DisplayName),
                 GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName),
@@ -94,8 +94,9 @@ public class PermissionsService(
     {
         await Authorize(new(PermissionManagementOperation.ReadCatalog), cancellationToken);
         var definitions = await definitionManager.GetPermissionsAsync();
-        return providerResolversManager.PermissionResolvers.Select(p => new PermissionProviderDto(p.GetProviderName(),
-            definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(p.GetProviderName())))).ToList();
+        return providerResolversManager.PermissionResolvers.Select(p => p.GetProviderName()).Distinct(StringComparer.Ordinal)
+            .Select(name => new PermissionProviderDto(name,
+                definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(name)))).ToList();
     }
 
     public async Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)

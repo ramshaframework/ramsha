@@ -61,7 +61,7 @@ public class PermissionWorkspaceTests
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
-        Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
+        Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()).Distinct(StringComparer.Ordinal));
     }
 
     [Fact]

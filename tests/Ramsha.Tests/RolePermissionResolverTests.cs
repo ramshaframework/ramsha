@@ -82,11 +82,16 @@ public class RolePermissionResolverTests
         options.ValueResolvers.TryAdd<RolePermissionValueResolver>(); options.ValueResolvers.TryAdd<ScopedRolePermissionValueResolver>();
         using var root = services.BuildServiceProvider();
         var manager = new PermissionProviderResolversManager(root, Options.Create(options));
-        var provider = Assert.Single(manager.PermissionResolvers); Assert.Equal("R", provider.GetProviderName());
-        Assert.Equal(expected ? PermissionStatus.Allow : PermissionStatus.None, await provider.ResolveAsync(Context()));
+        Assert.Equal(2, manager.PermissionResolvers.Count);
+        Assert.All(manager.PermissionResolvers, resolver => Assert.Equal("R", resolver.GetProviderName()));
+        var definitions = new Mock<IPermissionDefinitionStore>();
+        definitions.Setup(x => x.GetPermissionAsync("Orders")).ReturnsAsync(new PermissionDefinition { Name = "Orders", Providers = ["R"] });
+        var checker = new PermissionChecker(manager, definitions.Object);
+        Assert.Equal(expected, await checker.IsAssignedAsync(Context().Principal, "Orders"));
         store.Verify(x => x.IsAssignedAsync("Orders", "R", "GlobalAdmin"), Times.Once);
         store.Verify(x => x.IsAssignedAsync("Orders", "R", "BranchManager"), Times.Once);
-        Assert.Equal(PermissionStatus.None, await provider.ResolveAsync(new(new PermissionDefinition { Name = "Orders" }, null)));
+        foreach (var resolver in manager.PermissionResolvers)
+            Assert.Equal(PermissionStatus.None, await resolver.ResolveAsync(new(new PermissionDefinition { Name = "Orders" }, null)));
     }
 
     [Fact]
@@ -98,7 +103,7 @@ public class RolePermissionResolverTests
         options.ValueResolvers.TryAdd<AllowRoleSource>(); options.ValueResolvers.TryAdd<DenyRoleSource>();
         using var root = services.BuildServiceProvider();
         var manager = new PermissionProviderResolversManager(root, Options.Create(options));
-        Assert.Equal(PermissionStatus.Deny, await Assert.Single(manager.PermissionResolvers).ResolveAsync(Context()));
+        Assert.Equal(2, manager.PermissionResolvers.Count);
         var definition = new PermissionDefinition { Name = "Orders", Providers = ["R"] };
         var definitions = new Mock<IPermissionDefinitionStore>();
         definitions.Setup(x => x.GetPermissionAsync("Orders")).ReturnsAsync(definition);
