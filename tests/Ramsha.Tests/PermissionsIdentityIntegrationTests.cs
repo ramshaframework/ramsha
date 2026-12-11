@@ -80,9 +80,11 @@ public class PermissionsIdentityIntegrationTests
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Before");
         Assert.True((await roles.CreateAsync(role)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", "Before");
         var loaded = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(loaded); loaded.Name = "After";
         Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         var grants = services.GetRequiredService<IPermissionRepository>();
         Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "Before"));
         Assert.False(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "After"));
@@ -118,6 +120,7 @@ public class PermissionsIdentityIntegrationTests
         await using var database = new Database(failDeletion: true); database.Initialize(); var services = database.Services;
         var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Preserved");
         Assert.True((await roles.CreateAsync(role)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", role.Name);
         var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() => roles.DeleteAsync(role));

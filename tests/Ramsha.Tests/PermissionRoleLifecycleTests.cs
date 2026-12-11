@@ -206,6 +206,7 @@ public class PermissionRoleLifecycleTests
         await grants.AssignAsync("test:scoped", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Before", company.Id, branch.Id));
         var tracked = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(tracked); tracked.Name = "After";
         Assert.True((await roles.UpdateAsync(tracked)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         var rows = await services.GetRequiredService<IPermissionRepository>().ReadOnlyListAsync();
         Assert.Contains(rows, x => x.ProviderName == "R" && x.ProviderKey == "Before");
         Assert.Contains(rows, x => x.ProviderName == "RC" && x.ProviderKey == ScopedPermissionKey.BuildRoleCompany("Before", company.Id));
@@ -325,6 +326,7 @@ public class PermissionRoleLifecycleTests
         await database.Work.Current!.SaveChangesAsync();
         var loaded = await roles.FindByIdAsync(role.Id.ToString("D")); Assert.NotNull(loaded); loaded.Name="NewName";
         Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         var grants = services.GetRequiredService<IPermissionRepository>();
         Assert.True(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "OldName"));
         Assert.False(await grants.AnyAsync(x => x.ProviderName == "R" && x.ProviderKey == "NewName"));
@@ -352,6 +354,7 @@ public class PermissionRoleLifecycleTests
         await using var database=new Database(); database.Initialize(); var services=database.Services;
         var roles=services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role=new RamshaIdentityRole(Guid.NewGuid(),"Before");
         Assert.True((await roles.CreateAsync(role)).Succeeded);
+        await database.Work.Current!.SaveChangesAsync();
         await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read","R","Before");
         var auditCount=await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
         using(var parent=database.Work.Begin(new UnitOfWorkOptions{IsTransactional=true},requiresNew:true))
