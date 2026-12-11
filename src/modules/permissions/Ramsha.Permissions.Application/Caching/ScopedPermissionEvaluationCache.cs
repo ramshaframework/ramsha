@@ -13,7 +13,7 @@ public sealed class ScopedPermissionEvaluationCache(
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IScopedRoleAssignmentReader roleAssignments,
     IOrganizationScopeAccessValidator orgAccessValidator)
-    : IPermissionEvaluationCacheInvalidator
+    : IScopedPermissionEvaluation, IPermissionEvaluationCacheInvalidator
 {
     private readonly Dictionary<Guid, bool> _activeUsers = new();
     private readonly Dictionary<(Guid UserId, Guid CompanyId, Guid? BranchId), bool> _scopeAccess = new();

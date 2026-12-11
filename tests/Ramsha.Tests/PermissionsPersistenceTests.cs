@@ -30,16 +30,14 @@ public class PermissionsPersistenceTests
     }
 
     [Theory]
-    [InlineData(false, false)]
-    [InlineData(false, true)]
-    [InlineData(true, false)]
-    [InlineData(true, true)]
-    public async Task One_contract_replacement_routes_both_repositories_to_the_same_context_and_transaction(bool workspace, bool commit)
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task One_contract_replacement_routes_both_repositories_to_the_same_context_and_transaction(bool commit)
     {
         await using var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
         var builder = WebApplication.CreateBuilder();
         builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
-        builder.Services.AddRamsha(r => { if (workspace) r.AddPermissionsWorkspace(); else r.AddPermissions(); });
+        builder.Services.AddRamsha(r => r.AddPermissions());
         builder.Services.AddScoped(_ => new DbContextOptionsBuilder<AppPermissionsContext>().UseSqlite(connection).Options);
         builder.Services.AddRamshaDbContext<AppPermissionsContext>(options => options.ReplaceDbContext<IPermissionsDbContext>());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;

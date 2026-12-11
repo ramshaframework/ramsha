@@ -2,7 +2,8 @@
   <Import Project="../../../../common.props" />
   <PropertyGroup><TargetFramework>net10.0</TargetFramework><ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable></PropertyGroup>
   <ItemGroup>
-    <ProjectReference Include="../Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
-    <ProjectReference Include="../../organization/Ramsha.Organization.Application/Ramsha.Organization.Application.csproj" />
+    <ProjectReference Include="../../../framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
+    <ProjectReference Include="../../organization/Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj" />
   </ItemGroup>
 </Project>

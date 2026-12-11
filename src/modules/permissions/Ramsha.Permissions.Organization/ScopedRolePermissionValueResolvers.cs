@@ -2,7 +2,7 @@ using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
-using Ramsha.Permissions.Application;
+using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Shared;
 namespace Ramsha.Permissions.Organization;
 
@@ -20,7 +20,7 @@ public abstract class ScopedRolePermissionValueResolver(IServiceProvider service
         if (principal?.Identities.Any(i => i.IsAuthenticated) != true ||
             !Guid.TryParse(principal.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? principal.FindFirst("sub")?.Value, out var userId) || userId == Guid.Empty)
             return PermissionStatus.None;
-        var cache = services.GetService<ScopedPermissionEvaluationCache>();
+        var cache = services.GetService<IScopedPermissionEvaluation>();
         var scope = services.GetService<ICurrentOrganization>();
         if (cache is null || scope?.CompanyId is not { } companyId || companyId == Guid.Empty || scope.BranchId == Guid.Empty || branchRequired && !scope.BranchId.HasValue)
             return PermissionStatus.None;

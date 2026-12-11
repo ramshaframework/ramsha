@@ -111,7 +111,7 @@ public class ModuleBoundaryTests
     }
 
     [Fact]
-    public async Task Discovering_optional_resolvers_does_not_register_workspace_dependencies_in_plain_permissions()
+    public async Task Discovering_optional_resolvers_does_not_activate_organization_providers_in_permissions()
     {
         _ = typeof(UserCompanyPermissionValueResolver).Assembly;
         var builder = WebApplication.CreateBuilder();
@@ -121,7 +121,7 @@ public class ModuleBoundaryTests
         // so ValidateOnBuild still validates every Permissions/Organization descriptor.
         builder.Services.AddSingleton(Mock.Of<Ramsha.Translations.Domain.ITranslationRepository>());
         builder.Services.AddRamsha(r => r.AddPermissions());
-        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(ScopedPermissionEvaluationCache));
+        Assert.Contains(builder.Services, d => d.ServiceType == typeof(IScopedPermissionEvaluation));
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         Assert.IsType<DefaultUserFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsType<DefaultRoleFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<Guid>>());

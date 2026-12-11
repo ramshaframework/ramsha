@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
-using Ramsha.Organization.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Security.Claims;
 namespace Ramsha.Permissions.Organization;
@@ -13,7 +12,16 @@ public sealed class PermissionOrganizationManagementAuthorizer(IPermissionWorksp
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         if (permissionName != OrganizationPermissions.RoleAssignments.Default && permissionName != OrganizationPermissions.RoleAssignments.Manage)
-        { await new OrganizationManagementAuthorizer(principal, checker).AuthorizeAsync(permissionName, companyId, branchId, cancellationToken); return; }
+        {
+            // The base organization-management policy: authenticated caller and the exact
+            // requested permission. No dependency on an Application-layer implementation.
+            cancellationToken.ThrowIfCancellationRequested();
+            if (principal.Principal?.Identities.Any(i => i.IsAuthenticated) != true)
+                throw new RamshaErrorException(RamshaResultStatus.Unauthenticated, "Authentication is required.");
+            if (!await checker.IsAssignedAsync(principal.Principal, permissionName))
+                throw new RamshaErrorException(RamshaResultStatus.Forbidden, "Organization management is not allowed.");
+            return;
+        }
         var (actor, actorId) = await workspace.RequireAuthenticatedActiveActorAsync(cancellationToken);
         if ((await workspace.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken)).HasManageGlobal) return;
         if (!companyId.HasValue) throw new RamshaErrorException(RamshaResultStatus.Forbidden);

@@ -1,4 +1,4 @@
-using Ramsha.Permissions.Application;
+using Ramsha.Permissions.Contracts;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
@@ -27,9 +27,9 @@ public abstract class ScopedUserPermissionValueResolver(IServiceProvider service
             userId == Guid.Empty) return PermissionStatus.None;
 
         // Authorization discovers resolver types even when their optional module is
-        // inactive. Resolve the optional workspace dependency only at that boundary;
-        // do not make plain Permissions register workspace services to satisfy discovery.
-        var evaluation = services.GetService<ScopedPermissionEvaluationCache>();
+        // inactive. Resolve the optional evaluation contract only at that boundary;
+        // do not make contract-only hosts activate Application services merely to satisfy discovery.
+        var evaluation = services.GetService<IScopedPermissionEvaluation>();
         var current = services.GetService<ICurrentOrganization>();
         if (evaluation is null || current?.CompanyId is not { } companyId || companyId == Guid.Empty)
             return PermissionStatus.None;

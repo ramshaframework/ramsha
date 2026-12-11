@@ -46,26 +46,34 @@ public class ModuleDecouplingTests
     }
 
     [Fact]
-    public async Task Integration_only_enables_application_services_not_builtin_APIs_contexts_or_middleware()
+    public async Task Integration_depends_only_on_contracts_not_application_services_APIs_contexts_or_middleware()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
-        Assert.Contains(builder.Services, d => d.ServiceType == typeof(IPermissionWorkspaceAccess));
-        Assert.Contains(builder.Services, d => d.ServiceType == typeof(IOrganizationRoleAssignmentService));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionWorkspaceAccess));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IScopedPermissionEvaluation));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IOrganizationRoleAssignmentService));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionRepository));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionAuditRepository));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(PermissionsDbContext) || d.ServiceType == typeof(OrganizationDbContext));
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
-        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.False(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<Ramsha.Organization.AspNetCore.OrganizationHttpEnabled>());
         var parts = services.GetService<ApplicationPartManager>();
         if (parts is not null)
             Assert.DoesNotContain(parts.ApplicationParts, p => p.Name == typeof(CompaniesController).Assembly.GetName().Name || p.Name == typeof(Ramsha.Permissions.Api.PermissionsApiModule).Assembly.GetName().Name);
-        Assert.Same(typeof(PermissionsApplicationModule).Assembly, typeof(PermissionsWorkspaceModule).Assembly);
         Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r =>
-            r.Name is "Ramsha.Permissions" or "Ramsha.Organization" || r.Name!.EndsWith(".Api", StringComparison.Ordinal) || r.Name.EndsWith(".Persistence", StringComparison.Ordinal));
+            r.Name is "Ramsha.Permissions" or "Ramsha.Organization" ||
+            r.Name!.StartsWith("Ramsha.Permissions.", StringComparison.Ordinal) && r.Name is not "Ramsha.Permissions.Contracts" and not "Ramsha.Permissions.Shared" ||
+            r.Name.StartsWith("Ramsha.Organization.", StringComparison.Ordinal) && r.Name != "Ramsha.Organization.Contracts");
+        Assert.Equal(typeof(PermissionsApplicationModule), Assert.Single(typeof(PermissionsApplicationModule).Assembly.GetTypes()
+            .Where(t => t.IsSubclassOf(typeof(RamshaModule)))));
+        var context = new PermissionResolveContext(new PermissionDefinition { Name = "test:read" },
+            new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D"))], "test")));
+        Assert.Equal(PermissionStatus.None, await new UserCompanyPermissionValueResolver(services).ResolveAsync(context));
+        Assert.Equal(PermissionStatus.None, await new RoleCompanyPermissionValueResolver(services).ResolveAsync(context));
     }
 
     [Theory]
@@ -76,8 +84,8 @@ public class ModuleDecouplingTests
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddRamsha(r =>
         {
-            if (integrationFirst) r.AddOrganizationPermissions().AddOrganization().AddPermissionsWorkspace();
-            else r.AddOrganization().AddPermissionsWorkspace().AddOrganizationPermissions();
+            if (integrationFirst) r.AddOrganizationPermissions().AddOrganization().AddPermissions();
+            else r.AddOrganization().AddPermissions().AddOrganizationPermissions();
         });
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
@@ -137,8 +145,8 @@ public class ModuleDecouplingTests
         builder.Services.AddCommonDomainServices();
         builder.Services.AddRamsha(r =>
         {
-            if (workspaceFirst) r.AddPermissionsWorkspace().AddOrganization();
-            else r.AddOrganization().AddPermissionsWorkspace();
+            if (workspaceFirst) r.AddPermissions().AddOrganization();
+            else r.AddOrganization().AddPermissions();
         });
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         Assert.IsType<OrganizationRoleAssignmentReader>(scope.ServiceProvider.GetRequiredService<IScopedRoleAssignmentReader>());
@@ -177,7 +185,7 @@ public class ModuleDecouplingTests
         // Registered before module activation: the optional workspace must retain this replacement.
         builder.Services.AddSingleton(reads.Object);
         builder.Services.AddSingleton(users.Object);
-        builder.Services.AddRamsha(r => r.AddPermissionsWorkspace());
+        builder.Services.AddRamsha(r => r.AddPermissions());
         // Mutation/target authorization remains independently replaceable after activation.
         builder.Services.AddSingleton(writes.Object);
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();

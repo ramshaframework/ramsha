@@ -41,13 +41,13 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
-    public async Task Plain_permissions_does_not_activate_workspace_or_scoped_providers()
+    public async Task Permissions_application_includes_workspace_but_not_organization_scoped_providers()
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
-        Assert.False(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
-        Assert.Null(services.GetService<IEffectivePermissionsService>());
-        Assert.Null(services.GetService<IPermissionGrantChangeHandler>());
+        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.IsType<EffectivePermissionsService>(services.GetRequiredService<IEffectivePermissionsService>());
+        Assert.NotNull(services.GetService<IPermissionGrantChangeHandler>());
         Assert.DoesNotContain(services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers, x => x.GetProviderName() is "UC" or "UCB");
     }
 
@@ -286,7 +286,7 @@ public class PermissionWorkspaceTests
             var builder = WebApplication.CreateBuilder();
             builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionsDbContext>().UseSqlite(connection).Options);
-            builder.Services.AddRamsha(r=>r.AddPermissionsWorkspace());
+            builder.Services.AddRamsha(r=>r.AddPermissions());
             if(permissionName is not null) builder.Services.Configure<PermissionManagementOptions>(o=>{o.PermissionName=permissionName;o.GlobalOnlyPermissions.Clear();});
             if(scoped)
             {

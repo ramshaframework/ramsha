@@ -31,7 +31,7 @@ public class PermissionsIdentityIntegrationTests
     public async Task Direct_workspace_and_Identity_composition_keeps_global_roles_independent_of_registration_order(bool workspaceFirst)
     {
         await using var database = new Database(workspaceFirst: workspaceFirst); database.Initialize(); var services = database.Services;
-        Assert.DoesNotContain(typeof(PermissionsWorkspaceModule).Assembly.GetReferencedAssemblies(), x =>
+        Assert.DoesNotContain(typeof(PermissionsApplicationModule).Assembly.GetReferencedAssemblies(), x =>
             x.Name!.StartsWith("Ramsha.Identity", StringComparison.Ordinal) || x.Name.StartsWith("Ramsha.Organization", StringComparison.Ordinal));
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<IOrganizationRoleAssignmentService>());
@@ -169,7 +169,7 @@ public class PermissionsIdentityIntegrationTests
         var users = Mock.Of<IUserFinder<Guid>>(); var roles = Mock.Of<IRoleFinder<Guid>>();
         var builder = WebApplication.CreateBuilder();
         if (before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
-        builder.Services.AddRamsha(r => r.AddIdentity().AddPermissionsWorkspace());
+        builder.Services.AddRamsha(r => r.AddIdentity().AddPermissions());
         if (!before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         Assert.Same(users, scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
@@ -220,7 +220,7 @@ public class PermissionsIdentityIntegrationTests
     public async Task Workspace_without_a_user_finder_denies_management_before_reading_grants()
     {
         var builder = WebApplication.CreateBuilder();
-        builder.Services.AddRamsha(r => r.AddPermissionsWorkspace());
+        builder.Services.AddRamsha(r => r.AddPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
         Assert.IsType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
@@ -270,8 +270,8 @@ public class PermissionsIdentityIntegrationTests
             var builder = WebApplication.CreateBuilder(); builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
             builder.Services.AddRamsha(r =>
             {
-                if (workspaceFirst) r.AddPermissionsWorkspace().AddIdentity();
-                else r.AddIdentity().AddPermissionsWorkspace();
+                if (workspaceFirst) r.AddPermissions().AddIdentity();
+                else r.AddIdentity().AddPermissions();
             });
             builder.Services.AddScoped(_ => new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
             builder.Services.AddRamshaDbContext<Context>(o => o.ReplaceDbContext<IPermissionsDbContext>()
