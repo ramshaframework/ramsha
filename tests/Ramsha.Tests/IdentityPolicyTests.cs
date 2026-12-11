@@ -101,6 +101,26 @@ public sealed partial class SettingsTests
     }
 
     [Fact]
+    public async Task Administrative_password_replacement_uses_fresh_policy_without_removing_a_valid_old_password()
+    {
+        using var database = IdentityDatabase();
+        using var scope = database.Services.CreateScope();
+        var manager = scope.ServiceProvider.GetRequiredService<RamshaPolicyUserManager<IdentityUser>>();
+        var user = new IdentityUser("replacement");
+        Assert.True((await manager.CreateAsync(user, "abcdefgh")).Succeeded);
+        var hash = user.PasswordHash; var stamp = user.SecurityStamp; var options = manager.Options;
+        await database.Manager.SetAsync(IdentitySettingNames.Password.RequiredLength, 10, "G", null);
+        Assert.False((await manager.SetPasswordAsync(user, "abcde")).Succeeded);
+        Assert.Equal(hash, user.PasswordHash); Assert.Equal(stamp, user.SecurityStamp);
+        Assert.True(await manager.CheckPasswordAsync(user, "abcdefgh"));
+        Assert.True((await manager.SetPasswordAsync(user, "abcdefghij")).Succeeded);
+        Assert.NotEqual(stamp, user.SecurityStamp);
+        Assert.True(await manager.CheckPasswordAsync(user, "abcdefghij"));
+        Assert.False(await manager.CheckPasswordAsync(user, "abcdefgh"));
+        Assert.Same(options, manager.Options);
+    }
+
+    [Fact]
     public async Task Identity_lockout_and_confirmation_changes_affect_real_password_signin_without_restart()
     {
         using var database = IdentityDatabase();
