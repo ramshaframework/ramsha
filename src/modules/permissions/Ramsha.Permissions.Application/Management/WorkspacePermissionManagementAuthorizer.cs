@@ -30,6 +30,7 @@ public sealed class WorkspacePermissionManagementAuthorizer(
     IOptions<PermissionManagementOptions> options,
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IPermissionRoleAssignments roleAssignments,
+    IRolePermissionKeyProvider globalRoleKeys,
     ICurrentOrganization currentOrganization,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
@@ -467,7 +468,7 @@ cancellationToken);
         CancellationToken cancellationToken)
     {
         using var _ = currentOrganization.Change(companyId, branchId);
-        await PreloadActorTargetsInScopeAsync(actorId, companyId, branchId, cancellationToken);
+        await PreloadActorTargetsInScopeAsync(actor, actorId, companyId, branchId, cancellationToken);
         return await permissionChecker.IsAssignedAsync(actor, permissionName);
     }
     private async Task EnsureActorHoldsAllPermissionsInScopeAsync(
@@ -486,7 +487,7 @@ cancellationToken);
                 throw Forbidden($"Permission '{permission}' can only be delegated by a global permission administrator.");
         }
         using var _ = currentOrganization.Change(companyId, branchId);
-        await PreloadActorTargetsInScopeAsync(actorId, companyId, branchId, cancellationToken);
+        await PreloadActorTargetsInScopeAsync(actor, actorId, companyId, branchId, cancellationToken);
         foreach (var permission in permissionNames)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -496,6 +497,7 @@ cancellationToken);
         }
     }
     private async Task PreloadActorTargetsInScopeAsync(
+        ClaimsPrincipal actor,
         Guid actorId,
         Guid companyId,
         Guid? branchId,
@@ -510,7 +512,7 @@ cancellationToken);
         if (branchId.HasValue)
             targets.Add((PermissionProviderNames.UserCompanyBranch,  ScopedPermissionKey.BuildUserCompanyBranch(actorId,  companyId,
 branchId.Value)));
-        foreach (var roleName in roleNames)
+        foreach (var roleName in roleNames.Concat(await globalRoleKeys.GetRoleKeysAsync(actor)).Distinct(StringComparer.Ordinal))
             targets.Add((PermissionProviderNames.Role, roleName));
         await batchPreloader.PreloadAsync(targets, cancellationToken);
     }

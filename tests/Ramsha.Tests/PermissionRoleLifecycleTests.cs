@@ -1,3 +1,8 @@
+using System.Security.Claims;
+using Ramsha.Authorization;
+using Ramsha.Security.Claims;
+using Ramsha.Organization.Contracts;
+using Ramsha.Permissions.Application;
 using Ramsha.Organization.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
@@ -20,6 +25,94 @@ namespace Ramsha.Tests;
 
 public class PermissionRoleLifecycleTests
 {
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    public async Task Global_roles_remain_global_and_scoped_roles_only_add_permissions_in_their_scope(bool global, bool scoped)
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>();
+        var globalRole = new RamshaIdentityRole(Guid.NewGuid(), "GlobalReader");
+        var scopedRole = new RamshaIdentityRole(Guid.NewGuid(), "ScopedWriter");
+        Assert.True((await roles.CreateAsync(globalRole)).Succeeded);
+        Assert.True((await roles.CreateAsync(scopedRole)).Succeeded);
+        var user = new RamshaIdentityUser(Guid.NewGuid(), "Actor") { Email = "actor@example.test" };
+        if (global) user.AddRole(globalRole.Id);
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(user);
+        var companyA = new Company("A", "A"); var companyB = new Company("B", "B");
+        await services.GetRequiredService<IRepository<Company>>().AddRangeAsync([companyA, companyB]);
+        var branchA = new Branch(companyA.Id, "A1", "A1"); var otherBranch = new Branch(companyA.Id, "A2", "A2");
+        var branchB = new Branch(companyB.Id, "B1", "B1");
+        await services.GetRequiredService<IRepository<Branch>>().AddRangeAsync([branchA, otherBranch, branchB]);
+        await services.GetRequiredService<IRepository<UserCompanyAccess>>().AddRangeAsync([
+            new(user.Id, companyA.Id, BranchAccessMode.AllBranches), new(user.Id, companyB.Id, BranchAccessMode.AllBranches)]);
+        if (scoped)
+            await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().AddAsync(new(user.Id, scopedRole.Id, companyA.Id, branchA.Id));
+        await database.Work.Current!.SaveChangesAsync();
+        var grants = services.GetRequiredService<IPermissionManager>();
+        Assert.True((await grants.AssignAsync("test:read", "R", globalRole.Name)).Succeeded);
+        Assert.True((await grants.AssignAsync("test:scoped", "R", scopedRole.Name)).Succeeded);
+        // Both membership types must respect U-only definitions, even with an old/invalid R row.
+        await services.GetRequiredService<IPermissionRepository>().AddRangeAsync([
+            new Permission { Id = Guid.NewGuid(), Name = "test:userOnly", ProviderName = "R", ProviderKey = globalRole.Name },
+            new Permission { Id = Guid.NewGuid(), Name = "test:userOnly", ProviderName = "R", ProviderKey = scopedRole.Name }]);
+        await database.Work.Current!.SaveChangesAsync();
+        var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, user.Id.ToString("D")) };
+        if (global) claims.Add(new(ClaimTypes.Role, globalRole.Name));
+        var actor = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(actor);
+        var checker = services.GetRequiredService<IPermissionChecker>();
+        var current = services.GetRequiredService<ICurrentOrganization>();
+        var snapshots = services.GetRequiredService<IEffectivePermissionsService>();
+        foreach (var (company, branch, scopedApplies) in new (Guid?, Guid?, bool)[] {
+            (null, null, false), (companyA.Id, null, false), (companyA.Id, branchA.Id, scoped),
+            (companyA.Id, otherBranch.Id, false), (companyB.Id, branchB.Id, false) })
+        {
+            using var scope = current.Change(company, branch);
+            Assert.Equal(global, await checker.IsAssignedAsync(actor, "test:read"));
+            Assert.Equal(scopedApplies, await checker.IsAssignedAsync(actor, "test:scoped"));
+            Assert.False(await checker.IsAssignedAsync(actor, "test:userOnly"));
+            var result = await snapshots.GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch });
+            Assert.True(result.Succeeded); Assert.NotNull(result.Value);
+            Assert.Equal(global, result.Value.GrantedPermissions.Contains("test:read"));
+            Assert.Equal(scopedApplies, result.Value.GrantedPermissions.Contains("test:scoped"));
+            Assert.Equal(global, result.Value.EffectiveRoles.Contains(globalRole.Name));
+            Assert.Equal(scopedApplies, result.Value.EffectiveRoles.Contains(scopedRole.Name));
+            Assert.Equal(company, current.CompanyId); Assert.Equal(branch, current.BranchId);
+        }
+        var inaccessible = await snapshots.GetForCurrentUserAsync(new() { CompanyId = Guid.NewGuid() });
+        Assert.False(inaccessible.Succeeded); Assert.Equal(RamshaResultStatus.Forbidden, inaccessible.Status);
+        // A global role grant does not manufacture organization membership.
+        Assert.False(await services.GetRequiredService<IOrganizationScopeAccessValidator>().HasScopeAccessAsync(user.Id, Guid.NewGuid(), null));
+    }
+
+    [Fact]
+    public async Task Organization_integration_keeps_global_UserRole_self_escalation_protection_without_role_claims()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var role = new RamshaIdentityRole(Guid.NewGuid(), "OwnGlobalRole");
+        Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
+        var actor = new RamshaIdentityUser(Guid.NewGuid(), "Actor"); actor.AddRole(role.Id);
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(actor);
+        await database.Work.Current!.SaveChangesAsync();
+        await services.GetRequiredService<IPermissionManager>().AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", actor.Id.ToString("D"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString("D"))], "test")));
+        Assert.True(await services.GetRequiredService<IPermissionRoleAssignments>().HasActiveRoleAssignmentAsync(actor.Id, role.Id));
+        await Assert.ThrowsAsync<RamshaErrorException>(() => services.GetRequiredService<IPermissionsService>().AssignAsync("test:read", "R", role.Name));
+    }
+
+    public sealed class AdditiveRoleDefinitions : IPermissionDefinitionProvider
+    {
+        public void Define(IPermissionDefinitionContext context) => context.Group("additiveRoles", group =>
+        {
+            group.Permission("test:scoped").WithProviders(["R"]);
+            group.Permission("test:userOnly").WithProviders(["U"]);
+        });
+    }
+
     [Fact]
     public async Task Organization_cleans_role_links_without_loading_Permissions_Identity()
     {
@@ -140,6 +233,8 @@ public class PermissionRoleLifecycleTests
             builder.Services.AddRamshaDbContext<Context>(o=>o
                 .ReplaceDbContext<IPermissionsDbContext>().ReplaceDbContext<IOrganizationDbContext>()
                 .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser,RamshaIdentityRole,Guid,RamshaIdentityUserRole<Guid>,RamshaIdentityRoleClaim<Guid>,RamshaIdentityUserClaim<Guid>,RamshaIdentityUserLogin<Guid>,RamshaIdentityUserToken<Guid>>> ());
+            builder.Services.AddTransient<AdditiveRoleDefinitions>();
+            builder.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<AdditiveRoleDefinitions>());
             builder.Services.AddTransient<PermissionWorkspaceTests.Definitions>();
             builder.Services.Configure<Ramsha.Authorization.RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<PermissionWorkspaceTests.Definitions>());
             app=builder.Build(); scope=app.Services.CreateScope();
