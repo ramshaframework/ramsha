@@ -10,6 +10,7 @@ using Ramsha.Permissions.Persistence;
 using Ramsha.Organization.Persistence;
 using Moq;
 using Ramsha.Common.Domain;
+using Ramsha.EntityFrameworkCore;
 using Ramsha.Identity.Contracts;
 using Ramsha.Identity.Domain;
 using Ramsha.Organization;
