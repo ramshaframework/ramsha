@@ -251,8 +251,13 @@ adapters in Identity.
 - Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses `IOrganizationRoleDirectory`, not Identity managers; its namespace now matches that application layer.
 - `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for active, unexpired role links and company-wide/exact-branch scope matching. It does not confer access: callers still validate active users and membership before querying.
 - Organization.Identity supplies the Identity directory, enables the assignment service/controller and replaces runtime R keys. Loading Organization alone still does not activate scoped Identity roles or their API.
-- Permissions owns grants and management/audit behavior. Permissions.Organization is the optional composition boundary for UC/UCB resolvers, Identity directory projection, role lifecycle grant maintenance and delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
+- Permissions owns grants and management/audit behavior. Permissions.Identity owns Identity directory projection and permission role lifecycle maintenance without Organization. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
 - Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
 - The base Permissions module no longer registers workspace evaluation caches or its identity directory default merely to satisfy type discovery. Only workspace activation registers them; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.
 
 Public routes, DTOs, grant keys and database mappings are unchanged. There are no migrations, UserRole conversions or new projects in this refactoring.
+
+
+Organization.Identity now projects the shared `IIdentityDirectory<Guid>` rather than performing
+separate user/role queries. Its role-link deletion handler is an Identity lifecycle subscriber,
+not a dependency of Permissions' role manager. See [shared Identity directory](identity-directory.md).

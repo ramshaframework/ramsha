@@ -9,12 +9,15 @@ Workspace services and scoped management policy are opt-in; grants and audit sto
 // General permission workspace, with an application-supplied identity directory:
 r.AddPermissionsWorkspace();
 
+// Identity-only directory + global roles + lifecycle (no Organization dependency):
+r.AddIdentityPermissions();
+
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
-r.AddIdentity().AddOrganizationPermissions();
+r.AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It composes `PermissionsWorkspaceModule` and
+package/namespace. It composes `IdentityPermissionsModule` and
 `OrganizationIdentityModule`; do not re-register the old ERP implementations.
 In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 `AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
@@ -37,7 +40,10 @@ required by the Organization adapter; custom/non-Identity systems can implement
 | target-aware management authorizer (formerly `ErpPermissionManagementAuthorizer`) | Permissions.Application |
 | UC/UCB resolvers (enabled by Organization composition only) | Permissions.Organization |
 | effective/target/audit workspace endpoints | Permissions.Api |
-| Identity directory adapter, role-manager lifecycle integration, scoped assignment delegation/audit bridge | Permissions.Organization |
+| Shared user/role reader | Identity.Contracts / Identity.Domain |
+| Identity projection adapter, global membership guard and permission role-manager integration | Permissions.Identity |
+| Scoped assignment delegation/audit bridge | Permissions.Organization |
+| Scoped link cleanup on role deletion | Organization.Identity |
 | company/branch memberships, scoped assignment relation and R runtime role keys | Organization / Organization.Identity |
 
 There is no `ExplicitRegistration` attribute or new discovery exclusion mechanism.
@@ -247,3 +253,10 @@ new projects, discovery exclusions, legacy endpoints or forwarding wrappers were
 - Both repositories resolve through the same contract and participate in the owning UoW.
   Audit writer still deliberately persists post-commit audit entries in its independent UoW;
   one context type does not mean one DbContext instance across independent transactions.
+
+
+### Identity-only integration and shared user/role reads
+
+See [Shared Identity directory](identity-directory.md) for `IIdentityDirectory<TId>`,
+`AddIdentityPermissions()` (no Organization), projection-only adapters and transactional
+Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.
