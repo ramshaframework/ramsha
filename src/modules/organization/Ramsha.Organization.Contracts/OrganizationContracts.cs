@@ -1,3 +1,5 @@
+using Ramsha.Organization.Shared;
+using Ramsha.Localization;
 using System.ComponentModel.DataAnnotations;
 using Ramsha.Common.Domain;
 
@@ -8,9 +10,9 @@ public enum BranchType { Standard = 0, Administrative = 1, Warehouse = 2, Sales 
 public record CompanyDto(Guid Id, string Code, string DisplayName, bool IsActive, Guid? GroupId);
 public record CompanyGroupDto(Guid Id, string Code, string DisplayName, bool IsActive);
 public record BranchDto(Guid Id, Guid CompanyId, string Code, string DisplayName, BranchType Type, bool IsMain, bool IsActive);
-public record CreateCompanyGroupInput([Required, MaxLength(50)] string Code, [Required, MaxLength(250)] string DisplayName);
-public record CreateBranchInput([Required, MaxLength(50)] string Code, [Required, MaxLength(250)] string DisplayName, BranchType Type = BranchType.Standard, bool IsMain = false);
-public record CreateCompanyInput([Required, MaxLength(50)] string Code, [Required, MaxLength(250)] string DisplayName, Guid? GroupId = null, List<CreateBranchInput>? Branches = null);
+public record CreateCompanyGroupInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName);
+public record CreateBranchInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName, BranchType Type = BranchType.Standard, bool IsMain = false);
+public record CreateCompanyInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName, Guid? GroupId = null, List<CreateBranchInput>? Branches = null);
 public record CompanyDetailDto(Guid Id, string Code, string DisplayName, bool IsActive, CompanyGroupDto? Group, List<BranchDto> Branches);
 public record SetCompanyAccessRequest(BranchAccessMode BranchAccessMode, IReadOnlyList<Guid>? BranchIds);
 

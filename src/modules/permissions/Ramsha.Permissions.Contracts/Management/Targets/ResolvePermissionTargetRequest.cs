@@ -1,10 +1,12 @@
+using Ramsha.Permissions.Shared;
+using Ramsha.Localization;
 using System.ComponentModel.DataAnnotations;
 
 namespace Ramsha.Permissions.Contracts;
 
 public sealed class ResolvePermissionTargetRequest
 {
-    [Required]
+    [LocalizedRequired<RamshaPermissionsResource>]
     public string ProviderName { get; set; } = string.Empty;
     public Guid? UserId { get; set; }
     public Guid? RoleId { get; set; }

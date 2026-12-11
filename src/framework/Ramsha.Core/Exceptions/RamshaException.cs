@@ -22,9 +22,7 @@ public class RamshaException : Exception
     public string? Code { get; init; }
 
     [JsonIgnore]
-    public object?[]? LocalizationArguments { get; init; }
-    [JsonIgnore]
-    public object?[]? MessageLocalizationArguments { get; set; }
+    public object?[]? LocalizationArguments { get; set; }
     [JsonIgnore]
     public string? LocalizationKey { get; set; }
     [JsonIgnore]
@@ -40,5 +38,5 @@ public class RamshaException : Exception
     /// <summary>Creates a result without resolving culture/services or formatting arguments.</summary>
     public virtual RamshaErrorResult ToResult() => new(
         RamshaResultStatus.InternalError, Code ?? RamshaErrorsCodes.INTERNAL_ERROR, _providedMessage)
-        { LocalizationArguments = MessageLocalizationArguments ?? LocalizationArguments, LocalizationKey = LocalizationKey, LocalizationResourceType = LocalizationResourceType };
+        { LocalizationArguments = LocalizationArguments, LocalizationKey = LocalizationKey, LocalizationResourceType = LocalizationResourceType };
 }

@@ -1,3 +1,5 @@
+using Ramsha.Identity.Shared;
+using Ramsha.Localization;
 using System.ComponentModel.DataAnnotations;
 using System;
 using System.Collections.Generic;
@@ -9,7 +11,7 @@ namespace Ramsha.Identity.Contracts;
 
 public class CreateRamshaIdentityRoleDto
 {
-    [Required, StringLength(256)]
+    [LocalizedRequired<RamshaIdentityResource>, LocalizedStringLength<RamshaIdentityResource>(256)]
     public string Name { get; set; } = string.Empty;
     public bool IsDefault { get; set; }
 }

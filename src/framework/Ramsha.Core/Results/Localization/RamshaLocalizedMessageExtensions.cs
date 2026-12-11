@@ -15,7 +15,7 @@ public static class RamshaLocalizedMessageExtensions
         // Module call sites construct these exceptions with a blank message.
         error.LocalizationKey = key;
         error.LocalizationResourceType = typeof(TResource);
-        error.MessageLocalizationArguments = arguments;
+        error.LocalizationArguments = arguments;
         return error;
     }
 

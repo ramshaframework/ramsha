@@ -30,5 +30,10 @@
   "Organization:Messages:ASingleValidXCompanyIdIsRequired": "A single valid X-Company-Id is required.",
   "Organization:Messages:InvalidXBranchId": "Invalid X-Branch-Id.",
   "Organization:Messages:BranchContextIsRequired": "Branch context is required.",
-  "Organization:Messages:OrganizationScopeAccessIsDenied": "Organization scope access is denied."
+  "Organization:Messages:OrganizationScopeAccessIsDenied": "Organization scope access is denied.",
+  "Validation:Required": "The field {0} is required.",
+  "Validation:EmailAddress": "The field {0} is not a valid email address.",
+  "Validation:StringLength": "The field {0} must contain between {2} and {1} characters.",
+  "Validation:MinLength": "The field {0} must contain at least {1} items or characters.",
+  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters."
 }

@@ -73,5 +73,10 @@
   "Permissions:Messages:NoPermissionExistsWithThisName": "لا توجد صلاحية بهذا الاسم: {0}",
   "Permissions:Messages:PermissionIsNotAvailableForProvider": "الصلاحية {0} غير متاحة للمصدر {1}.",
   "Permissions:Messages:OrganizationManagementIsNotAllowed": "إدارة التنظيم غير مسموحة.",
-  "Permissions:Messages:InvalidOrganizationScopeHeader": "ترويسة النطاق التنظيمي غير صالحة."
+  "Permissions:Messages:InvalidOrganizationScopeHeader": "ترويسة النطاق التنظيمي غير صالحة.",
+  "Validation:Required": "الحقل {0} مطلوب.",
+  "Validation:EmailAddress": "الحقل {0} ليس عنوان بريد إلكتروني صالحًا.",
+  "Validation:StringLength": "يجب أن يحتوي الحقل {0} على عدد أحرف بين {2} و{1}.",
+  "Validation:MinLength": "يجب أن يحتوي الحقل {0} على {1} من العناصر أو الأحرف على الأقل.",
+  "Validation:MaxLength": "يجب ألا يتجاوز الحقل {0} عدد {1} من العناصر أو الأحرف."
 }

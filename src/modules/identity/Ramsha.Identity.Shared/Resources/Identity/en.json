@@ -56,5 +56,10 @@
   "Identity:Validation:PasswordRequiresUpper": "Passwords must have at least one uppercase letter.",
   "Identity:Validation:RecoveryCodeRedemptionFailed": "The recovery code is invalid.",
   "Identity:Messages:OperationFailed": "The Identity operation could not be completed.",
-  "Identity:Messages:CouldNotGetAValidUsernameForTheGivenEmailAddress": "Could not get a valid username for the given email address"
+  "Identity:Messages:CouldNotGetAValidUsernameForTheGivenEmailAddress": "Could not get a valid username for the given email address",
+  "Validation:Required": "The field {0} is required.",
+  "Validation:EmailAddress": "The field {0} is not a valid email address.",
+  "Validation:StringLength": "The field {0} must contain between {2} and {1} characters.",
+  "Validation:MinLength": "The field {0} must contain at least {1} items or characters.",
+  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters."
 }

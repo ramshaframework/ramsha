@@ -16,5 +16,10 @@
   "SettingsManagement:Messages:AUserIdentifierIsRequired": "A user identifier is required.",
   "SettingsManagement:Messages:InvalidSettingsProviderScope": "Invalid settings provider scope.",
   "SettingsManagement:Messages:TheSettingWasChangedByAnotherRequestReloadAndRetry": "The setting was changed by another request. Reload and retry.",
-  "SettingsManagement:Messages:AConcurrentSettingWriteConflictedReloadAndRetry": "A concurrent setting write conflicted. Reload and retry."
+  "SettingsManagement:Messages:AConcurrentSettingWriteConflictedReloadAndRetry": "A concurrent setting write conflicted. Reload and retry.",
+  "Validation:Required": "The field {0} is required.",
+  "Validation:EmailAddress": "The field {0} is not a valid email address.",
+  "Validation:StringLength": "The field {0} must contain between {2} and {1} characters.",
+  "Validation:MinLength": "The field {0} must contain at least {1} items or characters.",
+  "Validation:MaxLength": "The field {0} must contain no more than {1} items or characters."
 }
