@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Authorization;
+using Ramsha.Organization.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
@@ -10,6 +12,16 @@ public sealed class OrganizationPermissionsModule : RamshaModule
     public override void Register(RegisterContext context) => context.DependsOn<PermissionsContractsModule>().DependsOn<OrganizationContractsModule>();
     public override void BuildServices(BuildServicesContext context)
     {
+        // Replace only the default endpoint gates for role assignments. Target-aware
+        // service authorization remains mandatory, and explicit host policies win.
+        context.Services.AddAuthorizationCore(options =>
+        {
+            foreach (var name in new[] { OrganizationPermissions.RoleAssignments.Default, OrganizationPermissions.RoleAssignments.Manage })
+                if (options.GetPolicy(name) is null)
+                    options.AddPolicy(name, policy => policy.RequireAuthenticatedUser()
+                        .AddRequirements(new RoleAssignmentPermissionRequirement()));
+        });
+        context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IAuthorizationHandler, RoleAssignmentPermissionHandler>());
         context.Services.AddScoped<RoleCompanyPermissionValueResolver>();
         context.Services.AddScoped<RoleCompanyBranchPermissionValueResolver>();
         context.Services.AddScoped<UserCompanyPermissionValueResolver>();
