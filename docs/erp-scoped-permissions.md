@@ -119,7 +119,12 @@ RoleBranchAccess(UserId, RoleId, CompanyId, BranchId) من Organization، مع �
 ## 4. فعّل المصادر النطاقية من وحدات الفريمورك
 
 فعّل AddOrganizationPermissions أو DependsOn<OrganizationPermissionsModule> بدل إنشاء resolvers
-داخل ERP. اترك AppOrganizationDbContext مستقلًا ويستبدل IOrganizationDbContext بالطريقة المعتادة.
+داخل ERP. التكامل لا يفعّل Identity تلقائيًا؛ مع Identity المدمج فعّل IdentityModule و
+OrganizationIdentityModule صراحة من موديولات التطبيق المالكة لهما، أو استخدم
+AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions(). يبقى تنظيف روابط الأدوار
+عند الحذف في OrganizationIdentityModule؛ لا تُسقط تفعيله إذا احتجت هذا التنظيف.
+مع نظام مستخدمين بديل سجّل IUserFinder<Guid>/IRoleFinder<Guid> دون موديولات Identity.
+اترك AppOrganizationDbContext مستقلًا ويستبدل IOrganizationDbContext بالطريقة المعتادة.
 
 - U عامة للمستخدم، وR عامة لأدواره العادية عبر UserRole.
 - UC للمستخدم في الشركة وفروعها، وUCB للمستخدم في فرع محدد.

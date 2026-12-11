@@ -24,7 +24,9 @@ Custom user systems provide framework finders instead and omit these Identity ca
 Do not re-register the old ERP implementations.
 In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 `AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
-separate app-owned modules and contexts. All replacement user/role classes are
+separate app-owned modules and contexts. With built-in Identity explicitly depend on
+IdentityModule and OrganizationIdentityModule from the appropriate app-owned modules;
+OrganizationPermissionsModule no longer supplies them transitively. All replacement user/role classes are
 resolved from the existing prepared Identity replacement options. Guid IDs are
 required by the Organization adapter; custom/non-Identity systems can implement
 `IUserFinder<Guid>` and `IRoleFinder<Guid>` from Ramsha.Common.Domain with the general workspace.
@@ -186,8 +188,9 @@ seeder implementations/registrations from ERP once its schema/data mapping has
 been reviewed. Import the framework contracts instead of retaining duplicate
 interfaces. Remove legacy ERP copies; the framework R/RC/RCB resolvers intentionally coexist. Do not run duplicate audited decorators.
 Replace references to `ErpPermissionManagementAuthorizer` with the new
-`WorkspacePermissionManagementAuthorizer` only where needed; ordinary consumers
-should use `IPermissionManagementAuthorizer` / `IScopedRoleAssignmentAuthorizer`.
+the appropriate `IPermissionManagementAuthorizer`, `IPermissionWorkspaceAccess`, or
+`IScopedRoleAssignmentAuthorizer` contract instead of coupling UI/query services to the
+concrete `WorkspacePermissionManagementAuthorizer`.
 Keep only app-specific permissions, presentation and genuine ERP rules in the
 app projects. The old narrow `IAppPermissionsDbContext` is unnecessary when it
 only duplicated the framework grant/audit sets.
