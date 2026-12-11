@@ -10,15 +10,15 @@ Workspace services and scoped management policy are opt-in; grants and audit sto
 r.AddPermissionsWorkspace();
 
 // Identity-backed finders + global role membership (no Organization dependency):
-r.AddIdentityPermissions();
+r.AddIdentity().AddPermissionsWorkspace();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
 r.AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It composes `IdentityPermissionsModule` and
-`OrganizationIdentityModule`; do not re-register the old ERP implementations.
+package/namespace. It directly composes `PermissionsWorkspaceModule`, `IdentityModule`
+and `OrganizationIdentityModule` (no separate Identity bridge); do not re-register the old ERP implementations.
 In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 `AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
 separate app-owned modules and contexts. All replacement user/role classes are
@@ -41,7 +41,7 @@ required by the Organization adapter; custom/non-Identity systems can implement
 | UC/UCB and RC/RCB resolvers (enabled by Organization composition only) | Permissions.Organization |
 | effective/target/audit workspace endpoints | Permissions.Api |
 | Shared user/role finder contracts / Identity-backed query implementations | Common.Domain / Identity.Domain |
-| Global membership guard | Permissions.Identity |
+| Global membership guard using framework IUserFinder.HasRoleAsync directly | Permissions.Application |
 | Scoped assignment delegation/audit bridge | Permissions.Organization |
 | Scoped link cleanup on role deletion | Organization.Identity |
 | user/role company and branch access tables, role access management and deletion cleanup | Organization / Organization.Identity |
@@ -228,11 +228,11 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
 3. Replace `IPermissionAuditService` with `IPermissionAuditWriter` for trusted mutation-side
    recording or `IPermissionAuditQueryService` for authorized management reads. Their implementations
    have separate dependencies; the writer does not depend on a management authorizer.
-4. User/role lookups use framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`. Supply role-link behavior
-   through `IPermissionRoleAssignments`; Organization composition installs its adapter automatically.
-   Without an adapter, scoped roles are empty and unknown shared-role membership is treated
-   conservatively for self-escalation checks. A custom Identity integration must include global
-   role membership in `HasActiveRoleAssignmentAsync` if it uses global UserRole grants.
+4. User/role reads use framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`. Global shared-role
+   self-escalation checks call `IUserFinder<Guid>.HasRoleAsync` directly; custom user systems must
+   implement live global membership there. `IPermissionRoleAssignments` now contains only scoped
+   company/branch reads; Organization supplies its adapter, otherwise these reads are empty.
+   No active-user finder means management is denied; there is no unknown-membership adapter bypass.
 5. `IEffectivePermissionsService.GetForCurrentUserAsync(request, cancellationToken)` reads its
    caller from `IPrincipalAccessor`. No principal/header arguments; trusted jobs can use the existing
    principal scope API. HTTP scope precedence is handled exclusively by the controller:
@@ -261,5 +261,5 @@ new projects, discovery exclusions, legacy endpoints or forwarding wrappers were
 ### Identity-only integration and shared user/role reads
 
 See [Framework user/role finders](identity-directory.md) for `IUserFinder<TId>` / `IRoleFinder<TId>`,
-`AddIdentityPermissions()` (no Organization), projection-only adapters and transactional
-Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.
+direct `AddIdentity().AddPermissionsWorkspace()` composition (no Organization), and
+transactional Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.

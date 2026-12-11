@@ -215,6 +215,21 @@ public class PermissionsIdentityIntegrationTests
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => roles.FindByIdsAsync(Array.Empty<Guid>(), cancelled.Token));
     }
 
+    [Fact]
+    public async Task Workspace_without_a_user_finder_denies_management_before_reading_grants()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddPermissionsWorkspace());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.IsType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D"))], "test")));
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => services.GetRequiredService<IPermissionManagementAuthorizer>()
+            .AuthorizeAsync(new(PermissionManagementOperation.ReadCatalog)));
+        Assert.Equal(RamshaResultStatus.Forbidden, error.Status);
+    }
+
     public sealed class StringUser : RamshaIdentityUser<string> { }
     public sealed class StringRole : RamshaIdentityRole<string> { }
     public sealed class IntUser : RamshaIdentityUser<int> { }

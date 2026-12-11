@@ -50,25 +50,30 @@ copy user/role queries or maintain alternate lookup DTOs/defaults. Base modules 
 independent of Identity; only optional integration projects enable Identity-specific
 role access management and scoped permission evaluation.
 
-## Identity-only Permissions integration
+## Direct Identity + Permissions composition
 
-Reference `Ramsha.Permissions.Identity` and enable:
+There is no separate Permissions/Identity bridge project or builder method. Enable the
+existing modules directly:
 
 ```csharp
-using Ramsha.Permissions.Identity;
+using Ramsha.Permissions;
 
-builder.Services.AddRamsha(r => r.AddIdentityPermissions());
+builder.Services.AddRamsha(r => r.AddIdentity().AddPermissionsWorkspace());
+// Reversing the two builder calls is supported as well.
 ```
 
-This composes the existing Identity module and Permissions workspace. It enables Identity-backed framework
-finders and the global UserRole membership guard. It does
-not reference, enable or require Organization, its tables, middleware, memberships or scopes.
-Ordinary runtime R keys continue using the existing claims role-key provider. Live database
-UserRole membership also protects shared-role writes against indirect self-escalation, even
-when a stale token omits role claims.
+Identity supplies the neutral framework finders. Permissions queries
+`IUserFinder<Guid>.HasRoleAsync` directly for global shared-role self-escalation checks;
+no adapter or scoped-role service supplies global membership. Live database membership
+protects writes even when role claims are missing from the token. Ordinary runtime R
+keys continue using the existing authenticated claims role-key provider.
 
-This bridge currently requires **Guid** keys because Permissions management target contracts
-use Guid. That restriction does not apply to the general framework finders.
+Neither base module acquires a dependency on the other or on Organization. Without
+Organization, scoped role access reads default to empty. Non-Identity applications can
+provide the same framework finder contracts, including accurate `HasRoleAsync` behavior.
+The default finder returns no active user, so management fails closed when no provider
+exists. Management targets still use Guid; general framework finders retain their
+configured key types without silently converting int/string identities to Guid.
 
 ## Optional Organization layer
 
@@ -78,7 +83,7 @@ using Ramsha.Permissions.Organization;
 builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
 ```
 
-This composes IdentityPermissionsModule and OrganizationIdentityModule, then adds only UC/UCB,
+This directly composes PermissionsWorkspaceModule, IdentityModule and OrganizationIdentityModule, then adds UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
 It adds independent RC/RCB resolvers and separate RoleCompanyAccess / RoleBranchAccess
 user-role membership sources, without replacing global R. Scoped sources read only
@@ -95,9 +100,9 @@ Explicit application RoleManager registrations remain authoritative; custom over
 retain the base implementation or preserve this transactional hook contract themselves.
 
 Organization.Identity owns `OrganizationRoleDeletionHandler`, which removes its scoped links.
-It works **without Permissions.Identity**. Identity's ordinary manager and the optional
-Organization cleanup hook remain in use. Permissions.Identity no longer replaces the
-RoleManager and does not rename/delete R/RC/RCB grants or guard orphan-name reuse.
+It works **without Permissions workspace**. Identity's ordinary manager and the optional
+Organization cleanup hook remain in use. Permissions does not replace the RoleManager
+and does not rename/delete R/RC/RCB grants or guard orphan-name reuse.
 Those exact-name grants remain unchanged; review them explicitly before renaming,
 deleting or reusing a role name. Reuse can make surviving grants applicable again.
 
