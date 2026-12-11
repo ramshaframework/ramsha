@@ -196,20 +196,20 @@ bootstrap process. No default admin is introduced.
 
 ## Optional Identity scoped roles
 
-Role-access management is owned by Organization.Application and Organization.Api. Enable
-`r.AddOrganizationRoles()` (OrganizationRolesModule in the existing Organization project)
-with framework user/role finders; it does not require built-in Identity. Base Organization
-keeps this service disabled, and role-management endpoints return NotFound when disabled.
-Permissions.Organization opts into it automatically.
+Role-assignment management is part of Organization.Application and Organization.Api.
+`r.AddOrganization()` enables the assignment service and endpoints alongside the other
+Organization services; there is no separate role-management module, builder call or
+activation flag. It uses framework user/role finders without requiring built-in Identity.
+Authorization and target/user/scope validation still run on every management operation.
 
 With built-in Identity, reference `Ramsha.Organization.Identity`, enable Identity normally,
-and explicitly add `r.AddOrganizationIdentity()` (OrganizationIdentityModule). This enables
-neutral role management too and registers the Identity-specific scoped-link deletion hook.
+and explicitly add `r.AddOrganizationIdentity()` (OrganizationIdentityModule) to register
+the Identity-specific scoped-link deletion hook. This hook does not own assignment service/API registration.
 This adapter currently supports **Guid Identity IDs**, including replacement user
 and role classes. Non-Guid apps can use the base module with their own directory.
 
-Scoped user-role memberships use two tables: `RoleCompanyAccess` (UserId + RoleId +
-CompanyId) and `RoleBranchAccess` (UserId + RoleId + CompanyId + BranchId), each with
+Scoped user-role memberships use two tables: `RoleCompanyAssignment` (UserId + RoleId +
+CompanyId) and `RoleBranchAssignment` (UserId + RoleId + CompanyId + BranchId), each with
 activation and expiry. Ordinary Identity UserRole is independent and unchanged.
 Permissions.Organization evaluates R (global), RC (company and its branches), and
 RCB (exact branch) independently; scoped memberships never consume R grants or imply
@@ -245,7 +245,7 @@ public class AppOrganizationModule : RamshaModule
 }
 ```
 
-Add `OrganizationRolesModule` for neutral scoped-role management. Add
+Organization already includes neutral scoped-role assignment management. Add
 `OrganizationIdentityModule` explicitly when built-in Identity must clean those scoped
 memberships on role deletion; Permissions.Organization no longer adds it implicitly.
 ERP-specific Department entities, mappings, services, permissions and onboarding
@@ -259,9 +259,9 @@ adapters in Identity.
 - Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
 - Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`, not Identity managers; its namespace now matches that application layer.
 - `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for separate active, unexpired company and exact-branch user-role links. It does not confer access: callers still validate active users and membership before querying.
-- OrganizationRolesModule enables the assignment service/controller without Identity.
-- Organization.Identity installs the built-in Identity deletion hook and opts into OrganizationRolesModule. Enable Identity normally to supply its finders/stores.
-- Permissions.Organization owns RC/RCB evaluation and enables OrganizationRolesModule, but never enables Identity or its cleanup hook implicitly. Loading base Organization alone does not enable role management.
+- OrganizationModule includes assignment management; its Application module registers the service and its API owns the controller. There is no separate activation flag.
+- Organization.Identity installs only the built-in Identity deletion hook. Enable Identity normally to supply its finders/stores.
+- Permissions.Organization owns RC/RCB evaluation and composes OrganizationModule, but never enables Identity or its cleanup hook implicitly. Merely loading assemblies without enabling Organization still does not register its management services.
 - Permissions owns grants and management/audit behavior. Identity supplies framework finders; Permissions.Application queries IUserFinder directly for global membership without replacing the RoleManager or maintaining grants automatically. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
 - Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
 - The base Permissions module no longer registers workspace evaluation caches merely to satisfy type discovery. Framework finder defaults are neutral and fail closed; only workspace activation registers its caches; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.

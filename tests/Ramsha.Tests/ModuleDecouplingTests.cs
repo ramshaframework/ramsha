@@ -2,7 +2,6 @@ using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Moq;
 using Ramsha.Common.Domain;
 using Ramsha.Identity.Contracts;
@@ -35,7 +34,6 @@ public class ModuleDecouplingTests
         Assert.Null(services.GetService<RoleManager<RamshaIdentityRole>>());
         Assert.Empty(services.GetServices<IIdentityRoleDeletionHandler<Guid>>());
         Assert.IsType<OrganizationRoleAssignmentService>(services.GetRequiredService<IOrganizationRoleAssignmentService>());
-        Assert.True(services.GetRequiredService<IOptions<OrganizationRoleAssignmentOptions>>().Value.Enabled);
         Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r => r.Name!.StartsWith("Ramsha.Identity", StringComparison.Ordinal));
     }
 
@@ -52,27 +50,28 @@ public class ModuleDecouplingTests
     }
 
     [Fact]
-    public async Task Base_Organization_keeps_role_management_disabled_and_endpoints_fail_closed()
+    public async Task Base_Organization_registers_role_assignment_management_without_Identity_or_workspace()
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddRamsha(r => r.AddOrganization());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
-        Assert.Null(scope.ServiceProvider.GetService<IOrganizationRoleAssignmentService>());
-        var controller = new OrganizationRoleAssignmentsController(scope.ServiceProvider);
-        var error = Assert.Throws<RamshaErrorException>(() => { _ = controller.Get(Guid.NewGuid(), Guid.NewGuid(), null, default); });
-        Assert.Equal(RamshaResultStatus.NotFound, error.Status);
+        Assert.IsType<OrganizationRoleAssignmentService>(scope.ServiceProvider.GetRequiredService<IOrganizationRoleAssignmentService>());
+        Assert.Null(scope.ServiceProvider.GetService<RoleManager<RamshaIdentityRole>>());
+        Assert.Empty(scope.ServiceProvider.GetServices<IIdentityRoleDeletionHandler<Guid>>());
+        Assert.Null(scope.ServiceProvider.GetService<IPermissionWorkspaceAccess>());
         Assert.Equal(typeof(CompaniesController).Assembly, typeof(OrganizationRoleAssignmentsController).Assembly);
     }
 
     [Fact]
-    public async Task Neutral_role_management_can_be_enabled_without_Identity_or_Permissions_workspace()
+    public async Task Role_assignment_controller_uses_the_registered_service_with_exact_target_and_cancellation()
     {
-        var builder = WebApplication.CreateBuilder();
-        builder.Services.AddRamsha(r => r.AddOrganizationRoles());
-        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
-        Assert.IsType<OrganizationRoleAssignmentService>(scope.ServiceProvider.GetRequiredService<IOrganizationRoleAssignmentService>());
-        Assert.Null(scope.ServiceProvider.GetService<RoleManager<RamshaIdentityRole>>());
-        Assert.Null(scope.ServiceProvider.GetService<IPermissionWorkspaceAccess>());
+        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
+        var service = new Mock<IOrganizationRoleAssignmentService>(MockBehavior.Strict);
+        service.Setup(x => x.GetAsync(user, company, branch, token)).ReturnsAsync(Array.Empty<OrganizationRoleAssignmentDto>());
+        var controller = new OrganizationRoleAssignmentsController(service.Object);
+        Assert.Empty(await controller.Get(user, company, branch, token));
+        service.VerifyAll();
     }
 
     [Fact]

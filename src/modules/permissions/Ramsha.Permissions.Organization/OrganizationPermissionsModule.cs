@@ -8,7 +8,7 @@ using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Organization;
 public sealed class OrganizationPermissionsModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<PermissionsWorkspaceModule>().DependsOn<OrganizationRolesModule>();
+    public override void Register(RegisterContext context) => context.DependsOn<PermissionsWorkspaceModule>().DependsOn<OrganizationModule>();
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, OrganizationPermissionRoleAssignments>());

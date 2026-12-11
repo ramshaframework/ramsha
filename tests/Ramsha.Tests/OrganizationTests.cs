@@ -122,9 +122,9 @@ public partial class OrganizationTests
     [Fact]
     public void Role_access_types_require_user_role_and_exact_scope_identifiers()
     {
-        Assert.Throws<ArgumentException>(() => new RoleCompanyAccess(Guid.Empty, Guid.NewGuid(), Guid.NewGuid()));
-        Assert.Throws<ArgumentException>(() => new RoleBranchAccess(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Empty));
-        var access = new RoleCompanyAccess(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
+        Assert.Throws<ArgumentException>(() => new RoleCompanyAssignment(Guid.Empty, Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Throws<ArgumentException>(() => new RoleBranchAssignment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.Empty));
+        var access = new RoleCompanyAssignment(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
         Assert.True(access.IsActive); access.Update(false, null); Assert.False(access.IsActive);
     }
 

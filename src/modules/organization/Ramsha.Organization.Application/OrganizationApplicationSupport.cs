@@ -63,5 +63,6 @@ public class OrganizationApplicationModule : RamshaModule
         context.Services.TryAddTransient<IOrganizationManagementAuthorizer, OrganizationManagementAuthorizer>();
         context.Services.TryAddTransient<IOrganizationService, OrganizationService>();
         context.Services.TryAddTransient<IOrganizationAccessService, OrganizationAccessService>();
+        context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
     }
 }

@@ -13,8 +13,8 @@ public interface IOrganizationDbContext : IRamshaEFDbContext
     DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses { get; }
     DbSet<UserCompanyAccess> UserCompanyAccesses { get; }
     DbSet<UserBranchAccess> UserBranchAccesses { get; }
-    DbSet<RoleCompanyAccess> RoleCompanyAccesses { get; }
-    DbSet<RoleBranchAccess> RoleBranchAccesses { get; }
+    DbSet<RoleCompanyAssignment> RoleCompanyAssignments { get; }
+    DbSet<RoleBranchAssignment> RoleBranchAssignments { get; }
 }
 [ConnectionString("Organization")]
 public class OrganizationDbContext(DbContextOptions<OrganizationDbContext> options)
@@ -26,8 +26,8 @@ public class OrganizationDbContext(DbContextOptions<OrganizationDbContext> optio
     public DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses => Set<GlobalOrganizationAccess>();
     public DbSet<UserCompanyAccess> UserCompanyAccesses => Set<UserCompanyAccess>();
     public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
-    public DbSet<RoleCompanyAccess> RoleCompanyAccesses => Set<RoleCompanyAccess>();
-    public DbSet<RoleBranchAccess> RoleBranchAccesses => Set<RoleBranchAccess>();
+    public DbSet<RoleCompanyAssignment> RoleCompanyAssignments => Set<RoleCompanyAssignment>();
+    public DbSet<RoleBranchAssignment> RoleBranchAssignments => Set<RoleBranchAssignment>();
     protected override void OnModelCreating(ModelBuilder builder)
     {
         builder.ConfigureOrganization();
@@ -72,9 +72,9 @@ public static class OrganizationModelBuilderExtensions
             e.HasOne<UserCompanyAccess>().WithMany().HasForeignKey(x => new { x.UserId, x.CompanyId }).OnDelete(DeleteBehavior.Cascade);
             e.HasOne<Branch>().WithMany().HasForeignKey(x => new { x.CompanyId, x.BranchId }).HasPrincipalKey(x => new { x.CompanyId, x.Id }).OnDelete(DeleteBehavior.Cascade);
         });
-        builder.Entity<RoleCompanyAccess>(e =>
+        builder.Entity<RoleCompanyAssignment>(e =>
         {
-            e.ToTable("RoleCompanyAccesses"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.ToTable("RoleCompanyAssignments"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId }).IsUnique();
             e.HasIndex(x => new { x.UserId, x.CompanyId });
             e.Property(x => x.ExpiresAtUtc).HasConversion(
@@ -82,9 +82,9 @@ public static class OrganizationModelBuilderExtensions
                 value => value.HasValue ? new DateTimeOffset(value.Value, TimeSpan.Zero) : (DateTimeOffset?)null);
             e.HasOne<Company>().WithMany().HasForeignKey(x => x.CompanyId).OnDelete(DeleteBehavior.Restrict);
         });
-        builder.Entity<RoleBranchAccess>(e =>
+        builder.Entity<RoleBranchAssignment>(e =>
         {
-            e.ToTable("RoleBranchAccesses"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
+            e.ToTable("RoleBranchAssignments"); e.HasKey(x => x.Id); e.Property(x => x.Id).ValueGeneratedNever();
             e.HasIndex(x => new { x.UserId, x.RoleId, x.CompanyId, x.BranchId }).IsUnique();
             e.HasIndex(x => new { x.UserId, x.CompanyId, x.BranchId });
             e.Property(x => x.ExpiresAtUtc).HasConversion(

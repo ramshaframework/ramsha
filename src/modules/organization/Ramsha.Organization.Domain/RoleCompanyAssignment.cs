@@ -2,13 +2,13 @@ using Ramsha.Common.Domain;
 namespace Ramsha.Organization.Domain;
 
 /// <summary>Explicit user-role membership in one company and its branches. Never implies global UserRole membership or organization access.</summary>
-public class RoleCompanyAccess : Entity<Guid>
+public class RoleCompanyAssignment : Entity<Guid>
 {
-    protected RoleCompanyAccess() { }
-    public RoleCompanyAccess(Guid userId, Guid roleId, Guid companyId, DateTimeOffset? expiresAtUtc = null)
+    protected RoleCompanyAssignment() { }
+    public RoleCompanyAssignment(Guid userId, Guid roleId, Guid companyId, DateTimeOffset? expiresAtUtc = null)
     {
         if (userId == Guid.Empty || roleId == Guid.Empty || companyId == Guid.Empty)
-            throw new ArgumentException("Invalid role access.");
+            throw new ArgumentException("Invalid role assignment.");
         Id = Guid.NewGuid(); UserId = userId; RoleId = roleId; CompanyId = companyId;
         Update(true, expiresAtUtc);
     }

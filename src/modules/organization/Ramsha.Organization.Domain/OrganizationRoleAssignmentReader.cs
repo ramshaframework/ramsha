@@ -3,7 +3,7 @@ using Ramsha.Organization.Contracts;
 namespace Ramsha.Organization.Domain;
 
 /// <summary>Separate live membership sources for RC and RCB. Callers enforce user/scope access.</summary>
-public sealed class OrganizationRoleAssignmentReader(IRepository<RoleCompanyAccess> companies, IRepository<RoleBranchAccess> branches) : IOrganizationRoleAssignmentReader
+public sealed class OrganizationRoleAssignmentReader(IRepository<RoleCompanyAssignment> companies, IRepository<RoleBranchAssignment> branches) : IOrganizationRoleAssignmentReader
 {
     public async Task<IReadOnlyList<Guid>> FindCompanyRoleIdsAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default)
     {

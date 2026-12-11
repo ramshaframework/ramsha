@@ -10,7 +10,7 @@ for those keys; no applicable grant returns None, not Deny. Duplicate/blank keys
 
 `IRolePermissionKeyProvider` is the global R membership source; do not replace it
 with company/branch memberships. Optional Organization composition adds independent
-RC and RCB resolvers over RoleCompanyAccess and RoleBranchAccess. See
+RC and RCB resolvers over RoleCompanyAssignment and RoleBranchAssignment. See
 [Scoped role access](scoped-role-access.md) for exact keys, authorization and migration.
 There is exactly one resolver per provider. Authorization itself still has no dependency
 on Identity, Organization, company tables or branch tables.

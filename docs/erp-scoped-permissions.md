@@ -107,11 +107,11 @@
 RoleId مرجعًا ثابتًا، ويحل backend الاسم الموثوق والمفتاح الفعلي. لا توجد صيانة تلقائية لمنح
 R/RC/RCB عند إعادة تسمية الدور أو حذفه، ولا حارس تلقائي للمنح اليتيمة عند إعادة استخدام اسمه.
 راجع المنح واسحبها أو أعد منحها صراحة حسب سياسة التطبيق؛ إعادة استخدام الاسم قد تفعل منحًا قديمة.
-يبقى تنظيف RoleCompanyAccess وRoleBranchAccess عند حذف الدور داخل Organization.Identity مستقلًا
+يبقى تنظيف RoleCompanyAssignment وRoleBranchAssignment عند حذف الدور داخل Organization.Identity مستقلًا
 عن منح الصلاحيات، ولا تنسخ هذا التنظيف داخل ERP.
 
-استخدم RoleCompanyAccess(UserId, RoleId, CompanyId) و
-RoleBranchAccess(UserId, RoleId, CompanyId, BranchId) من Organization، مع التفعيل والانتهاء.
+استخدم RoleCompanyAssignment(UserId, RoleId, CompanyId) و
+RoleBranchAssignment(UserId, RoleId, CompanyId, BranchId) من Organization، مع التفعيل والانتهاء.
 هكذا يمكن إسناد نفس الدور لأحمد في شركة ألف ولسارة في فرع بشركة باء دون تداخل.
 لا تنشئ OrganizationRoleAssignment قديمة أو جدول إسناد موازٍ. يحتفظ كل من الجدولين بالمستخدم.
 خدمة/API إسناد الأدوار الموحدة تدير الجدولين حسب وجود BranchId.
@@ -128,8 +128,8 @@ AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions(). يبقى �
 
 - U عامة للمستخدم، وR عامة لأدواره العادية عبر UserRole.
 - UC للمستخدم في الشركة وفروعها، وUCB للمستخدم في فرع محدد.
-- RC للدور المرتبط بالمستخدم عبر RoleCompanyAccess في الشركة وفروعها.
-- RCB للدور المرتبط بالمستخدم عبر RoleBranchAccess في ذلك الفرع فقط.
+- RC للدور المرتبط بالمستخدم عبر RoleCompanyAssignment في الشركة وفروعها.
+- RCB للدور المرتبط بالمستخدم عبر RoleBranchAssignment في ذلك الفرع فقط.
 - إسناد نطاقي لا يستهلك منح R ولا يتحول إلى UserRole عامة، وRC وRCB لا يستبدل أحدهما الآخر.
 - لا تستبدل IRolePermissionKeyProvider لتنفيذ النطاق؛ يبقى مصدر الأدوار العامة فقط.
 - مفاتيح RC/RCB يولدها backend من الاسم المطابق والنطاق، ولا يركبها frontend أو يحوّلها إلى RoleId.

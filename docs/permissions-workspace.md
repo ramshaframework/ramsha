@@ -17,7 +17,7 @@ r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It composes `PermissionsWorkspaceModule` and `OrganizationRolesModule`,
+package/namespace. It composes `PermissionsWorkspaceModule` and `OrganizationModule`,
 not Identity. With built-in Identity explicitly add `AddIdentity()` and
 `AddOrganizationIdentity()` as above; the latter installs scoped-link deletion cleanup.
 Custom user systems provide framework finders instead and omit these Identity calls.
@@ -129,7 +129,7 @@ The old bootstrap **claim bypass was deliberately not copied**.
 Branchless effective snapshots require AllBranches access, not merely company
 membership. Global R, company RC and branch RCB evaluate independent memberships and
 independent grant keys; scoped memberships never consume R grants or fall back to the
-other scope's grants. RoleCompanyAccess and RoleBranchAccess preserve per-user role
+other scope's grants. RoleCompanyAssignment and RoleBranchAssignment preserve per-user role
 assignment. See [Scoped role access](scoped-role-access.md) for resolver details, scoped
 target management and the application-owned storage/grant upgrade.
 Role creation, rename and deletion no longer maintain permission grants automatically.

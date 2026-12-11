@@ -45,7 +45,7 @@ public partial class OrganizationTests
     }
 
     [Fact]
-    public async Task Enabling_Organization_registers_services_definitions_controllers_but_not_Identity_roles()
+    public async Task Enabling_Organization_registers_role_assignment_management_without_Identity()
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganization());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
@@ -64,7 +64,7 @@ public partial class OrganizationTests
         Assert.IsType<OrganizationScopeAccessValidator>(sp.GetRequiredService<IOrganizationScopeAccessValidator>());
         Assert.True(sp.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
-        Assert.Null(sp.GetService<IOrganizationRoleAssignmentService>());
+        Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
         var permission = await sp.GetRequiredService<IPermissionDefinitionStore>().GetPermissionAsync(OrganizationPermissions.Access.ManageGlobal);
         Assert.NotNull(permission); Assert.Equal(new[] { "U" }, permission.Providers);
         Assert.Contains(sp.GetRequiredService<ApplicationPartManager>().ApplicationParts, x => x.Name == typeof(CompaniesController).Assembly.GetName().Name);
@@ -135,6 +135,8 @@ public partial class OrganizationTests
         var context = await services.GetRequiredService<IDbContextProvider<IOrganizationDbContext>>().GetDbContextAsync();
         Assert.IsType<ReplacementOrganizationContext>(context);
         var db = (ReplacementOrganizationContext)context;
+        Assert.Equal("RoleCompanyAssignments", db.Model.FindEntityType(typeof(RoleCompanyAssignment))!.GetTableName());
+        Assert.Equal("RoleBranchAssignments", db.Model.FindEntityType(typeof(RoleBranchAssignment))!.GetTableName());
         await db.Database.OpenConnectionAsync();
         await db.Database.EnsureCreatedAsync();
         // A concrete OrganizationDbContext-backed repository would fail here: no
@@ -145,7 +147,8 @@ public partial class OrganizationTests
         Assert.Equal(0, await services.GetRequiredService<IRepository<GlobalOrganizationAccess>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<UserCompanyAccess>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<UserBranchAccess>>().CountAsync());
-        Assert.Equal(0, await services.GetRequiredService<IRepository<RoleCompanyAccess>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<RoleCompanyAssignment>>().CountAsync());
+        Assert.Equal(0, await services.GetRequiredService<IRepository<RoleBranchAssignment>>().CountAsync());
         Assert.Equal(0, await services.GetRequiredService<IRepository<Company, Guid>>().CountAsync());
         await unit.CompleteAsync();
     }
@@ -160,8 +163,8 @@ public partial class OrganizationTests
         public DbSet<GlobalOrganizationAccess> GlobalOrganizationAccesses => Set<GlobalOrganizationAccess>();
         public DbSet<UserCompanyAccess> UserCompanyAccesses => Set<UserCompanyAccess>();
         public DbSet<UserBranchAccess> UserBranchAccesses => Set<UserBranchAccess>();
-        public DbSet<RoleCompanyAccess> RoleCompanyAccesses => Set<RoleCompanyAccess>();
-        public DbSet<RoleBranchAccess> RoleBranchAccesses => Set<RoleBranchAccess>();
+        public DbSet<RoleCompanyAssignment> RoleCompanyAssignments => Set<RoleCompanyAssignment>();
+        public DbSet<RoleBranchAssignment> RoleBranchAssignments => Set<RoleBranchAssignment>();
         protected override void OnModelCreating(ModelBuilder builder)
         {
             builder.ConfigureOrganization();
@@ -213,9 +216,9 @@ public partial class OrganizationTests
     {
         var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
         var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid();
-        var companies = new List<RoleCompanyAccess> { new(user, companyRole, company),
+        var companies = new List<RoleCompanyAssignment> { new(user, companyRole, company),
             new(user, Guid.NewGuid(), company, DateTimeOffset.UtcNow.AddDays(-1)), new(user, Guid.NewGuid(), Guid.NewGuid()) };
-        var branches = new List<RoleBranchAccess> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
+        var branches = new List<RoleBranchAssignment> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
         var reader = new OrganizationRoleAssignmentReader(ReadRepository(companies).Object, ReadRepository(branches).Object);
         Assert.Equal(new[] { companyRole }, await reader.FindCompanyRoleIdsAsync(user, company));
         Assert.Equal(new[] { branchRole }, await reader.FindBranchRoleIdsAsync(user, company, branch));
@@ -264,9 +267,9 @@ public partial class OrganizationTests
         var company = new Company("a", "A"); var other = new Company("b", "B"); var branch = new Branch(company.Id, "1", "One");
         db.AddRange(company, other, branch); await db.SaveChangesAsync();
         var user = Guid.NewGuid(); var role = Guid.NewGuid();
-        db.Add(new RoleBranchAccess(user, role, company.Id, branch.Id, DateTimeOffset.UtcNow.AddDays(1))); await db.SaveChangesAsync();
+        db.Add(new RoleBranchAssignment(user, role, company.Id, branch.Id, DateTimeOffset.UtcNow.AddDays(1))); await db.SaveChangesAsync();
         var now = DateTimeOffset.UtcNow;
-        Assert.Single(await db.RoleBranchAccesses.Where(x => x.ExpiresAtUtc > now).ToListAsync());
+        Assert.Single(await db.RoleBranchAssignments.Where(x => x.ExpiresAtUtc > now).ToListAsync());
         db.Add(new UserCompanyAccess(user, other.Id, BranchAccessMode.SelectedBranches)); await db.SaveChangesAsync();
         db.Add(new UserBranchAccess(user, other.Id, branch.Id));
         await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());

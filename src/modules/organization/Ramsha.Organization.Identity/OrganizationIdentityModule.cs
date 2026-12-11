@@ -7,11 +7,11 @@ using Ramsha.Identity.Shared;
 namespace Ramsha.Organization.Identity;
 
 /// <summary>Optional built-in Identity role-deletion cleanup. Enable Identity normally.
-/// Role-access management itself is owned by OrganizationRolesModule and uses neutral finders.</summary>
+/// Role-assignment management is owned by Organization and uses neutral finders.</summary>
 public class OrganizationIdentityModule : RamshaModule
 {
     public override void Register(RegisterContext context)
-        => context.DependsOn<OrganizationRolesModule>().DependsOn<IdentityDomainModule>();
+        => context.DependsOn<OrganizationModule>().DependsOn<IdentityDomainModule>();
 
     public override void BuildServices(BuildServicesContext context)
     {

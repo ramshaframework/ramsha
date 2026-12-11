@@ -108,10 +108,10 @@ public partial class OrganizationTests
     {
         var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
         var companyRole = Guid.NewGuid(); var branchRole = Guid.NewGuid();
-        var disabled = new RoleCompanyAccess(user, Guid.NewGuid(), company); disabled.Update(false, null);
-        var companies = new List<RoleCompanyAccess> { new(user, companyRole, company), disabled,
+        var disabled = new RoleCompanyAssignment(user, Guid.NewGuid(), company); disabled.Update(false, null);
+        var companies = new List<RoleCompanyAssignment> { new(user, companyRole, company), disabled,
             new(user, Guid.NewGuid(), company, DateTimeOffset.UtcNow.AddDays(-1)) };
-        var branches = new List<RoleBranchAccess> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
+        var branches = new List<RoleBranchAssignment> { new(user, branchRole, company, branch), new(user, Guid.NewGuid(), company, Guid.NewGuid()) };
         var reader = new OrganizationRoleAssignmentReader(ReadRepository(companies).Object, ReadRepository(branches).Object);
         Assert.Equal(new[] { companyRole }, await reader.FindCompanyRoleIdsAsync(user, company));
         Assert.Equal(new[] { branchRole }, await reader.FindBranchRoleIdsAsync(user, company, branch));

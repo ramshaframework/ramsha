@@ -4,16 +4,16 @@ using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
-public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAccess> companies, IRepository<RoleBranchAccess> branches,
+public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment> companies, IRepository<RoleBranchAssignment> branches,
     IUserFinder<Guid> users, IRoleFinder<Guid> roles, IOrganizationScopeAccessValidator access,
     IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationRoleAssignmentService
 {
-    private static OrganizationRoleAssignmentDto Dto(RoleCompanyAccess x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, null, x.IsActive, x.ExpiresAtUtc);
-    private static OrganizationRoleAssignmentDto Dto(RoleBranchAccess x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
+    private static OrganizationRoleAssignmentDto Dto(RoleCompanyAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, null, x.IsActive, x.ExpiresAtUtc);
+    private static OrganizationRoleAssignmentDto Dto(RoleBranchAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
     private async Task<OrganizationRoleAssignmentDto> Find(Guid id, CancellationToken ct)
         => await companies.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } company ? Dto(company)
-            : await branches.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } branch ? Dto(branch) : throw Missing("Role access");
+            : await branches.ReadOnlyAsync(x => x.Id == id, cancellationToken: ct) is { } branch ? Dto(branch) : throw Missing("Role assignment");
     public virtual async Task<IReadOnlyList<OrganizationRoleAssignmentDto>> GetAsync(Guid userId, Guid companyId, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.RoleAssignments.Default, cancellationToken, companyId, branchId);
@@ -33,15 +33,15 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAccess> co
             if (input.BranchId is { } branchId)
             {
                 if (await branches.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId && x.BranchId == branchId, cancellationToken))
-                    throw Conflict("Role branch access already exists.");
-                var row = new RoleBranchAccess(input.UserId, input.RoleId, input.CompanyId, branchId, input.ExpiresAtUtc);
+                    throw Conflict("Role branch assignment already exists.");
+                var row = new RoleBranchAssignment(input.UserId, input.RoleId, input.CompanyId, branchId, input.ExpiresAtUtc);
                 await branches.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
             }
             else
             {
                 if (await companies.AnyAsync(x => x.UserId == input.UserId && x.RoleId == input.RoleId && x.CompanyId == input.CompanyId, cancellationToken))
-                    throw Conflict("Role company access already exists.");
-                var row = new RoleCompanyAccess(input.UserId, input.RoleId, input.CompanyId, input.ExpiresAtUtc);
+                    throw Conflict("Role company assignment already exists.");
+                var row = new RoleCompanyAssignment(input.UserId, input.RoleId, input.CompanyId, input.ExpiresAtUtc);
                 await companies.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
             }
             Notify("RoleAccess.Create", dto); return dto;
@@ -59,12 +59,12 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAccess> co
             OrganizationRoleAssignmentDto dto;
             if (target.BranchId.HasValue)
             {
-                var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role access");
+                var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
                 row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
             }
             else
             {
-                var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role access");
+                var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing("Role assignment");
                 row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
             }
             Notify("RoleAccess.Update", dto); return dto;

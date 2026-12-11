@@ -85,11 +85,11 @@ builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrg
 ```
 
 `AddOrganizationPermissions()` itself composes only PermissionsWorkspaceModule and
-OrganizationRolesModule (which enables Organization). It does not enable Identity or
+OrganizationModule (including role-assignment management). It does not enable Identity or
 its cleanup hook. The explicit calls above select built-in Identity; custom user systems
 can register framework finders and omit both Identity calls. The integration adds UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
-It adds independent RC/RCB resolvers and separate RoleCompanyAccess / RoleBranchAccess
+It adds independent RC/RCB resolvers and separate RoleCompanyAssignment / RoleBranchAssignment
 user-role membership sources, without replacing global R. Scoped sources read only
 RC/RCB grants, never R grants. Global permission grants never create organization
 membership. See [Scoped role access](scoped-role-access.md) for keys, management,
@@ -104,8 +104,8 @@ Explicit application RoleManager registrations remain authoritative; custom over
 retain the base implementation or preserve this transactional hook contract themselves.
 
 Organization.Identity owns only the Identity-specific `OrganizationRoleDeletionHandler`,
-which removes its scoped links. Its module also opts into neutral Organization role management;
-the service and controller are owned by Organization.Application and Organization.Api, respectively.
+which removes its scoped links. The assignment service and controller are registered with
+Organization itself, owned by Organization.Application and Organization.Api, respectively.
 It works **without Permissions workspace**. Identity's ordinary manager and the optional
 Organization cleanup hook remain in use. Permissions does not replace the RoleManager
 and does not rename/delete R/RC/RCB grants or guard orphan-name reuse.

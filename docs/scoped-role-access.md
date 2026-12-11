@@ -5,8 +5,8 @@
 | Membership source | Stored permission provider | Where it applies |
 | --- | --- | --- |
 | Ordinary Identity UserRole / configured global role-key source | R + exact RoleName | Everywhere, like direct U grants |
-| RoleCompanyAccess(UserId, RoleId, CompanyId) | RC + role/company key | That company and its branches |
-| RoleBranchAccess(UserId, RoleId, CompanyId, BranchId) | RCB + role/company/branch key | That exact branch only |
+| RoleCompanyAssignment(UserId, RoleId, CompanyId) | RC + role/company key | That company and its branches |
+| RoleBranchAssignment(UserId, RoleId, CompanyId, BranchId) | RCB + role/company/branch key | That exact branch only |
 
 Both scoped access entities also retain `Id`, `IsActive`, and optional `ExpiresAtUtc`.
 They have separate tables and unique user/role/scope indexes. A branch access row does
@@ -20,7 +20,7 @@ branch B1, using the same role definition. Ahmed reads Accountant's RC grants fo
 Sara reads its RCB grants for B/B1. Neither consumes its R grants unless independently
 assigned that ordinary global role. RC and RCB do not fall back to R or to each other.
 A company access row permits consuming RC grants in the company's branches, but does
-not permit consuming RCB grants without an exact RoleBranchAccess row.
+not permit consuming RCB grants without an exact RoleBranchAssignment row.
 
 Company-wide operations/snapshots still require the user's AllBranches access. A user
 with only selected-branch access can consume company RC grants in an accessible branch,
@@ -42,9 +42,9 @@ builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrg
 - There is no separate Permissions/Identity bridge project. Without Organization use
   `AddIdentity().AddPermissionsWorkspace()`; Organization composition enables the existing
   modules directly. Global membership protection calls `IUserFinder<Guid>.HasRoleAsync`.
-- OrganizationRolesModule enables neutral role-access management; Permissions.Organization
-  enables it automatically without depending on Identity. Organization.Identity adds only
-  the built-in Identity role-deletion hook and also opts into that neutral management;
+- OrganizationModule includes neutral role-assignment management with no separate module
+  or activation flag. Permissions.Organization composes it without depending on Identity.
+  Organization.Identity adds only the built-in Identity role-deletion hook;
   it no longer supplies a permission resolver or a scoped role-key provider.
 - `IPermissionRoleAssignments` supplies scoped company/branch memberships only and has
   empty defaults when Organization is absent; it does not wrap global membership.
@@ -73,8 +73,8 @@ ProviderKey for the existing permission editor/update endpoints. The codec rejec
 extra segments, noncanonical GUIDs/length prefixes and provider/key-shape mismatches.
 
 The role assignment API remains the unified use case for assigning a user a role:
-`/api/organization/role-assignments`. Omitting BranchId routes to RoleCompanyAccess;
-providing it routes to RoleBranchAccess. GET returns only the selected table's exact
+`/api/organization/role-assignments`. Omitting BranchId routes to RoleCompanyAssignment;
+providing it routes to RoleBranchAssignment. GET returns only the selected table's exact
 scope. Create/update/delete retain authorization, target access validation, duplicate
 prevention, activation/expiry and commit-aware audit/revision/cache invalidation.
 The assignment DTO/service/controller are still used; they are not compatibility shells.
@@ -102,13 +102,13 @@ It does not delete permission grants or emit grant-maintenance audit/revision ev
 
 No migration is generated, applied, or seeded automatically by Ramsha. Keep independent
 AppIdentityDbContext, AppOrganizationDbContext and AppPermissionsDbContext. Applications
-replacing IOrganizationDbContext must expose RoleCompanyAccesses and RoleBranchAccesses.
+replacing IOrganizationDbContext must expose RoleCompanyAssignments and RoleBranchAssignments.
 
 Review and implement the data migration in the owning application:
 
-1. Create RoleCompanyAccesses and RoleBranchAccesses with the new mappings/indexes/FKs.
-2. Copy each old OrganizationRoleAssignments row with BranchId NULL to RoleCompanyAccesses;
-   copy each non-null BranchId row to RoleBranchAccesses. Preserve Id, UserId, RoleId,
+1. Create RoleCompanyAssignments and RoleBranchAssignments with the new mappings/indexes/FKs.
+2. Copy each old OrganizationRoleAssignments row with BranchId NULL to RoleCompanyAssignments;
+   copy each non-null BranchId row to RoleBranchAssignments. Preserve Id, UserId, RoleId,
    CompanyId, IsActive and ExpiresAtUtc; preserve BranchId in the branch table. ScopeKey
    is no longer needed. Validate branch ownership and resolve duplicates before copying.
 3. Review legacy R grants formerly consumed by scoped assignments. They are **not**
@@ -122,3 +122,19 @@ Review and implement the data migration in the owning application:
 The old OrganizationRoleAssignment entity, ScopeKey uniqueness workaround, same-R scoped
 resolver and IScopedRolePermissionKeyProvider are removed. No alias or legacy runtime
 fallback continues consuming old scoped grants.
+
+
+### Assignment naming upgrade
+
+The company and branch entities are now `RoleCompanyAssignment` and
+`RoleBranchAssignment`; their DbSet properties and default table names are
+`RoleCompanyAssignments` and `RoleBranchAssignments`. Remove the former separate
+role-management module/builder activation from application setup; Organization registers
+the service and endpoints directly.
+
+If an application has already deployed the former access-named tables, review an explicit
+table/index/constraint rename in its own migration (or override the table mapping after
+`ConfigureOrganization` to preserve deployed physical names). Preserve all existing IDs,
+UserId/RoleId/scope, activation and expiry data; do not drop/recreate or copy grants merely
+for this rename. No compatibility CLR aliases, automatic migration or data conversion is
+provided. Ordinary UserCompanyAccess/UserBranchAccess and global UserRole are unchanged.
