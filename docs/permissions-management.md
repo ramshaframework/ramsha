@@ -35,8 +35,9 @@ or hard-coding the configurable permission root. Current-user effective-permissi
 require authentication, not management grants.
 
 Hosts can replace/decorate `IPermissionManagementAuthorizer`. `IPermissionManagementAccess`
-owns actor/capability/scope reads. `PermissionManagementOptions` now contains both activation
-and the configurable hierarchy; Application enables it, Contracts alone does not. There
+owns actor/capability/scope reads. `PermissionManagementOptions` configures the hierarchy.
+Controllers inject their application contracts directly; there is no Enabled flag or
+artificial service-locator/404 gate. Contracts alone still does not activate Application. There
 are no Workspace-named production types or compatibility aliases. Never expose the trusted
 IPermissionManager directly to untrusted clients.
 Manual construction of PermissionsService without an authorizer fails closed; the original constructor

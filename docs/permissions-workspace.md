@@ -170,7 +170,7 @@ Existing canonical management routes stay unchanged. The workspace adds:
 | GET | `/api/permissions/targets/options` | `search` query |
 | GET | `/api/permissions/targets/companies/{companyId}/branches` | route company |
 | POST | `/api/permissions/targets/resolve` | `ResolvePermissionTargetRequest` JSON |
-| GET | `/api/permissions/audit-logs` | `PermissionAuditLogFilter` query |
+| GET | `/api/permissionAuditLogs` | `PermissionAuditLogFilter` query |
 
 Responses are no-store. Effective snapshots can take `X-Company-Id` and
 `X-Branch-Id` headers or explicit body/query targets; all requested scope IDs
@@ -234,7 +234,7 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
    names, configure `PermissionManagementOptions.PermissionName = "identity:permissions"`.
    Otherwise migrate/regrant those names explicitly in your own deployment; no automatic rename occurs.
 2. Move `PermissionName` / `GlobalOnlyPermissions` configuration from `PermissionManagementOptions`
-   to `PermissionManagementOptions`. Activation (`Enabled`) alone stays in workspace options;
+   to `PermissionManagementOptions`. Endpoint activation flags have been removed;
    the unused `OrganizationScopes` flag was removed. List all ERP global-only capabilities
    (for example `identity:users`, `identity:roles`, `organization:access:manageGlobal`,
    `translations:manage`) explicitly. The configured management `:manageGlobal` is always reserved.

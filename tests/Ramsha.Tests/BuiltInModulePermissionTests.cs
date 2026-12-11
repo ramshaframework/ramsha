@@ -100,6 +100,10 @@ public sealed class BuiltInModulePermissionTests
         Assert.Contains(typeof(PermissionsController), permissionControllers);
         Assert.Contains(typeof(PermissionAuditLogsController), permissionControllers);
         Assert.Null(typeof(PermissionsController).GetMethod("GetAuditLogs"));
+        Assert.Empty(typeof(PermissionAuditLogsController).GetCustomAttributes<RouteAttribute>(inherit: false));
+        Assert.Equal(new[] { typeof(IPermissionsService), typeof(IEffectivePermissionsService), typeof(IPermissionTargetResolverService) },
+            typeof(PermissionsController).GetConstructors().Single().GetParameters().Select(p => p.ParameterType));
+        Assert.Equal(typeof(IPermissionAuditQueryService), typeof(PermissionAuditLogsController).GetConstructors().Single().GetParameters().Single().ParameterType);
         Assert.Equal(PermissionManagementOperation.ReadCatalog,
             typeof(PermissionAuditLogsController).GetMethod("GetAuditLogs")!.GetCustomAttribute<PermissionManagementAuthorizeAttribute>()!.Operation);
         Assert.Single(typeof(PermissionManagementAuthorizer).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(IPermissionManagementAuthorizer).IsAssignableFrom(t)));

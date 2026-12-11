@@ -352,6 +352,7 @@ public class PermissionManagementTests
                 roleFinder.Setup(x => x.SearchAsync(It.IsAny<string?>(), 200, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(new RoleInfo<Guid>[] { new(RoleId, "Reader") });
                 roleFinder.Setup(x => x.FindAsync(RoleId, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleInfo<Guid>(RoleId, "Reader"));
+                roleFinder.Setup(x => x.FindByNameAsync("Reader", It.IsAny<CancellationToken>())).ReturnsAsync(new RoleInfo<Guid>(RoleId, "Reader"));
             }
             builder.Services.AddTransient<Definitions>(); builder.Services.Configure<RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<Definitions>());
             app=builder.Build(); scope=app.Services.CreateScope();

@@ -67,12 +67,35 @@ permission names. Old management claims alone do not authorize module administra
 `IPermissionManagementAccess` holds actor/capability/scope reads and
 `IScopedRoleAssignmentAuthorizer` holds assignment writes, backed by that same instance.
 `PermissionsController` owns permission grants, effective permissions and target endpoints.
-`PermissionAuditLogsController` separately owns `GET /api/permissions/audit-logs`, retaining
+`PermissionAuditLogsController` separately owns `GET /api/permissionAuditLogs`, retaining
 the catalog-capability gate, target-aware audit query filtering and no-store behavior.
-`PermissionManagementOptions` combines activation and hierarchy configuration. Application
-enables it; Contracts-only/integration-only hosts do not. No old-name aliases are retained.
+`PermissionManagementOptions` configures the permission hierarchy, not endpoint activation.
+Controllers use constructor-injected application contracts without an Enabled flag or
+service-locator/404 gate. Contracts-only/integration-only hosts still register no application
+implementations; hosts exposing the API must compose Permissions.Application (normally through
+AddPermissions) or supply their own implementations. No old-name aliases are retained.
 
 The Development-only SimpleAppDemo authentication supplements the three Settings permission
 requirements for its explicitly enabled demo admin persona. It does not register a framework
 management claim and is never enabled outside the existing Development/demo safeguards.
 Normal authentication continues through the real permission handler.
+
+## With and without Organization
+
+`IEffectivePermissionsService` and `IPermissionTargetResolverService` are registered by
+Permissions.Application regardless of Organization. They consume neutral Common.Domain
+contracts, not Organization implementation modules. Without Organization, its default
+scope validator denies all requested company/branch scopes and enumerates no companies,
+and the default scoped assignment reader returns no assignments. Global U/R target
+resolution and current-user effective permissions still work with a host-supplied user/
+role finder (such as Identity). Missing/locked users remain denied; removing Organization
+must never make arbitrary authenticated identities trusted.
+
+With Organization, its validator and assignment reader supply membership/ownership and
+scoped roles. The optional Permissions.Organization integration adds UC/UCB/RC/RCB resolvers.
+Explicit inaccessible or fabricated scopes are rejected, never silently downgraded to global.
+No API or Application dependency on Organization is introduced and no flag is needed.
+
+The audit controller uses the standard inherited route convention:
+`GET /api/permissionAuditLogs`. There is no audit-specific Route attribute and no alias
+for the former nested audit URL. Authorization, scoped filtering and no-store remain unchanged.
