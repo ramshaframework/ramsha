@@ -34,7 +34,7 @@ public class RoleDeletionAtomicityTests
         var organizationConnection = independentConnection ? otherConnection : identityConnection;
         var failure = new CommitFailure();
         var builder = WebApplication.CreateBuilder();
-        builder.Configuration["ConnectionStrings:Identity"] = "Data Source=:memory:";
+        builder.Configuration["ConnectionStrings:RamshaIdentity"] = "Data Source=:memory:";
         builder.Configuration["ConnectionStrings:Organization"] = "Data Source=:memory:";
         builder.Services.AddScoped(_ => new DbContextOptionsBuilder<IdentityContext>().UseSqlite(identityConnection).AddInterceptors(failure).Options);
         builder.Services.AddScoped(_ => new DbContextOptionsBuilder<OrganizationDbContext>().UseSqlite(organizationConnection).Options);
@@ -51,7 +51,8 @@ public class RoleDeletionAtomicityTests
         var company = new Company("AT", "Atomic"); var branch = new Branch(company.Id, "B", "Branch");
         using (var seed = work.Begin(new()))
         {
-            Assert.True((await roles.CreateAsync(role)).Succeeded);
+            var created = await roles.CreateAsync(role);
+            Assert.True(created.Succeeded, string.Join("; ", created.Errors.Select(x => x.Description)));
             await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
             await services.GetRequiredService<IRepository<Branch>>().AddAsync(branch);
             await services.GetRequiredService<IRepository<RoleCompanyAssignment>>().AddAsync(new(Guid.NewGuid(), role.Id, company.Id));
