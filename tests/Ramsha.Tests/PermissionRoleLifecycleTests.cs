@@ -252,7 +252,7 @@ public class PermissionRoleLifecycleTests
         var permissions = services.GetRequiredService<IPermissionsService>();
         Assert.True((await permissions.AssignAsync("test:company", "RC", companyTarget.Value.ProviderKey)).Succeeded);
         Assert.True((await permissions.AssignAsync("test:scoped", "RCB", branchTarget.Value.ProviderKey)).Succeeded);
-        await Assert.ThrowsAsync<RamshaErrorException>(() => permissions.AssignAsync("test:userOnly", "RC", companyTarget.Value.ProviderKey));
+        Assert.False((await permissions.AssignAsync("test:userOnly", "RC", companyTarget.Value.ProviderKey)).Succeeded);
         var access = services.GetRequiredService<IOrganizationRoleAssignmentService>();
         var companyAccess = await access.CreateAsync(new(target.Id, role.Id, company.Id));
         var branchAccess = await access.CreateAsync(new(target.Id, role.Id, company.Id, branch.Id));
