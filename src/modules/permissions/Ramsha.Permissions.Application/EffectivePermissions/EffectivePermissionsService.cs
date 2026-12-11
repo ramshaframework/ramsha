@@ -10,7 +10,7 @@ using Ramsha.Common.Domain;
 namespace Ramsha.Permissions.Application;
 /// <summary>
 /// Evaluates the authenticated user's effective UI permissions for a requested or
-/// header-selected organization scope in a single batched round-trip.
+/// explicit organization scope in a single batched round-trip.
 /// <list type="bullet">
 /// <item>Uses <see cref="IPermissionChecker.IsAssignedAsync(ClaimsPrincipal?, string)"/>
 /// exclusively (never the unimplemented 1-parameter overload).</item>

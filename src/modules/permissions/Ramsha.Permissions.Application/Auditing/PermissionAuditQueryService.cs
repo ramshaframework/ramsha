@@ -1,10 +1,6 @@
-using System.Text.Json;
-using Microsoft.Extensions.Logging;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
-using Ramsha.Security.Claims;
-using Ramsha.UnitOfWork.Abstractions;
 using static Ramsha.RamshaResults;
 namespace Ramsha.Permissions.Application;
 public sealed class PermissionAuditQueryService(IPermissionAuditRepository repository,
