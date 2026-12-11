@@ -108,7 +108,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         }
 
         if (role.IsSystem && !string.Equals(role.Name, updateDto.Name, StringComparison.Ordinal))
-            return BadRequest(code: "Identity:Roles:SystemRoleProtected", message: "A system role cannot be renamed.");
+            return Invalid(code: "Identity:Roles:SystemRoleProtected", message: "A system role cannot be renamed.");
         MapUpdate(role, updateDto);
         var result = await manager.UpdateAsync(role);
         if (!result.Succeeded)
