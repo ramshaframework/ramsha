@@ -46,5 +46,5 @@ public sealed class OrganizationContextMiddleware(RequestDelegate next)
     private static bool Read(HttpContext http, string name, out Guid id)
     { id = Guid.Empty; return http.Request.Headers.TryGetValue(name, out var values) && values.Count == 1 && Guid.TryParse(values[0], out id) && id != Guid.Empty; }
     private static Task Reject(HttpContext http, int status, string error)
-    { http.Response.StatusCode = status; return http.Response.WriteAsJsonAsync(new { error = http.RequestServices.GetRequiredService<IRamshaErrorLocalizer>().Localize(RamshaResults.Error((RamshaResultStatus)status).WithLocalizedMessage<RamshaOrganizationResource>(error)).Message }, http.RequestAborted); }
+    { http.Response.StatusCode = status; return http.Response.WriteAsJsonAsync(new { error = http.RequestServices?.GetService<IRamshaErrorLocalizer>()?.Localize(RamshaResults.Error((RamshaResultStatus)status).WithLocalizedMessage<RamshaOrganizationResource>(error)).Message ?? "Invalid" }, http.RequestAborted); }
 }
