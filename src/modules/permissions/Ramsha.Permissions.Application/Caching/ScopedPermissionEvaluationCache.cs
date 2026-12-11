@@ -7,10 +7,10 @@ namespace Ramsha.Permissions.Application;
 /// Per-request (scoped DI) memoization for user liveness, organization scope
 /// membership, and scoped role name lookup. Avoids repeating membership and
 /// role queries for every permission checked within a single HTTP request. Identity data is
-/// resolved through <see cref="IPermissionIdentityDirectory"/>; the role-assignment adapter owns scope semantics.
+/// resolved through <see cref="IUserFinder{TId}"/> and <see cref="IRoleFinder{TId}"/>; the role-assignment adapter owns scope semantics.
 /// </summary>
 public sealed class ScopedPermissionEvaluationCache(
-    IPermissionIdentityDirectory identityDirectory,
+    IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IPermissionRoleAssignments roleAssignments,
     IOrganizationScopeAccessValidator orgAccessValidator)
     : IPermissionEvaluationCacheInvalidator
@@ -25,7 +25,7 @@ public sealed class ScopedPermissionEvaluationCache(
             return false;
         if (_activeUsers.TryGetValue(userId, out var cached))
             return cached;
-        var user = await identityDirectory.FindUserAsync(userId, cancellationToken);
+        var user = await userFinder.FindAsync(userId, cancellationToken);
         var isActive = user is not null && !user.IsLockedOut;
         _activeUsers[userId] = isActive;
         return isActive;
@@ -93,7 +93,7 @@ public sealed class ScopedPermissionEvaluationCache(
             companyId,
             branchId,
             cancellationToken);
-        var roles = await identityDirectory.FindRolesByIdsAsync(roleIds, cancellationToken);
+        var roles = await roleFinder.FindByIdsAsync(roleIds, cancellationToken);
         var rawNames = roles.Select(role => role.Name).ToArray();
         // Preserve exact RoleName casing (Ordinal) to stay compatible with stored R grants.
 

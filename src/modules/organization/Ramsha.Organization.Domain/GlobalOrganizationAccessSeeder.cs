@@ -4,7 +4,7 @@ namespace Ramsha.Organization.Domain;
 
 /// <summary>Explicit trusted bootstrap API; never runs automatically or creates users/secrets.</summary>
 public class GlobalOrganizationAccessSeeder(IRepository<GlobalOrganizationAccess> repository,
-    IUserExistenceChecker users, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions) : IGlobalOrganizationAccessSeeder
+    IUserFinder<Guid> users, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions) : IGlobalOrganizationAccessSeeder
 {
     public async Task<bool> EnsureGlobalAccessAsync(Guid userId, CancellationToken cancellationToken = default)
     {

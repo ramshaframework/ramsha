@@ -12,7 +12,7 @@ namespace Ramsha.Permissions.Application;
 /// authorization, ownership, or display names.
 /// </summary>
 public sealed class PermissionTargetResolverService(
-    IPermissionIdentityDirectory identityDirectory,
+    IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
     WorkspacePermissionManagementAuthorizer authorizer)
@@ -27,7 +27,7 @@ public sealed class PermissionTargetResolverService(
         if (!capabilities.CanReadCatalog)
             return Forbidden(message: "You do not have permission to access the permissions workspace.");
         var term = search?.Trim();
-        var users = (await identityDirectory.SearchUsersAsync(term, 200, cancellationToken))
+        var users = (await userFinder.SearchAsync(term, 200, cancellationToken))
             .Select(user => new PermissionTargetUserOptionDto(
                 user.Id,
                 user.UserName ?? user.Id.ToString(),
@@ -35,7 +35,7 @@ public sealed class PermissionTargetResolverService(
 
                 user.IsLockedOut))
             .ToArray();
-        var roles = (await identityDirectory.SearchRolesAsync(term, 200, cancellationToken))
+        var roles = (await roleFinder.SearchAsync(term, 200, cancellationToken))
             .Select(role => new PermissionTargetRoleOptionDto(
                 role.Id,
                 role.Name ?? string.Empty,
@@ -123,7 +123,7 @@ public sealed class PermissionTargetResolverService(
                 {
                     if (!request.UserId.HasValue || request.UserId.Value == Guid.Empty)
                         return Invalid(message: "UserId is required for provider U.");
-                    var user = await identityDirectory.FindUserAsync(request.UserId.Value, cancellationToken);
+                    var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
                         return NotFound(message: "User was not found.");
                     var key = ScopedPermissionKey.BuildUser(user.Id);
@@ -156,15 +156,15 @@ public sealed class PermissionTargetResolverService(
                 }
             case PermissionProviderNames.Role:
                 {
-                    PermissionIdentityRole? role = null;
+                    RoleInfo<Guid>? role = null;
                     if (request.RoleId.HasValue && request.RoleId.Value != Guid.Empty)
                     {
-                        role = await identityDirectory.FindRoleByIdAsync(request.RoleId.Value, cancellationToken);
+                        role = await roleFinder.FindAsync(request.RoleId.Value, cancellationToken);
                     }
                     else if (!string.IsNullOrWhiteSpace(request.RoleName))
                     {
                         var exactName = request.RoleName;
-                        role = await identityDirectory.FindRoleByNameAsync(exactName, cancellationToken);
+                        role = await roleFinder.FindByNameAsync(exactName, cancellationToken);
                     }
                     else
                     {
@@ -208,7 +208,7 @@ public sealed class PermissionTargetResolverService(
                         return Invalid(message: "CompanyId is required for provider UC.");
                     if (request.BranchId.HasValue)
                         return Invalid(message: "BranchId must be omitted for provider UC (company and all branches).");
-                    var user = await identityDirectory.FindUserAsync(request.UserId.Value, cancellationToken);
+                    var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
 
                         return NotFound(message: "User was not found.");
@@ -252,7 +252,7 @@ public sealed class PermissionTargetResolverService(
                         return Invalid(message: "CompanyId is required for provider UCB.");
                     if (!request.BranchId.HasValue || request.BranchId.Value == Guid.Empty)
                         return Invalid(message: "BranchId is required for provider UCB.");
-                    var user = await identityDirectory.FindUserAsync(request.UserId.Value, cancellationToken);
+                    var user = await userFinder.FindAsync(request.UserId.Value, cancellationToken);
                     if (user is null)
                         return NotFound(message: "User was not found.");
                     var company = await orgAccessValidator.GetCompanyAsync(request.CompanyId.Value, cancellationToken);

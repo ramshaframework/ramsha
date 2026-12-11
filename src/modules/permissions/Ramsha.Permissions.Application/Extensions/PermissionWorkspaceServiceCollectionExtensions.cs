@@ -18,7 +18,6 @@ public static class PermissionWorkspaceServiceCollectionExtensions
         });
         services.AddTransient<PermissionWorkspaceDefinitionProvider>();
         services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
-        services.TryAddTransient<IPermissionIdentityDirectory, DefaultPermissionIdentityDirectory>();
         services.TryAddTransient<IPermissionRoleAssignments, DefaultPermissionRoleAssignments>();
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());

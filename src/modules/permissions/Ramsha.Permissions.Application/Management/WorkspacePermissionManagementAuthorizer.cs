@@ -28,7 +28,7 @@ public sealed class WorkspacePermissionManagementAuthorizer(
     PermissionProviderResolversManager resolversManager,
     IPermissionRepository grants,
     IOptions<PermissionManagementOptions> options,
-    IPermissionIdentityDirectory identityDirectory,
+    IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IPermissionRoleAssignments roleAssignments,
     ICurrentOrganization currentOrganization,
     IOrganizationScopeAccessValidator orgAccessValidator,
@@ -331,7 +331,7 @@ cancellationToken);
             {
                 if (!ScopedPermissionKey.TryParseUser(providerKey, out var targetUserId))
                     throw Invalid("Invalid user provider key. Expected a valid non-empty user GUID.");
-                var user = await identityDirectory.FindUserAsync(targetUserId, cancellationToken);
+                var user = await userFinder.FindAsync(targetUserId, cancellationToken);
                 if (user is null)
                     throw NotFound("Target user was not found.");
                 if (isUpdate)
@@ -354,7 +354,7 @@ cancellationToken);
             case PermissionProviderNames.Role:
             {
                 // Preserve exact stored RoleName match (never change casing/normalization).
-                var role = await identityDirectory.FindRoleByNameAsync(providerKey, cancellationToken);
+                var role = await roleFinder.FindByNameAsync(providerKey, cancellationToken);
                 if (role is null || !string.Equals(role.Name, providerKey, StringComparison.Ordinal))
                     throw NotFound($"Role '{providerKey}' was not found.");
                 // Roles in the current ERP model are shared across companies; a screen
@@ -418,7 +418,7 @@ cancellationToken);
         ClaimsPrincipal actor, Guid actorId, Guid targetUserId, Guid companyId, Guid? branchId,
         bool isUpdate, IReadOnlyCollection<string> enablingNames, bool hasManageGlobal, CancellationToken cancellationToken)
     {
-        var user = await identityDirectory.FindUserAsync(targetUserId, cancellationToken)
+        var user = await userFinder.FindAsync(targetUserId, cancellationToken)
             ?? throw NotFound("Target user was not found.");
         var company = await orgAccessValidator.GetCompanyAsync(companyId, cancellationToken);
         if (company is null || !company.IsActive)

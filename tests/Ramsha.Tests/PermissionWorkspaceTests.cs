@@ -58,7 +58,7 @@ public class PermissionWorkspaceTests
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
         Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
-        Assert.IsType<IdentityPermissionDirectory>(services.GetRequiredService<IPermissionIdentityDirectory>());
+        Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
         Assert.Equal(new[] { "U", "R", "UC", "UCB" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
@@ -320,13 +320,15 @@ public class PermissionWorkspaceTests
                 builder.Services.AddScoped<UserCompanyBranchPermissionValueResolver>();
                 builder.Services.Configure<RamshaPermissionOptions>(o=>{o.ValueResolvers.TryAdd<UserCompanyPermissionValueResolver>();o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();});
             }
-            var identity = new Mock<IPermissionIdentityDirectory>();
-            identity.Setup(x=>x.FindUserAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new PermissionIdentityUser(id,"user",null,false));
+            var userFinder = new Mock<IUserFinder<Guid>>();
+            var roleFinder = new Mock<IRoleFinder<Guid>>();
+            userFinder.Setup(x=>x.FindAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new UserInfo<Guid>(id,"user",null,false));
 
-            identity.Setup(x=>x.FindRolesByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<PermissionIdentityRole>());
+            roleFinder.Setup(x=>x.FindByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<RoleInfo<Guid>>());
             Access.Setup(x=>x.GetAccessibleCompaniesAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeCompanyInfo>());
             Access.Setup(x=>x.GetAccessibleBranchesAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeBranchInfo>());
-            builder.Services.Replace(ServiceDescriptor.Singleton(identity.Object));
+            builder.Services.AddSingleton(userFinder.Object);
+            builder.Services.AddSingleton(roleFinder.Object);
             builder.Services.Replace(ServiceDescriptor.Singleton(Access.Object));
             builder.Services.AddTransient<Definitions>(); builder.Services.Configure<RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<Definitions>());
             app=builder.Build(); scope=app.Services.CreateScope();

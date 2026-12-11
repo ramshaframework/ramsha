@@ -52,7 +52,7 @@ public partial class OrganizationTests
         Assert.False(await validator.HasGlobalAccessAsync(id));
         Assert.Empty(await validator.GetAccessibleCompaniesAsync(id));
         Assert.Null(await validator.GetCompanyAsync(id));
-        Assert.False(await new DefaultUserExistenceChecker().ExistsAsync(id));
+        Assert.False(await new DefaultUserFinder<Guid>().ExistsAsync(id));
         Assert.False(await new NullGlobalOrganizationAccessSeeder().EnsureGlobalAccessAsync(id));
     }
 
@@ -123,9 +123,9 @@ public partial class OrganizationTests
     public async Task Scoped_roles_do_not_fall_back_to_token_roles_or_query_without_valid_scope()
     {
         var current = new CurrentOrganization(); var access = new Mock<IOrganizationScopeAccessValidator>();
-        var identity = new Mock<IOrganizationRoleDirectory>(); var assignments = new Mock<IRepository<OrganizationRoleAssignment>>(MockBehavior.Strict);
-        identity.Setup(x => x.IsActiveUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, new OrganizationRoleAssignmentReader(assignments.Object));
+        var users = new Mock<IUserFinder<Guid>>(); var roles = new Mock<IRoleFinder<Guid>>(); var assignments = new Mock<IRepository<OrganizationRoleAssignment>>(MockBehavior.Strict);
+        users.Setup(x => x.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>())).ReturnsAsync((Guid id, CancellationToken _) => new UserInfo<Guid>(id, "user"));
+        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, users.Object, roles.Object, new OrganizationRoleAssignmentReader(assignments.Object));
         var user = User(); ((ClaimsIdentity)user.Identity!).AddClaim(new Claim(ClaimTypes.Role, "admin"));
         Assert.Empty(await provider.GetRoleKeysAsync(user));
         using (current.Change(Guid.NewGuid())) Assert.Empty(await provider.GetRoleKeysAsync(user));

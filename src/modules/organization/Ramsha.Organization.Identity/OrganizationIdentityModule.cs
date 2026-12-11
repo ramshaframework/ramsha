@@ -21,16 +21,6 @@ public class OrganizationIdentityModule : RamshaModule
         var types = context.Services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
         if (types.GetIdentityIdOrBase() != typeof(Guid))
             throw new RamshaException("OrganizationIdentityModule requires Guid Identity keys. OrganizationModule itself has no Identity dependency.");
-        var directory = typeof(IdentityOrganizationDirectory);
-        context.Services.TryAddScoped(directory);
-        context.Services.Replace(ServiceDescriptor.Scoped(typeof(IOrganizationRoleDirectory), sp => sp.GetRequiredService(directory)));
-        // Preserve explicitly supplied application existence checks.
-        var existing = context.Services.LastOrDefault(d => d.ServiceType == typeof(IUserExistenceChecker));
-        if (existing is null || existing.ImplementationType == typeof(DefaultUserExistenceChecker))
-        {
-            if (existing is not null) context.Services.Remove(existing);
-            context.Services.AddScoped(typeof(IUserExistenceChecker), sp => sp.GetRequiredService(directory));
-        }
         context.Services.Replace(ServiceDescriptor.Scoped<IRolePermissionKeyProvider, OrganizationRolePermissionKeyProvider>());
         context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
         context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IIdentityRoleDeletionHandler<Guid>, OrganizationRoleDeletionHandler>());

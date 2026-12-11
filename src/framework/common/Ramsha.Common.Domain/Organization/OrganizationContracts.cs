@@ -53,11 +53,3 @@ public sealed class NullGlobalOrganizationAccessSeeder : IGlobalOrganizationAcce
 {
     public Task<bool> EnsureGlobalAccessAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(false);
 }
-public interface IUserExistenceChecker
-{
-    Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default);
-}
-public class DefaultUserExistenceChecker : IUserExistenceChecker
-{
-    public Task<bool> ExistsAsync(Guid userId, CancellationToken cancellationToken = default) => Task.FromResult(false);
-}

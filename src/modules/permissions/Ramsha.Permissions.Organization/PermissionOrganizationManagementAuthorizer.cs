@@ -29,14 +29,14 @@ public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssign
         throw new RamshaErrorException(RamshaResultStatus.Forbidden);
     }
 }
-public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IPermissionIdentityDirectory identity,
+public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IRoleFinder<Guid> roles,
     IPermissionAuditWriter audit, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation)
     : IOrganizationRoleAssignmentPolicy
 {
     public async Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default)
     {
         var actor = await authorization.GetCurrentActorAsync(cancellationToken);
-        var role = await identity.FindRoleByIdAsync(roleId, cancellationToken) ?? throw new RamshaErrorException(RamshaResultStatus.NotFound);
+        var role = await roles.FindAsync(roleId, cancellationToken) ?? throw new RamshaErrorException(RamshaResultStatus.NotFound);
         await authorization.AuthorizeWriteAsync(actor.UserId, targetUserId, roleId, role.Name ?? "", companyId, branchId, activating, cancellationToken);
     }
     public async Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto row, CancellationToken cancellationToken = default)

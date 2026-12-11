@@ -1,3 +1,4 @@
+using Ramsha.Common.Domain;
 using Ramsha.Identity.Contracts;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
@@ -20,9 +21,14 @@ public static class ServiceCollectionExtensions
         services.TryAddScoped<IdentityPolicyExecutor>();
         services.TryAddEnumerable(ServiceDescriptor.Transient<ISettingValueValidator, IdentitySettingValueValidator>());
 
-        var directoryType = typeof(IdentityDirectory<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType,
-            entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
-        services.TryAddScoped(typeof(IIdentityDirectory<>).MakeGenericType(keyType), directoryType);
+        var userFinder = typeof(IdentityUserFinder<,,,,,>).MakeGenericType(entitiesTypes.UserType, keyType,
+            entitiesTypes.UserRoleType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
+        var roleFinder = typeof(IdentityRoleFinder<,>).MakeGenericType(entitiesTypes.RoleType, keyType);
+        // Closed registrations beat framework defaults; explicit consumer implementations (closed or open) remain authoritative.
+        if (!services.Any(d => d.ServiceType == typeof(IUserFinder<>) && d.ImplementationType != typeof(DefaultUserFinder<>)))
+            services.TryAddScoped(typeof(IUserFinder<>).MakeGenericType(keyType), userFinder);
+        if (!services.Any(d => d.ServiceType == typeof(IRoleFinder<>) && d.ImplementationType != typeof(DefaultRoleFinder<>)))
+            services.TryAddScoped(typeof(IRoleFinder<>).MakeGenericType(keyType), roleFinder);
 
         // register userManager
         var ramshaUserManagerType = typeof(RamshaIdentityUserManager<,,,,,,,>).MakeGenericType(entitiesTypes.UserType, entitiesTypes.RoleType, keyType, entitiesTypes.UserRoleType, entitiesTypes.RoleClaimType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);

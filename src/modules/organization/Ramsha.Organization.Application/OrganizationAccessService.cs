@@ -7,7 +7,7 @@ using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
 public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> global, IRepository<UserCompanyAccess> memberships,
-    IRepository<UserBranchAccess> branchMemberships, IUserExistenceChecker users,
+    IRepository<UserBranchAccess> branchMemberships, IUserFinder<Guid> users,
     IOrganizationScopeAccessValidator access, IPrincipalAccessor principal,
     IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
     : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationAccessService

@@ -17,7 +17,6 @@ public sealed class IdentityPermissionsModule : RamshaModule
         var types = context.Services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
         if (types.GetIdentityIdOrBase() != typeof(Guid)) throw new RamshaException("Identity permissions currently require Guid Identity keys.");
         var entities = types.GetRamshaIdentityEntitiesTypes();
-        context.Services.Replace(ServiceDescriptor.Scoped<IPermissionIdentityDirectory, IdentityPermissionDirectory>());
         context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, IdentityPermissionRoleAssignments>());
         var hooked = typeof(PermissionAwareRoleManager<,,>).MakeGenericType(entities.RoleType, entities.UserRoleType, entities.RoleClaimType);
         var original = typeof(RamshaIdentityRoleManager<,,,>).MakeGenericType(entities.RoleType, typeof(Guid), entities.UserRoleType, entities.RoleClaimType);

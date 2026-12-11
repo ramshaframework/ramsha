@@ -36,7 +36,7 @@ public class PermissionRoleLifecycleTests
             var tracked = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(tracked);
             Assert.True((await roles.DeleteAsync(tracked)).Succeeded); await parent.RollbackAsync();
         }
-        Assert.NotNull(await services.GetRequiredService<Ramsha.Identity.Contracts.IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id));
+        Assert.NotNull(await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(role.Id));
         Assert.Single(await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().ReadOnlyListAsync());
         var loaded = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(loaded);
         Assert.True((await roles.DeleteAsync(loaded)).Succeeded);

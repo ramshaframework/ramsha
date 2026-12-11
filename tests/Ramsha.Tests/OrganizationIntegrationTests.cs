@@ -76,7 +76,8 @@ public partial class OrganizationTests
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
         Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
-        Assert.IsAssignableFrom<IOrganizationRoleDirectory>(sp.GetRequiredService<IUserExistenceChecker>());
+        Assert.IsNotType<DefaultUserFinder<Guid>>(sp.GetRequiredService<IUserFinder<Guid>>());
+        Assert.IsNotType<DefaultRoleFinder<Guid>>(sp.GetRequiredService<IRoleFinder<Guid>>());
         Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
     }
 
@@ -100,7 +101,7 @@ public partial class OrganizationTests
             .AddSingleton<ICurrentUnitOfWork, Ramsha.UnitOfWork.CurrentUnitOfWork>()
             .AddScoped<IUnitOfWorkManager, Ramsha.UnitOfWork.UnitOfWorkManager>().BuildServiceProvider();
         using var scope = services.CreateScope(); var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
-        var user = Guid.NewGuid(); var users = new Mock<IUserExistenceChecker>();
+        var user = Guid.NewGuid(); var users = new Mock<IUserFinder<Guid>>();
         users.Setup(x => x.ExistsAsync(user, It.IsAny<CancellationToken>())).ReturnsAsync(() => work.Current is not null);
         var rows = new List<GlobalOrganizationAccess>(); var repository = ReadRepository(rows);
         repository.Setup(x => x.AddAsync(It.IsAny<GlobalOrganizationAccess>(), false, It.IsAny<CancellationToken>()))
@@ -216,14 +217,14 @@ public partial class OrganizationTests
             new(userId, Guid.NewGuid(), company, null, DateTimeOffset.UtcNow.AddDays(-1)),
             new(userId, Guid.NewGuid(), Guid.NewGuid())
         };
-        var identity = new Mock<IOrganizationRoleDirectory>(); var access = new Mock<IOrganizationScopeAccessValidator>();
-        identity.Setup(x => x.IsActiveUserAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var users = new Mock<IUserFinder<Guid>>(); var roles = new Mock<IRoleFinder<Guid>>(); var access = new Mock<IOrganizationScopeAccessValidator>();
+        users.Setup(x => x.FindAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(new UserInfo<Guid>(userId, "user"));
         var name = "Manager";
-        identity.Setup(x => x.FindRoleAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync(() => new OrganizationRoleInfo(companyRole, name));
-        identity.Setup(x => x.FindRoleAsync(branchRole, It.IsAny<CancellationToken>())).ReturnsAsync(new OrganizationRoleInfo(branchRole, "Clerk"));
+        roles.Setup(x => x.FindAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync(() => new RoleInfo<Guid>(companyRole, name));
+        roles.Setup(x => x.FindAsync(branchRole, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleInfo<Guid>(branchRole, "Clerk"));
         access.Setup(x => x.HasScopeAccessAsync(userId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
         access.Setup(x => x.HasAllBranchesAccessAsync(userId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, identity.Object, new OrganizationRoleAssignmentReader(ReadRepository(rows).Object));
+        var provider = new OrganizationRolePermissionKeyProvider(current, access.Object, users.Object, roles.Object, new OrganizationRoleAssignmentReader(ReadRepository(rows).Object));
         var user = User(userId);
         using (current.Change(company)) Assert.Equal(new[] { "Manager" }, await provider.GetRoleKeysAsync(user));
         using (current.Change(company,branch))
@@ -231,9 +232,9 @@ public partial class OrganizationTests
             Assert.Equal(new[] { "Clerk", "Manager" }, (await provider.GetRoleKeysAsync(user)).OrderBy(x => x));
             name = "Renamed"; Assert.Contains("Renamed", await provider.GetRoleKeysAsync(user));
             rows[1].Update(false, null); Assert.Equal(new[] { "Renamed" }, await provider.GetRoleKeysAsync(user));
-            identity.Setup(x => x.FindRoleAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync((OrganizationRoleInfo?)null);
+            roles.Setup(x => x.FindAsync(companyRole, It.IsAny<CancellationToken>())).ReturnsAsync((RoleInfo<Guid>?)null);
             Assert.Empty(await provider.GetRoleKeysAsync(user));
-            identity.Setup(x => x.IsActiveUserAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync(false);
+            users.Setup(x => x.FindAsync(userId, It.IsAny<CancellationToken>())).ReturnsAsync((UserInfo<Guid>?)null);
             Assert.Empty(await provider.GetRoleKeysAsync(user));
         }
     }

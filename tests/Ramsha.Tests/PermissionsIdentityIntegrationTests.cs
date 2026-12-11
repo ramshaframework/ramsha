@@ -31,7 +31,8 @@ public class PermissionsIdentityIntegrationTests
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<IOrganizationRoleAssignmentService>());
         Assert.IsType<ClaimsRolePermissionKeyProvider>(services.GetRequiredService<IRolePermissionKeyProvider>());
-        Assert.IsType<IdentityPermissionDirectory>(services.GetRequiredService<IPermissionIdentityDirectory>());
+        Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
+        Assert.IsNotType<DefaultRoleFinder<Guid>>(services.GetRequiredService<IRoleFinder<Guid>>());
         Assert.IsType<IdentityPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
         Assert.Equal(new[] { "U", "R" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
         Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
@@ -46,30 +47,30 @@ public class PermissionsIdentityIntegrationTests
         var role = new RamshaIdentityRole(Guid.NewGuid(), "Manager"); Assert.True((await roles.CreateAsync(role)).Succeeded);
         var user = User("Alice"); user.AddRole(role.Id); user.LockoutEnabled = true; user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(1);
         await users.AddAsync(user); await database.Work.Current!.SaveChangesAsync();
-        var directory = services.GetRequiredService<IIdentityDirectory<Guid>>();
-        var found = await directory.FindUserAsync(user.Id); Assert.NotNull(found); Assert.True(found.IsLockedOut);
+        var userFinder = services.GetRequiredService<IUserFinder<Guid>>();
+        var roleFinder = services.GetRequiredService<IRoleFinder<Guid>>();
+        var found = await userFinder.FindAsync(user.Id); Assert.NotNull(found); Assert.True(found.IsLockedOut);
         Assert.Equal(user.Email, found.Email);
-        Assert.True(await directory.HasRoleAsync(user.Id, role.Id));
-        Assert.False(await directory.HasRoleAsync(Guid.NewGuid(), role.Id));
-        Assert.Equal(role.Id, (await directory.FindRoleByNameAsync("Manager"))!.Id);
-        Assert.Null(await directory.FindRoleByNameAsync("manager"));
-        Assert.Single(await directory.SearchUsersAsync("Alice", 200));
-        Assert.Single(await directory.SearchUsersAsync("  ", 1));
-        Assert.Single(await directory.FindUsersByIdsAsync(new[] { user.Id, user.Id, Guid.NewGuid() }));
-        Assert.Single(await directory.FindRolesByIdsAsync(new[] { role.Id, role.Id }));
+        Assert.True(await userFinder.HasRoleAsync(user.Id, role.Id));
+        Assert.False(await userFinder.HasRoleAsync(Guid.NewGuid(), role.Id));
+        Assert.Equal(role.Id, (await roleFinder.FindByNameAsync("Manager"))!.Id);
+        Assert.Null(await roleFinder.FindByNameAsync("manager"));
+        Assert.Single(await userFinder.SearchAsync("Alice", 200));
+        Assert.Single(await userFinder.SearchAsync("  ", 1));
+        Assert.Single(await userFinder.FindByIdsAsync(new[] { user.Id, user.Id, Guid.NewGuid() }));
+        Assert.Single(await roleFinder.FindByIdsAsync(new[] { role.Id, role.Id }));
         user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(-1); await database.Work.Current!.SaveChangesAsync();
-        Assert.False((await directory.FindUserAsync(user.Id))!.IsLockedOut);
+        Assert.False((await userFinder.FindAsync(user.Id))!.IsLockedOut);
         var many = Enumerable.Range(0, 205).Select(i => User($"Batch{i:D3}")).ToArray();
         await users.AddRangeAsync(many); await database.Work.Current!.SaveChangesAsync();
-        Assert.Equal(200, (await directory.SearchUsersAsync("Batch", int.MaxValue)).Count);
-        Assert.Single(await directory.SearchUsersAsync("Batch", 0));
-        Assert.Equal(205, (await directory.FindUsersByIdsAsync(many.Select(x => x.Id).ToArray())).Count);
-        Assert.Empty(await directory.FindUsersByIdsAsync(Array.Empty<Guid>()));
+        Assert.Equal(200, (await userFinder.SearchAsync("Batch", int.MaxValue)).Count);
+        Assert.Single(await userFinder.SearchAsync("Batch", 0));
+        Assert.Equal(205, (await userFinder.FindByIdsAsync(many.Select(x => x.Id).ToArray())).Count);
+        Assert.Empty(await userFinder.FindByIdsAsync(Array.Empty<Guid>()));
         using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => directory.SearchUsersAsync(null, 10, cancellation.Token));
-        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => directory.FindRolesByIdsAsync(Array.Empty<Guid>(), cancellation.Token));
-        // A projection adapter has no independent query implementation or cache.
-        Assert.Equal(found.Id, (await services.GetRequiredService<IPermissionIdentityDirectory>().FindUserAsync(user.Id))!.Id);
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => userFinder.SearchAsync(null, 10, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => roleFinder.FindByIdsAsync(Array.Empty<Guid>(), cancellation.Token));
+        Assert.Equal(found.Id, (await userFinder.FindAsync(user.Id))!.Id);
     }
 
     [Fact]
@@ -83,7 +84,7 @@ public class PermissionsIdentityIntegrationTests
         Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
         var maintenance = services.GetRequiredService<IRolePermissionGrantMaintenance>();
         Assert.False(await maintenance.HasRoleNameGrantsAsync("Before")); Assert.True(await maintenance.HasRoleNameGrantsAsync("After"));
-        Assert.Equal("After", (await services.GetRequiredService<IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id))!.Name);
+        Assert.Equal("After", (await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(role.Id))!.Name);
         Assert.True((await roles.DeleteAsync(loaded)).Succeeded); Assert.False(await maintenance.HasRoleNameGrantsAsync("After"));
     }
 
@@ -115,7 +116,7 @@ public class PermissionsIdentityIntegrationTests
         await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", role.Name);
         var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
         await Assert.ThrowsAsync<InvalidOperationException>(() => roles.DeleteAsync(role));
-        Assert.NotNull(await services.GetRequiredService<IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id));
+        Assert.NotNull(await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(role.Id));
         Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync(role.Name));
         Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
@@ -133,9 +134,17 @@ public class PermissionsIdentityIntegrationTests
         });
         builder.Services.AddRamsha(r => r.AddIdentity());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
-        if (strings) Assert.NotNull(scope.ServiceProvider.GetRequiredService<IIdentityDirectory<string>>());
-        else Assert.NotNull(scope.ServiceProvider.GetRequiredService<IIdentityDirectory<int>>());
-        Assert.Null(scope.ServiceProvider.GetService<IPermissionIdentityDirectory>());
+        if (strings)
+        {
+            Assert.IsNotType<DefaultUserFinder<string>>(scope.ServiceProvider.GetRequiredService<IUserFinder<string>>());
+            Assert.IsNotType<DefaultRoleFinder<string>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<string>>());
+        }
+        else
+        {
+            Assert.IsNotType<DefaultUserFinder<int>>(scope.ServiceProvider.GetRequiredService<IUserFinder<int>>());
+            Assert.IsNotType<DefaultRoleFinder<int>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<int>>());
+        }
+        Assert.Null(scope.ServiceProvider.GetService<IPermissionRoleAssignments>());
     }
 
     public sealed class StringUser : RamshaIdentityUser<string> { }

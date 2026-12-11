@@ -89,8 +89,9 @@ public class ModuleBoundaryTests
         builder.Services.AddSingleton(Mock.Of<Ramsha.Translations.Domain.ITranslationRepository>());
         builder.Services.AddRamsha(r => r.AddPermissions());
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(ScopedPermissionEvaluationCache));
-        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionIdentityDirectory));
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.IsType<DefaultUserFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
+        Assert.IsType<DefaultRoleFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<Guid>>());
         var providers = scope.ServiceProvider.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers;
         Assert.Equal(new[] { "U", "R" }, providers.Select(x => x.GetProviderName()));
         var actor = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, Guid.NewGuid().ToString("D"))], "test"));

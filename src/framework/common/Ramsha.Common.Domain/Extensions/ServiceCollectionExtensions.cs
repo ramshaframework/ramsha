@@ -35,7 +35,8 @@ public static class ServiceCollectionExtensions
     {
         services.TryAddSingleton<ICurrentOrganization, CurrentOrganization>();
         services.TryAddTransient<IOrganizationScopeAccessValidator, DefaultOrganizationScopeAccessValidator>();
-        services.TryAddTransient<IUserExistenceChecker, DefaultUserExistenceChecker>();
+        services.TryAddTransient(typeof(IUserFinder<>), typeof(DefaultUserFinder<>));
+        services.TryAddTransient(typeof(IRoleFinder<>), typeof(DefaultRoleFinder<>));
         services.TryAddTransient<IGlobalOrganizationAccessSeeder, NullGlobalOrganizationAccessSeeder>();
         services.TryAddSingleton<IPermissionRevisionInvalidator, NullPermissionRevisionInvalidator>();
         services.AddSingleton<IGlobalQueryFilterManager, GlobalQueryFilterManager>();

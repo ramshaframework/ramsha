@@ -1,3 +1,4 @@
+using Ramsha.Common.Domain;
 using Ramsha.Permissions.Identity;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
@@ -17,11 +18,10 @@ public class PermissionContractCleanupTests
     [Fact]
     public void Contracts_do_not_own_fallback_implementations_or_mix_identity_and_scope_queries()
     {
-        Assert.NotSame(typeof(IPermissionIdentityDirectory).Assembly, typeof(DefaultPermissionIdentityDirectory).Assembly);
-        Assert.DoesNotContain(typeof(IPermissionIdentityDirectory).GetMethods(), method =>
+        Assert.Equal(typeof(ICurrentOrganization).Assembly, typeof(IUserFinder<>).Assembly);
+        Assert.Equal(typeof(ICurrentOrganization).Assembly, typeof(IRoleFinder<>).Assembly);
+        Assert.DoesNotContain(typeof(IUserFinder<Guid>).GetMethods().Concat(typeof(IRoleFinder<Guid>).GetMethods()), method =>
             method.GetParameters().Any(p => p.Name is "companyId" or "branchId"));
-        Assert.DoesNotContain(typeof(IdentityPermissionDirectory).GetConstructors().Single().GetParameters(),
-            p => p.ParameterType == typeof(IOrganizationRoleAssignmentReader));
         Assert.DoesNotContain(typeof(PermissionAuditWriter).GetConstructors().Single().GetParameters(),
             p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
         var method = typeof(IEffectivePermissionsService).GetMethods().Single();

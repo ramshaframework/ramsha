@@ -5,7 +5,7 @@ using Ramsha.UnitOfWork.Abstractions;
 namespace Ramsha.Organization.Application;
 
 public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssignment> assignments,
-    IOrganizationRoleDirectory identity, IOrganizationScopeAccessValidator access,
+    IUserFinder<Guid> users, IRoleFinder<Guid> roles, IOrganizationScopeAccessValidator access,
     IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationRoleAssignmentService
 {
@@ -71,8 +71,8 @@ public class OrganizationRoleAssignmentService(IRepository<OrganizationRoleAssig
     }
     private async Task ValidateTarget(Guid userId, Guid roleId, Guid companyId, Guid? branchId, DateTimeOffset? expiresAtUtc, CancellationToken ct)
     {
-        if (companyId == Guid.Empty || branchId == Guid.Empty || !await identity.IsActiveUserAsync(userId, ct)) throw Invalid("Invalid or locked target user.");
-        if (await identity.FindRoleAsync(roleId, ct) is null) throw Missing("Role");
+        if (companyId == Guid.Empty || branchId == Guid.Empty || await users.FindAsync(userId, ct) is not { IsLockedOut: false }) throw Invalid("Invalid or locked target user.");
+        if (await roles.FindAsync(roleId, ct) is null) throw Missing("Role");
         if (branchId.HasValue ? !await access.HasScopeAccessAsync(userId, companyId, branchId, ct) : !await access.HasAllBranchesAccessAsync(userId, companyId, ct))
             throw Invalid("Target user does not have access to this organization scope.");
         if (expiresAtUtc.HasValue && expiresAtUtc <= DateTimeOffset.UtcNow) throw Invalid("Expiration must be in the future.");
