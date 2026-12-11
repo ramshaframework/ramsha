@@ -8,10 +8,12 @@ claim **values**, including the identity's configured RoleClaimType and RamshaCl
 With normal ASP.NET Identity these values are role **names**, not IDs. R grants are the union of grants
 for those keys; no applicable grant returns None, not Deny. Duplicate/blank keys are ignored.
 
-A host using RoleId or scoped user-role membership should replace `IRolePermissionKeyProvider` with
-a request-scoped implementation and use exactly the same ID format when managing R grants. It must
-not combine the old global role claims with scoped membership results. There is still exactly one R
-resolver. No dependency on Identity, an ERP, company tables or branch tables is added to Authorization.
+`IRolePermissionKeyProvider` is the global R membership source; do not replace it
+with company/branch memberships. Optional Organization composition adds independent
+RC and RCB resolvers over RoleCompanyAccess and RoleBranchAccess. See
+[Scoped role access](scoped-role-access.md) for exact keys, authorization and migration.
+There is exactly one resolver per provider. Authorization itself still has no dependency
+on Identity, Organization, company tables or branch tables.
 Hosts must refresh/revoke stale claims when membership changes if using the default claims source.
 
 The ERP instructions, without consumer implementation code, are in

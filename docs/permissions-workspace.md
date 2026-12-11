@@ -127,7 +127,7 @@ independent grant keys; scoped memberships never consume R grants or fall back t
 other scope's grants. RoleCompanyAccess and RoleBranchAccess preserve per-user role
 assignment. See [Scoped role access](scoped-role-access.md) for resolver details, scoped
 target management and the application-owned storage/grant upgrade.
- Role lifecycle integration moves exact-name grants on rename, removes
+Role lifecycle integration moves exact-name grants on rename, removes
 them and scoped assignments on deletion, merges duplicate grant rows, rejects
 orphan-grant role-name reuse on create, and notifies revisions/caches/audit only
 on the real owning UoW's completion. Explicit custom RoleManager replacements
