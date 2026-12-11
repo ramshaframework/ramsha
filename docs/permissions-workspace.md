@@ -13,20 +13,26 @@ r.AddPermissionsWorkspace();
 r.AddIdentity().AddPermissionsWorkspace();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
-r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions();
+r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions();
 ```
 
 `AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
-package/namespace. It composes `PermissionsWorkspaceModule` and `OrganizationModule`,
-not Identity. With built-in Identity explicitly add `AddIdentity()` and
+package/namespace. It composes application-layer `PermissionsWorkspaceModule` and
+`OrganizationApplicationModule`, not the root modules, APIs, EF contexts, middleware or
+Identity. With built-in Identity explicitly add `AddIdentity()` and
 `AddOrganizationIdentity()` as above; the latter installs scoped-link deletion cleanup.
 Custom user systems provide framework finders instead and omit these Identity calls.
+Hosts must explicitly select persistence and optional APIs. For the full built-in stack,
+use `AddOrganization().AddPermissions().AddOrganizationPermissions()` plus finders;
+OrganizationIdentity already enables the Organization root in the Identity example above.
 Do not re-register the old ERP implementations.
 In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 `AppPermissionsModule` and keep `AppOrganizationModule` / `AppIdentityModule` as
 separate app-owned modules and contexts. With built-in Identity explicitly depend on
 IdentityModule and OrganizationIdentityModule from the appropriate app-owned modules;
-OrganizationPermissionsModule no longer supplies them transitively. All replacement user/role classes are
+OrganizationPermissionsModule no longer supplies them transitively. Explicitly compose
+PermissionsModule and OrganizationModule (or the desired API/Persistence modules) in the
+owning application modules; integration alone does not register built-in repositories. All replacement user/role classes are
 resolved from the existing prepared Identity replacement options. Guid IDs are
 required by the Organization adapter; custom/non-Identity systems can implement
 `IUserFinder<Guid>` and `IRoleFinder<Guid>` from Ramsha.Common.Domain with the general workspace.
@@ -292,3 +298,21 @@ guard still authenticates the caller independently, verifies actor-ID consistenc
 scope authority and prevents self-assignment or exceeding the scoped delegation ceiling.
 Applications changing the full security policy must configure all relevant contracts
 consistently; replacing one contract does not implicitly replace the others.
+
+
+### Application-only workspace activation
+
+`PermissionsWorkspaceModule` now lives in `Ramsha.Permissions.Application` and depends
+only on PermissionsApplicationModule. An application-only host may enable
+`r.AddModule<PermissionsWorkspaceModule>()` and provide its own permission/audit repositories
+and unit-of-work infrastructure. `AddOrganizationPermissions()` enables this same module
+plus OrganizationApplicationModule and the integration policies/resolvers, without adding
+API, Persistence or Organization HTTP middleware. The host must supply repositories for
+Organization assignments as well and select its own HTTP/isolation infrastructure.
+
+The root `AddPermissionsWorkspace()` builder remains a full-stack convenience: it explicitly
+adds PermissionsModule (API + Persistence) and then the application workspace module.
+All composition paths share the same module type, so combining full roots and integration
+in either order does not register duplicate workspace services or overwrite its policies.
+No compatibility module remains in the root namespace; update explicit module imports to
+`Ramsha.Permissions.Application`.

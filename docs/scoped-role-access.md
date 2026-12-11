@@ -30,9 +30,10 @@ but cannot use them for a branchless company-wide operation.
 
 ```csharp
 // Built-in Identity and its optional scoped-link deletion hook are explicit.
-builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions());
+builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());
 // Custom user system: register IUserFinder<Guid>/IRoleFinder<Guid> and use
-// AddOrganizationPermissions() without either Identity call.
+// AddOrganization().AddPermissions().AddOrganizationPermissions() without either Identity call.
+// Application-only hosts use AddOrganizationPermissions() plus their own persistence/APIs.
 ```
 
 - Authorization retains `RolePermissionValueResolver` for R (global authenticated role
@@ -43,7 +44,8 @@ builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrg
   `AddIdentity().AddPermissionsWorkspace()`; Organization composition enables the existing
   modules directly. Global membership protection calls `IUserFinder<Guid>.HasRoleAsync`.
 - OrganizationModule includes neutral role-assignment management with no separate module
-  or activation flag. Permissions.Organization composes it without depending on Identity.
+  or activation flag. Permissions.Organization composes only OrganizationApplicationModule,
+  leaving root/API/Persistence and middleware activation to the host, without depending on Identity.
   Organization.Identity adds only the built-in Identity role-deletion hook;
   it no longer supplies a permission resolver or a scoped role-key provider.
 - `IScopedRoleAssignmentReader` supplies scoped company/branch memberships only and has

@@ -83,12 +83,13 @@ configured key types without silently converting int/string identities to Guid.
 using Ramsha.Permissions.Organization;
 
 // Built-in Identity: explicitly enable Identity and its role-deletion hook.
-builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions());
+builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());
 ```
 
-`AddOrganizationPermissions()` itself composes only PermissionsWorkspaceModule and
-OrganizationModule (including role-assignment management). It does not enable Identity or
-its cleanup hook. The explicit calls above select built-in Identity; custom user systems
+`AddOrganizationPermissions()` itself composes application-layer PermissionsWorkspaceModule
+and OrganizationApplicationModule (including the role-assignment service). It does not enable
+built-in APIs, persistence, Organization middleware, Identity or its cleanup hook. The host
+explicitly enables the full Organization/Permissions roots or supplies its own infrastructure. The explicit calls above select built-in Identity; custom user systems
 can register framework finders and omit both Identity calls. The integration adds UC/UCB,
 scoped assignment reads, organization-target management and delegated role-assignment policy.
 It adds independent RC/RCB resolvers and separate RoleCompanyAssignment / RoleBranchAssignment
