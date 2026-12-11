@@ -110,6 +110,17 @@ public sealed class BuiltInModulePermissionTests
     }
 
     [Fact]
+    public void All_organization_controllers_disable_response_caching()
+    {
+        foreach (var controller in new[] { typeof(CompaniesController), typeof(CompanyGroupsController), typeof(OrganizationAccessController),
+            typeof(MyOrganizationAccessController), typeof(OrganizationRoleAssignmentsController) })
+        {
+            var cache = controller.GetCustomAttribute<ResponseCacheAttribute>();
+            Assert.NotNull(cache); Assert.True(cache.NoStore); Assert.Equal(ResponseCacheLocation.None, cache.Location);
+        }
+    }
+
+    [Fact]
     public async Task Real_permission_policies_enforce_401_403_and_independent_read_write_grants()
     {
         var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();

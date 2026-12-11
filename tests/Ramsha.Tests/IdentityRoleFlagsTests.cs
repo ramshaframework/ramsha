@@ -118,10 +118,62 @@ public class IdentityRoleFlagsTests
         Assert.Null((await client.GetFromJsonAsync<RamshaIdentityUserDto>(route))!.LockoutEnd);
     }
 
+    [Fact]
+    public async Task User_create_cannot_bypass_role_management_permission_and_denial_creates_no_user()
+    {
+        await using var host = await Host.Create(allowRoleAssignment: false);
+        await host.SeedRole("Privileged", isDefault: false, system: false);
+        await host.SeedRole("DefaultReader", isDefault: true, system: false);
+        using var client = host.Admin();
+        using var denied = await client.PostAsJsonAsync("/api/users", new
+        {
+            username = "RoleEscalation", password = "Valid-Pass123!", email = "escalation@example.test", roles = new[] { "Privileged" }
+        });
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+        Assert.DoesNotContain((await client.GetFromJsonAsync<List<RamshaIdentityUserDto>>("/api/users"))!, u => u.UserName == "RoleEscalation");
+        var id = await host.CreateUser(client, "OrdinaryCreate");
+        Assert.Equal(new[] { "DefaultReader" }, await client.GetFromJsonAsync<List<string>>($"/api/users/{id}/roles"));
+        using var setRoles = await client.PutAsJsonAsync($"/api/users/{id}/roles", new[] { "Privileged" });
+        Assert.Equal(HttpStatusCode.Forbidden, setRoles.StatusCode);
+    }
+
+    [Fact]
+    public async Task User_create_with_role_management_permission_still_accepts_explicit_roles()
+    {
+        await using var host = await Host.Create();
+        await host.SeedRole("ExplicitReader", isDefault: false, system: false);
+        using var client = host.Admin();
+        using var response = await client.PostAsJsonAsync("/api/users", new
+        { username = "AssignedAtCreate", password = "Valid-Pass123!", roles = new[] { "ExplicitReader" } });
+        Assert.True(response.IsSuccessStatusCode, await response.Content.ReadAsStringAsync());
+        var user = Assert.Single((await client.GetFromJsonAsync<List<RamshaIdentityUserDto>>("/api/users"))!, u => u.UserName == "AssignedAtCreate");
+        Assert.Contains("ExplicitReader", (await client.GetFromJsonAsync<List<string>>($"/api/users/{user.Id}/roles"))!);
+    }
+
+    [Fact]
+    public async Task User_created_event_is_raised_once_on_successful_create_not_on_update_or_delete()
+    {
+        await using var host = await Host.Create();
+        using var scope = host.App.Services.CreateScope(); var services = scope.ServiceProvider;
+        using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+        var manager = services.GetRequiredService<UserManager<RamshaIdentityUser>>();
+        var user = new RamshaIdentityUser { Id = Guid.NewGuid(), UserName = "EventUser" };
+        Assert.True((await manager.CreateAsync(user, "Valid-Pass123!")).Succeeded);
+        Assert.Single(user.GetEvents().Where(e => e.Data is IdentityUserCreatedDomainEvent<RamshaIdentityUser>));
+        user.ClearEvents(); user.PhoneNumber = "12345";
+        Assert.True((await manager.UpdateAsync(user)).Succeeded);
+        Assert.DoesNotContain(user.GetEvents(), e => e.Data is IdentityUserCreatedDomainEvent<RamshaIdentityUser>);
+        Assert.True((await manager.DeleteAsync(user)).Succeeded);
+        Assert.DoesNotContain(user.GetEvents(), e => e.Data is IdentityUserCreatedDomainEvent<RamshaIdentityUser>);
+        var invalid = new RamshaIdentityUser { Id = Guid.NewGuid(), UserName = "FailedCreate" };
+        Assert.False((await manager.CreateAsync(invalid, "x")).Succeeded);
+        Assert.Empty(invalid.GetEvents());
+    }
+
     private sealed class Host(WebApplication app, SqliteConnection connection) : IAsyncDisposable
     {
         public WebApplication App => app;
-        public static async Task<Host> Create(bool configurePolicy = true)
+        public static async Task<Host> Create(bool configurePolicy = true, bool allowRoleAssignment = true)
         {
             var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
             var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();
@@ -129,7 +181,12 @@ public class IdentityRoleFlagsTests
             builder.Services.AddScoped(_ => new DbContextOptionsBuilder<IdentityContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r => r.AddIdentity());
             builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
-            if (configurePolicy) builder.Services.AddAuthorization(o => ModulePermissionTestPolicies.Identity(o));
+            if (configurePolicy) builder.Services.AddAuthorization(o =>
+            {
+                ModulePermissionTestPolicies.Identity(o);
+                if (!allowRoleAssignment) o.AddPolicy(Ramsha.Identity.Shared.IdentityPermissions.Users.ManageRoles,
+                    p => p.RequireAuthenticatedUser().RequireAssertion(_ => false));
+            });
             var app = builder.Build(); app.UseAuthentication(); app.UseAuthorization(); app.MapControllers();
             using (var scope = app.Services.CreateScope()) await scope.ServiceProvider.GetRequiredService<IdentityContext>().Database.EnsureCreatedAsync();
             await app.StartAsync(); return new(app, connection);

@@ -9,7 +9,9 @@ namespace Ramsha.Identity.Api;
 
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ControllerName("users")]
-public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService) : RamshaApiController
+public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(
+    IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService,
+    IAuthorizationService authorization) : RamshaApiController
 where TCreateDto : CreateRamshaIdentityUserDto
 where TUpdateDto : UpdateRamshaIdentityUserDto
 where TDto : RamshaIdentityUserDto
@@ -28,7 +30,14 @@ where TDto : RamshaIdentityUserDto
 
   [HttpPost]
   public async Task<ActionResult<string>> Create(TCreateDto createDto)
-  => RamshaResult(await UnitOfWork(() => userService.Create(createDto)));
+  {
+    // Explicit role assignment is a separate capability, even when bundled with creation.
+    // Check before starting the unit of work or creating any user.
+    if (createDto.Roles is { Length: > 0 } &&
+        !(await authorization.AuthorizeAsync(User, null, IdentityPermissions.Users.ManageRoles)).Succeeded)
+      return Forbid();
+    return RamshaResult(await UnitOfWork(() => userService.Create(createDto)));
+  }
     [Authorize(Policy = IdentityPermissions.Users.Update)]
 
   [HttpPut("{id}")]

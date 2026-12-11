@@ -8,6 +8,7 @@ namespace Ramsha.Organization.Api;
 
 [Authorize]
 [Route("/api/organization/companies")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class CompaniesController(IOrganizationService service) : RamshaApiController
 {
     [Authorize(Policy = OrganizationPermissions.Companies.Default)]
@@ -27,6 +28,7 @@ public class CompaniesController(IOrganizationService service) : RamshaApiContro
 }
 [Authorize]
 [Route("/api/organization/companyGroups")]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class CompanyGroupsController(IOrganizationService service) : RamshaApiController
 {
     [Authorize(Policy = OrganizationPermissions.CompanyGroups.Default)]

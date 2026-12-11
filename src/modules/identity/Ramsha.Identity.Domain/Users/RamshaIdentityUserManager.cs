@@ -127,9 +127,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
     }
 
 
-    public async override Task<IdentityResult> UpdateAsync(TUser user)
+    public async override Task<IdentityResult> CreateAsync(TUser user)
     {
-        var result = await base.UpdateAsync(user);
+        var result = await base.CreateAsync(user);
         if (result.Succeeded)
         {
             user.RaiseEvent(new IdentityUserCreatedDomainEvent<TUser>(user));
