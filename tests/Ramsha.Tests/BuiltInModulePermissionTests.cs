@@ -90,10 +90,11 @@ public sealed class BuiltInModulePermissionTests
             }
         // Current-user bootstrap routes must not demand management capabilities.
         Assert.Empty(typeof(MyOrganizationAccessController).GetMethods().SelectMany(m => m.GetCustomAttributes<AuthorizeAttribute>()));
-        foreach (var method in typeof(PermissionManagementController).GetMethods().Where(m => m.Name.StartsWith("GetEffective")))
+        foreach (var method in typeof(PermissionsController).GetMethods().Where(m => m.Name.StartsWith("GetEffective")))
             Assert.Null(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());
-        foreach (var method in typeof(PermissionsController).GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any()))
+        foreach (var method in typeof(PermissionsController).GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any() && !m.Name.StartsWith("GetEffective")))
             Assert.NotNull(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());
+        Assert.Single(typeof(PermissionsController).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(Ramsha.AspNetCore.Mvc.RamshaApiController).IsAssignableFrom(t)));
         Assert.Single(typeof(PermissionManagementAuthorizer).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(IPermissionManagementAuthorizer).IsAssignableFrom(t)));
     }
 

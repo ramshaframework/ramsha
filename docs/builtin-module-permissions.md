@@ -66,7 +66,7 @@ permission names. Old management claims alone do not authorize module administra
 `PermissionManagementAuthorizer` is the sole concrete permission management authorizer.
 `IPermissionManagementAccess` holds actor/capability/scope reads and
 `IScopedRoleAssignmentAuthorizer` holds assignment writes, backed by that same instance.
-`PermissionManagementController` retains the existing HTTP routes.
+`PermissionsController` is the single controller for all existing permission routes, including effective/target/audit endpoints.
 `PermissionManagementOptions` combines activation and hierarchy configuration. Application
 enables it; Contracts-only/integration-only hosts do not. No old-name aliases are retained.
 
