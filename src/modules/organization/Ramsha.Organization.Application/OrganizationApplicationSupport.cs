@@ -54,7 +54,9 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
             throw;
         }
     }
-    protected static RamshaErrorException Missing() => new((RamshaResultStatus)404);
+    // Preserve the protected customization hook; built-in call sites attach resource metadata.
+    protected static RamshaErrorException Missing(string? what = null)
+        => new((RamshaResultStatus)404, what is null ? null : what + " was not found.");
     protected static RamshaErrorException Invalid(string? message = null) => new((RamshaResultStatus)400, message);
     protected static RamshaErrorException Conflict(string? message = null) => new((RamshaResultStatus)409, message);
 }
