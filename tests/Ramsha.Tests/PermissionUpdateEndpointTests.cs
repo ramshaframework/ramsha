@@ -20,6 +20,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
 {
     private readonly TestServer _server;
     private readonly Mock<IPermissionsService> _service = new();
+    private readonly Mock<IPermissionAuditQueryService> _audit = new(MockBehavior.Strict);
     private readonly Mock<IPermissionManagementAuthorizer> _authorization = new();
 
     public PermissionUpdateEndpointTests()
@@ -29,7 +30,8 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
             .ReturnsAsync(RamshaResults.Success());
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            services.AddSingleton(_service.Object).AddSingleton(_authorization.Object);
+            services.AddSingleton(_service.Object).AddSingleton(_authorization.Object).AddSingleton(_audit.Object);
+            services.Configure<PermissionManagementOptions>(o => o.Enabled = true);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
             services.AddAuthorization();
             services.AddControllers().AddApplicationPart(typeof(PermissionsController).Assembly);
@@ -80,6 +82,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     }
 
     [Theory]
+    [InlineData("/api/permissions/audit-logs")]
     [InlineData("/api/permissions/providers")]
     [InlineData("/api/permissions/editor?providerName=R&providerKey=Cashier")]
     [InlineData("/api/permissions/definitions")]
@@ -118,6 +121,44 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Separate_audit_controller_preserves_route_filter_binding_and_no_store()
+    {
+        var user = Guid.NewGuid(); var role = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        _audit.Setup(s => s.GetListAsync(It.Is<PermissionAuditLogFilter>(f => f.ProviderName == "UC"
+            && f.TargetUserId == user && f.TargetRoleId == role && f.CompanyId == company && f.BranchId == branch && f.Take == 12),
+            It.IsAny<CancellationToken>())).ReturnsAsync(new SuccessResult<IReadOnlyList<PermissionAuditLogDto>>([]));
+        using var client = Client();
+        using var response = await client.GetAsync($"/api/permissions/audit-logs?providerName=UC&targetUserId={user}&targetRoleId={role}&companyId={company}&branchId={branch}&take=12");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.True(response.Headers.CacheControl?.NoStore);
+        _authorization.Verify(a => a.AuthorizeAsync(It.Is<PermissionManagementResource>(r => r.Operation == PermissionManagementOperation.ReadCatalog),
+            It.IsAny<CancellationToken>()), Times.Once);
+        _audit.VerifyAll();
+        _service.Verify(s => s.GetAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task Separate_audit_controller_denies_before_querying_logs()
+    {
+        _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
+        using var client = Client();
+        using var response = await client.GetAsync("/api/permissions/audit-logs");
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        _audit.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Disabled_audit_feature_does_not_resolve_the_optional_query_service()
+    {
+        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
+        var controller = new PermissionAuditLogsController(services)
+        { ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() } };
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => controller.GetAuditLogs(new(), CancellationToken.None));
+        Assert.Equal(RamshaResultStatus.NotFound, error.Status);
     }
 
     private HttpClient Client()

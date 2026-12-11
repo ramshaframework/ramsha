@@ -94,7 +94,14 @@ public sealed class BuiltInModulePermissionTests
             Assert.Null(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());
         foreach (var method in typeof(PermissionsController).GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any() && !m.Name.StartsWith("GetEffective")))
             Assert.NotNull(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());
-        Assert.Single(typeof(PermissionsController).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(Ramsha.AspNetCore.Mvc.RamshaApiController).IsAssignableFrom(t)));
+        var permissionControllers = typeof(PermissionsController).Assembly.GetTypes()
+            .Where(t => t.IsClass && !t.IsAbstract && typeof(Ramsha.AspNetCore.Mvc.RamshaApiController).IsAssignableFrom(t)).ToHashSet();
+        Assert.Equal(2, permissionControllers.Count);
+        Assert.Contains(typeof(PermissionsController), permissionControllers);
+        Assert.Contains(typeof(PermissionAuditLogsController), permissionControllers);
+        Assert.Null(typeof(PermissionsController).GetMethod("GetAuditLogs"));
+        Assert.Equal(PermissionManagementOperation.ReadCatalog,
+            typeof(PermissionAuditLogsController).GetMethod("GetAuditLogs")!.GetCustomAttribute<PermissionManagementAuthorizeAttribute>()!.Operation);
         Assert.Single(typeof(PermissionManagementAuthorizer).Assembly.GetTypes().Where(t => t.IsClass && !t.IsAbstract && typeof(IPermissionManagementAuthorizer).IsAssignableFrom(t)));
     }
 

@@ -70,7 +70,6 @@ public class PermissionsController(IPermissionsService permissionsService, IServ
     }
     private IEffectivePermissionsService effectivePermissionsService => Required<IEffectivePermissionsService>();
     private IPermissionTargetResolverService targetResolverService => Required<IPermissionTargetResolverService>();
-    private IPermissionAuditQueryService auditService => Required<IPermissionAuditQueryService>();
     private const string CompanyHeader = "X-Company-Id";
     private const string BranchHeader = "X-Branch-Id";
     /// <summary>
@@ -141,15 +140,6 @@ public class PermissionsController(IPermissionsService permissionsService, IServ
     {
         Response.Headers.CacheControl = "no-store, no-cache";
         return RamshaResult(await targetResolverService.ResolveAsync(request, cancellationToken));
-    }
-    [PermissionManagementAuthorize(PermissionManagementOperation.ReadCatalog)]
-    [HttpGet("audit-logs")]
-    public async Task<ActionResult<IReadOnlyList<PermissionAuditLogDto>>> GetAuditLogs(
-        [FromQuery] PermissionAuditLogFilter filter,
-        CancellationToken cancellationToken)
-    {
-        Response.Headers.CacheControl = "no-store, no-cache";
-        return RamshaResult(await auditService.GetListAsync(filter, cancellationToken));
     }
     private static EffectivePermissionsRequest NormalizeScope(EffectivePermissionsRequest? request, Guid? headerCompanyId, Guid? headerBranchId)
         => new()
