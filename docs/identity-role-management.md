@@ -107,3 +107,13 @@ This is an intentional contract/model change with **no compatibility aliases**:
 No framework or demo migration/snapshot was generated or rewritten. Applications own
 schema updates; context separation, global R/RoleName keys, independent RC/RCB grants,
 and explicit Organization cleanup transaction requirements remain unchanged.
+
+### Review hardening: role assignment during creation
+
+Supplying a nonempty `CreateRamshaIdentityUserDto.Roles` list requires both
+`identity:users:create` and `identity:users:manageRoles`. The extra check runs before
+creating a user or opening the action UoW, so bundled role assignment cannot bypass
+its separate permission. Omitted/empty explicit Roles remains ordinary creation;
+trusted server-configured default roles still apply without an extra client capability.
+`IdentityUserCreatedDomainEvent<TUser>` is emitted after successful creation only,
+not by ordinary updates or the cleanup update used during deletion.

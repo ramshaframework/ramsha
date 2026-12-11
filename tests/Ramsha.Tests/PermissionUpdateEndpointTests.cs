@@ -21,18 +21,20 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     private readonly TestServer _server;
     private readonly Mock<IPermissionsService> _service = new();
     private readonly Mock<IPermissionAuditQueryService> _audit = new(MockBehavior.Strict);
+    private readonly Mock<IPermissionAuditWriter> _auditWriter = new();
     private readonly Mock<IPermissionManagementAuthorizer> _authorization = new();
     private readonly Mock<IEffectivePermissionsService> _effective = new(MockBehavior.Strict);
     private readonly Mock<IPermissionTargetResolverService> _targets = new(MockBehavior.Strict);
 
     public PermissionUpdateEndpointTests()
     {
+        _auditWriter.Setup(a => a.RecordAsync(It.IsAny<PermissionAuditEntry>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>())).Returns(Task.CompletedTask);
         _service.Setup(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(RamshaResults.Success());
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
-            services.AddSingleton(_service.Object).AddSingleton(_authorization.Object).AddSingleton(_audit.Object);
+            services.AddSingleton(_service.Object).AddSingleton(_authorization.Object).AddSingleton(_audit.Object).AddSingleton(_auditWriter.Object);
             services.AddSingleton(_effective.Object);
             services.AddSingleton(_targets.Object);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
@@ -124,6 +126,39 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         _service.Verify(s => s.UpdateAsync(It.IsAny<UpdatePermissionsRequest>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Theory]
+    [InlineData("PUT", "Permission.UpdateBatch", true)]
+    [InlineData("POST", "Permission.Assign", true)]
+    [InlineData("DELETE", "Permission.Revoke", false)]
+    public async Task Denied_writes_are_audited_once_with_target_scope_not_actor_headers(string method, string operation, bool enabling)
+    {
+        var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        var key = Ramsha.Permissions.Shared.ScopedPermissionKey.BuildUserCompanyBranch(user, company, branch);
+        _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
+        using var client = Client();
+        client.DefaultRequestHeaders.Add("X-Company-Id", Guid.NewGuid().ToString());
+        client.DefaultRequestHeaders.Add("X-Branch-Id", Guid.NewGuid().ToString());
+        using var request = new HttpRequestMessage(new HttpMethod(method), method == "PUT" ? "/api/permissions"
+            : $"/api/permissions/products?providerName=UCB&providerKey={Uri.EscapeDataString(key)}");
+        if (method == "PUT") request.Content = JsonContent.Create(new UpdatePermissionsRequest("UCB", key, [new("products", enabling)]));
+        using var response = await client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+        _auditWriter.Verify(a => a.RecordAsync(It.Is<PermissionAuditEntry>(e => e.Operation == operation && !e.Succeeded
+            && e.ProviderName == "UCB" && e.ProviderKey == key && e.TargetUserId == user && e.CompanyId == company && e.BranchId == branch
+            && e.ErrorCode == "Forbidden" && e.Changes != null), CancellationToken.None), Times.Once);
+        _auditWriter.VerifyNoOtherCalls(); _service.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task Successful_endpoint_gate_does_not_duplicate_application_auditing()
+    {
+        using var client = Client();
+        using var response = await client.PutAsJsonAsync("/api/permissions", new UpdatePermissionsRequest("U", "user-1", [new("products", true)]));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        _auditWriter.VerifyNoOtherCalls(); // Only the actual application mutation path owns success audit records.
     }
 
     [Fact]

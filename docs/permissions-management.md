@@ -79,3 +79,13 @@ receive the same unknown-provider/definition and disallowed-provider validation 
 No new persistence tables, columns, migrations or packages. `providers` and `editor` are literal
 controller routes (like the existing `definitions` route); avoid using these reserved route segments
 as permission names for single-permission API operations.
+
+### Review hardening: denied HTTP writes
+
+The endpoint gate records rejected permission mutation attempts through
+`IPermissionAuditWriter` because the application decorator is not reached on denial.
+It records the exact request target key/changes and parsed user/role/company/branch,
+never actor session headers. Accepted calls are audited by the application path only;
+the endpoint gate does not add a duplicate success record. Both paths share
+`PermissionAuditEntry.FromTarget`, including exact role-name casing and independent
+RC/RCB scope parsing. Malformed keys do not fabricate a scope.

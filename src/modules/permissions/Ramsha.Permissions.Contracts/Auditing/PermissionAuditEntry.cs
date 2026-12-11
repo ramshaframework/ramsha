@@ -26,18 +26,18 @@ public sealed record PermissionAuditEntry(
         {
             switch (providerName)
             {
-                case PermissionProviderNames.User when ScopedPermissionKey.TryParseUser(providerKey, out var user28):
-                    userId = user28; break;
+                case PermissionProviderNames.User when ScopedPermissionKey.TryParseUser(providerKey, out var user):
+                    userId = user; break;
                 case PermissionProviderNames.Role:
                     roleName = providerKey; break;
-                case PermissionProviderNames.UserCompany when ScopedPermissionKey.TryParseUserCompany(providerKey, out var user32, out var company32):
-                    userId = user32; companyId = company32; break;
-                case PermissionProviderNames.UserCompanyBranch when ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var user34, out var company34, out var branch34):
-                    userId = user34; companyId = company34; branchId = branch34; break;
-                case PermissionProviderNames.RoleCompany when ScopedPermissionKey.TryParseRoleCompany(providerKey, out var role36, out var company36):
-                    roleName = role36; companyId = company36; break;
-                case PermissionProviderNames.RoleCompanyBranch when ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out var role38, out var company38, out var branch38):
-                    roleName = role38; companyId = company38; branchId = branch38; break;
+                case PermissionProviderNames.UserCompany when ScopedPermissionKey.TryParseUserCompany(providerKey, out var companyUser, out var userCompany):
+                    userId = companyUser; companyId = userCompany; break;
+                case PermissionProviderNames.UserCompanyBranch when ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var branchUser, out var userBranchCompany, out var userBranch):
+                    userId = branchUser; companyId = userBranchCompany; branchId = userBranch; break;
+                case PermissionProviderNames.RoleCompany when ScopedPermissionKey.TryParseRoleCompany(providerKey, out var companyRole, out var roleCompany):
+                    roleName = companyRole; companyId = roleCompany; break;
+                case PermissionProviderNames.RoleCompanyBranch when ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out var branchRole, out var roleBranchCompany, out var roleBranch):
+                    roleName = branchRole; companyId = roleBranchCompany; branchId = roleBranch; break;
             }
         }
         return new(operation, providerName, providerKey, userId, null, roleName, companyId, branchId, changes, succeeded, errorCode, errorMessage);
