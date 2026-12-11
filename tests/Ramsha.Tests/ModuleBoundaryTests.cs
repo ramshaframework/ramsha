@@ -115,9 +115,6 @@ public partial class OrganizationTests
         var reader = new OrganizationRoleAssignmentReader(ReadRepository(companies).Object, ReadRepository(branches).Object);
         Assert.Equal(new[] { companyRole }, await reader.FindCompanyRoleIdsAsync(user, company));
         Assert.Equal(new[] { branchRole }, await reader.FindBranchRoleIdsAsync(user, company, branch));
-        Assert.True(await reader.HasActiveRoleAssignmentAsync(user, branchRole));
-        Assert.False(await reader.HasActiveRoleAssignmentAsync(user, disabled.RoleId));
-        Assert.False(await reader.HasActiveRoleAssignmentAsync(user, companies[2].RoleId));
         Assert.Empty(await reader.FindBranchRoleIdsAsync(user, company, Guid.Empty));
         Assert.Empty(await reader.FindCompanyRoleIdsAsync(Guid.Empty, company));
         branches[0].Update(false, null); Assert.Empty(await reader.FindBranchRoleIdsAsync(user, company, branch));

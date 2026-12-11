@@ -10,7 +10,7 @@ public sealed class OrganizationPermissionRoleAssignments(IOrganizationRoleAssig
         => assignments.FindCompanyRoleIdsAsync(userId, companyId, cancellationToken);
     public Task<IReadOnlyList<Guid>> FindBranchRoleIdsAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
         => assignments.FindBranchRoleIdsAsync(userId, companyId, branchId, cancellationToken);
-    public async Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
-        => await users.HasRoleAsync(userId, roleId, cancellationToken) ||
-            await assignments.HasActiveRoleAssignmentAsync(userId, roleId, cancellationToken);
+    // R edits affect only ordinary global membership; scoped memberships consume RC/RCB instead.
+    public Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
+        => users.HasRoleAsync(userId, roleId, cancellationToken);
 }

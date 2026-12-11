@@ -23,4 +23,14 @@ public class ScopedRoleKeyTests
         Assert.False(ScopedPermissionKey.TryParseRoleCompany(rc.Replace(company.ToString("D"), company.ToString("D").ToUpperInvariant()), out _, out _));
         Assert.False(ScopedPermissionKey.TryParseRoleCompanyBranch(rcb + " ", out _, out _, out _));
     }
+    [Fact]
+    public void Length_prefixed_keys_reject_aliases_and_keep_maximum_Unicode_names_bounded()
+    {
+        var company = Guid.NewGuid(); var name = new string('م', 256);
+        var key = ScopedPermissionKey.BuildRoleCompany(name, company);
+        Assert.True(key.Length < 1000);
+        Assert.True(ScopedPermissionKey.TryParseRoleCompany(key, out var parsed, out _)); Assert.Equal(name, parsed);
+        Assert.False(ScopedPermissionKey.TryParseRoleCompany(key.Replace("role:256:", "role:0256:"), out _, out _));
+        Assert.False(ScopedPermissionKey.TryParseRoleCompany("role:2147483647:x|company:" + company.ToString("D"), out _, out _));
+    }
 }

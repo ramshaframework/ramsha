@@ -21,12 +21,4 @@ public sealed class OrganizationRoleAssignmentReader(IRepository<RoleCompanyAcce
         return (await branches.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.BranchId == branchId && x.IsActive &&
             (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken: cancellationToken)).Select(x => x.RoleId).Distinct().ToArray();
     }
-    public async Task<bool> HasActiveRoleAssignmentAsync(Guid userId, Guid roleId, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (userId == Guid.Empty || roleId == Guid.Empty) return false;
-        var now = DateTimeOffset.UtcNow;
-        return await companies.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive && (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken) ||
-            await branches.AnyAsync(x => x.UserId == userId && x.RoleId == roleId && x.IsActive && (x.ExpiresAtUtc == null || x.ExpiresAtUtc > now), cancellationToken);
-    }
 }

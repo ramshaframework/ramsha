@@ -70,6 +70,7 @@ public sealed class ScopedPermissionEvaluationCache(
         Guid? branchId,
         CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (userId == Guid.Empty || companyId == Guid.Empty || branchId == Guid.Empty)
             return [];
         var key = (userId, companyId, branchId);
@@ -105,6 +106,7 @@ public sealed class ScopedPermissionEvaluationCache(
     public async Task<IReadOnlyList<(string ProviderName, string ProviderKey)>> GetScopedRoleTargetsAsync(
         Guid userId, Guid companyId, Guid? branchId, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         var targets = new List<(string, string)>();
         // A branch request may consume company access without requiring AllBranches on the user.
         var companyNames = branchId.HasValue
@@ -118,6 +120,7 @@ public sealed class ScopedPermissionEvaluationCache(
     }
     public async Task<IReadOnlyList<string>> GetCompanyRolesForBranchAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken ct = default)
     {
+        ct.ThrowIfCancellationRequested();
         if (!await IsActiveUserAsync(userId, ct) || !await HasScopeAccessAsync(userId, companyId, branchId, ct)) return [];
         // Separate key from company-wide evaluation, which requires AllBranches.
         var key = (userId, companyId, (Guid?)branchId);
