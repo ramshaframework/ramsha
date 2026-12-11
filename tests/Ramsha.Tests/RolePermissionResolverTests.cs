@@ -33,7 +33,7 @@ public class RolePermissionResolverTests
     }
 
     [Fact]
-    public async Task Scoped_role_source_replaces_claim_roles_without_fallback()
+    public async Task Custom_global_role_source_does_not_implicitly_fall_back_to_claims()
     {
         var store = new Mock<IPermissionStore>();
         store.Setup(s => s.IsAssignedAsync("Orders", "R", "GlobalAdmin")).ReturnsAsync(true);

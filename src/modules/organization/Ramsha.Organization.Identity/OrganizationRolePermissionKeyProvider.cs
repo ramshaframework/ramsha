@@ -5,10 +5,10 @@ using Ramsha.Organization.Contracts;
 namespace Ramsha.Organization.Identity;
 
 /// <summary>Uses Ramsha's existing R resolver/store and exact RoleName keys.
-/// Never falls back to unscoped role claims, including when no company is selected.</summary>
+/// Contributes scoped memberships only; the independent global role source remains active.</summary>
 public sealed class OrganizationRolePermissionKeyProvider(ICurrentOrganization current,
     IOrganizationScopeAccessValidator access, IUserFinder<Guid> users, IRoleFinder<Guid> roles,
-    IOrganizationRoleAssignmentReader assignments) : IRolePermissionKeyProvider
+    IOrganizationRoleAssignmentReader assignments) : IScopedRolePermissionKeyProvider
 {
     public async Task<IReadOnlyList<string>> GetRoleKeysAsync(ClaimsPrincipal principal)
     {

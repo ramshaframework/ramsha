@@ -9,7 +9,7 @@ using Ramsha.Organization.Application;
 using Ramsha.Organization.Contracts;
 namespace Ramsha.Organization.Identity;
 
-/// <summary>Explicit opt-in: scoped R role keys replace JWT/global UserRole keys.
+/// <summary>Explicit opt-in: scoped R memberships supplement global role keys.
 /// Existing Identity UserRole rows and keys are never rewritten. Guid Identity keys required.</summary>
 public class OrganizationIdentityModule : RamshaModule
 {
@@ -21,7 +21,9 @@ public class OrganizationIdentityModule : RamshaModule
         var types = context.Services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
         if (types.GetIdentityIdOrBase() != typeof(Guid))
             throw new RamshaException("OrganizationIdentityModule requires Guid Identity keys. OrganizationModule itself has no Identity dependency.");
-        context.Services.Replace(ServiceDescriptor.Scoped<IRolePermissionKeyProvider, OrganizationRolePermissionKeyProvider>());
+        context.Services.Replace(ServiceDescriptor.Scoped<IScopedRolePermissionKeyProvider, OrganizationRolePermissionKeyProvider>());
+        context.Services.AddScoped<ScopedRolePermissionValueResolver>();
+        context.Services.Configure<RamshaPermissionOptions>(o => o.ValueResolvers.TryAdd<ScopedRolePermissionValueResolver>());
         context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
         context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IIdentityRoleDeletionHandler<Guid>, OrganizationRoleDeletionHandler>());
     }

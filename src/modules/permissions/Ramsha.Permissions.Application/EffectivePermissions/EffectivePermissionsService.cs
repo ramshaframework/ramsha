@@ -26,6 +26,7 @@ public sealed class EffectivePermissionsService(
     IPrincipalAccessor principalAccessor,
     IPermissionChecker permissionChecker,
     IRolePermissionKeyProvider roleKeys,
+    IScopedRolePermissionKeyProvider scopedRoleKeys,
     IPermissionDefinitionManager definitionManager,
     ICurrentOrganization currentOrganization,
     ScopedPermissionEvaluationCache evaluationCache,
@@ -105,19 +106,14 @@ public sealed class EffectivePermissionsService(
                     preloadTargets.Add((PermissionProviderNames.UserCompanyBranch, ScopedPermissionKey.BuildUserCompanyBranch(userId,
 companyId.Value, branchId.Value)));
                 }
-                effectiveRoles = await evaluationCache.GetEffectiveRoleNamesAsync(
-                    userId,
-                    companyId.Value,
-                    branchId,
-                    cancellationToken);
-                foreach (var roleName in effectiveRoles)
-                    preloadTargets.Add((PermissionProviderNames.Role, roleName));
             }
-            if (!companyId.HasValue)
-            {
-                effectiveRoles = await roleKeys.GetRoleKeysAsync(principal!);
-                foreach (var role in effectiveRoles) preloadTargets.Add((PermissionProviderNames.Role, role));
-            }
+            // Both runtime R sources read the same grant rows. Preload their union even in a scope,
+            // otherwise a global role disappears from the snapshot or triggers per-role lazy queries.
+            effectiveRoles = (await roleKeys.GetRoleKeysAsync(principal!))
+                .Concat(await scopedRoleKeys.GetRoleKeysAsync(principal!))
+                .Where(name => !string.IsNullOrWhiteSpace(name))
+                .Distinct(StringComparer.Ordinal).ToArray();
+            foreach (var role in effectiveRoles) preloadTargets.Add((PermissionProviderNames.Role, role));
             await batchPreloader.PreloadAsync(preloadTargets, cancellationToken);
             // Evaluate sequentially through the real Ramsha IPermissionChecker (always passing principal).
             foreach (var permissionName in candidateNames)

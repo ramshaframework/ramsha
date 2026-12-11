@@ -28,14 +28,26 @@ public class PermissionProviderResolversManager
             .Select(type => (ServiceProvider.GetRequiredService(type) as IPermissionValueResolver)!)
             .ToList();
 
-        var multipleResolvers = providers.GroupBy(p => p.GetProviderName()).FirstOrDefault(x => x.Count() > 1);
-        if (multipleResolvers != null)
-        {
-            throw new Exception($"Duplicate permission value provider name detected");
-        }
+        // A grant provider may have several independent membership sources (global/scoped R).
+        // Keep one logical provider for catalogs/allowlists; all sources participate and Deny wins.
+        return providers.GroupBy(p => p.GetProviderName(), StringComparer.Ordinal)
+            .Select(group => group.Count() == 1 ? group.First() : new CombinedPermissionValueResolver(group.Key, group.ToArray()))
+            .ToList();
+    }
 
-        return providers;
+    private sealed class CombinedPermissionValueResolver(string providerName, IReadOnlyList<IPermissionValueResolver> sources)
+        : PermissionValueResolver(providerName)
+    {
+        public override async Task<PermissionStatus> ResolveAsync(PermissionResolveContext context)
+        {
+            var result = PermissionStatus.None;
+            foreach (var source in sources)
+            {
+                var current = await source.ResolveAsync(context);
+                if (current == PermissionStatus.Deny) return PermissionStatus.Deny;
+                if (current == PermissionStatus.Allow) result = PermissionStatus.Allow;
+            }
+            return result;
+        }
     }
 }
-
-

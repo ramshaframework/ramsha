@@ -38,7 +38,7 @@ public class PermissionContractCleanupTests
         var reader = new Mock<IOrganizationRoleAssignmentReader>(MockBehavior.Strict);
         reader.Setup(x => x.FindEffectiveRoleIdsAsync(user, company, branch, token)).ReturnsAsync(new[] { role });
         reader.Setup(x => x.HasActiveRoleAssignmentAsync(user, role, token)).ReturnsAsync(true);
-        var adapter = new OrganizationPermissionRoleAssignments(reader.Object);
+        var adapter = new OrganizationPermissionRoleAssignments(reader.Object, Mock.Of<IUserFinder<Guid>>());
         Assert.Equal(new[] { role }, await adapter.FindEffectiveRoleIdsAsync(user, company, branch, token));
         Assert.True(await adapter.HasActiveRoleAssignmentAsync(user, role, token));
         reader.VerifyAll();

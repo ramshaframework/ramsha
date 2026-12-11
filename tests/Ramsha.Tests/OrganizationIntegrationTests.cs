@@ -75,7 +75,9 @@ public partial class OrganizationTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var sp = scope.ServiceProvider;
-        Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.IsType<ClaimsRolePermissionKeyProvider>(sp.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.IsType<OrganizationRolePermissionKeyProvider>(sp.GetRequiredService<IScopedRolePermissionKeyProvider>());
+        Assert.Contains(typeof(ScopedRolePermissionValueResolver), sp.GetRequiredService<Microsoft.Extensions.Options.IOptions<RamshaPermissionOptions>>().Value.ValueResolvers);
         Assert.IsNotType<DefaultUserFinder<Guid>>(sp.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsNotType<DefaultRoleFinder<Guid>>(sp.GetRequiredService<IRoleFinder<Guid>>());
         Assert.IsType<OrganizationRoleAssignmentService>(sp.GetRequiredService<IOrganizationRoleAssignmentService>());
