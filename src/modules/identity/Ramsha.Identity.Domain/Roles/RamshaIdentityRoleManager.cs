@@ -11,13 +11,17 @@ public class RamshaIdentityRoleManager<TRole>(
         IEnumerable<IRoleValidator<TRole>> roleValidators,
         ILookupNormalizer keyNormalizer,
         IdentityErrorDescriber errors,
-        ILogger<RamshaIdentityRoleManager<TRole>> logger
+        ILogger<RamshaIdentityRoleManager<TRole>> logger,
+        IEnumerable<IIdentityRoleDeletionHandler<Guid>>? deletionHandlers = null,
+        IUnitOfWorkManager? work = null
 ) : RamshaIdentityRoleManager<TRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>(
               store,
               roleValidators,
               keyNormalizer,
               errors,
-              logger
+              logger,
+              deletionHandlers,
+              work
 )
 where TRole : RamshaIdentityRole, new()
 {

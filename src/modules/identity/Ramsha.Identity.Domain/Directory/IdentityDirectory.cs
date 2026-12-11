@@ -20,7 +20,7 @@ public sealed class IdentityDirectory<TUser, TRole, TId, TUserRole, TRoleClaim, 
         => (await ReadUsersAsync(x => x.Id.Equals(userId), 1, cancellationToken)).FirstOrDefault();
 
     public Task<IReadOnlyList<IdentityDirectoryUser<TId>>> SearchUsersAsync(string? search, int take, CancellationToken cancellationToken = default)
-        => ReadUsersAsync(x => string.IsNullOrEmpty(search) || x.UserName.Contains(search) || x.Email != null && x.Email.Contains(search), Math.Clamp(take, 1, 200), cancellationToken);
+        => ReadUsersAsync(x => string.IsNullOrWhiteSpace(search) || x.UserName.Contains(search) || x.Email != null && x.Email.Contains(search), Math.Clamp(take, 1, 200), cancellationToken);
 
     public async Task<IReadOnlyList<IdentityDirectoryUser<TId>>> FindUsersByIdsAsync(IReadOnlyCollection<TId> userIds, CancellationToken cancellationToken = default)
     {
@@ -41,7 +41,7 @@ public sealed class IdentityDirectory<TUser, TRole, TId, TUserRole, TRoleClaim, 
     }
 
     public Task<IReadOnlyList<IdentityDirectoryRole<TId>>> SearchRolesAsync(string? search, int take, CancellationToken cancellationToken = default)
-        => ReadRolesAsync(x => string.IsNullOrEmpty(search) || x.Name.Contains(search), Math.Clamp(take, 1, 200), cancellationToken);
+        => ReadRolesAsync(x => string.IsNullOrWhiteSpace(search) || x.Name.Contains(search), Math.Clamp(take, 1, 200), cancellationToken);
 
     public async Task<IReadOnlyList<IdentityDirectoryRole<TId>>> FindRolesByIdsAsync(IReadOnlyCollection<TId> roleIds, CancellationToken cancellationToken = default)
     {

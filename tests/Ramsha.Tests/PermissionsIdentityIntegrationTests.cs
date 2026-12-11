@@ -54,6 +54,7 @@ public class PermissionsIdentityIntegrationTests
         Assert.Equal(role.Id, (await directory.FindRoleByNameAsync("Manager"))!.Id);
         Assert.Null(await directory.FindRoleByNameAsync("manager"));
         Assert.Single(await directory.SearchUsersAsync("Alice", 200));
+        Assert.Single(await directory.SearchUsersAsync("  ", 1));
         Assert.Single(await directory.FindUsersByIdsAsync(new[] { user.Id, user.Id, Guid.NewGuid() }));
         Assert.Single(await directory.FindRolesByIdsAsync(new[] { role.Id, role.Id }));
         user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(-1); await database.Work.Current!.SaveChangesAsync();
