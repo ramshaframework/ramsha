@@ -102,7 +102,7 @@ public class PermissionRoleLifecycleTests
         await services.GetRequiredService<IPermissionManager>().AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", actor.Id.ToString("D"));
         using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity([
             new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString("D"))], "test")));
-        Assert.True(await services.GetRequiredService<IPermissionRoleAssignments>().HasActiveRoleAssignmentAsync(actor.Id, role.Id));
+        Assert.True(await services.GetRequiredService<IUserFinder<Guid>>().HasRoleAsync(actor.Id, role.Id));
         await Assert.ThrowsAsync<RamshaErrorException>(() => services.GetRequiredService<IPermissionsService>().AssignAsync("test:read", "R", role.Name));
     }
 
@@ -288,7 +288,7 @@ public class PermissionRoleLifecycleTests
     }
 
     [Fact]
-    public async Task Organization_cleans_role_links_without_loading_Permissions_Identity()
+    public async Task Organization_cleans_role_links_without_activating_Permissions_workspace()
     {
         await using var database = new Database(permissions: false); database.Initialize(); var services = database.Services;
         var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "PlainOrganization");

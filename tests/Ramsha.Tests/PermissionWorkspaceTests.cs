@@ -1,4 +1,4 @@
-using Ramsha.Permissions.Identity;
+using Ramsha.Permissions;
 using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Builder;
@@ -14,7 +14,6 @@ using Ramsha.Common.Domain;
 using Ramsha.EntityFrameworkCore;
 using Ramsha.Identity.Domain;
 using Ramsha.Organization.Contracts;
-using Ramsha.Permissions;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
@@ -55,7 +54,7 @@ public class PermissionWorkspaceTests
     [Fact]
     public async Task Organization_integration_registers_finders_scope_providers_role_policy_and_ordinary_identity_manager()
     {
-        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationPermissions());
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
         Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());

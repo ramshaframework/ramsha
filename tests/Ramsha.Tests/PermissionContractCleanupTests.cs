@@ -1,5 +1,5 @@
 using Ramsha.Common.Domain;
-using Ramsha.Permissions.Identity;
+using Ramsha.Permissions;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
@@ -37,15 +37,15 @@ public class PermissionContractCleanupTests
         using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
         var reader = new Mock<IOrganizationRoleAssignmentReader>(MockBehavior.Strict);
         reader.Setup(x => x.FindBranchRoleIdsAsync(user, company, branch, token)).ReturnsAsync(new[] { role });
-        var users = new Mock<IUserFinder<Guid>>(MockBehavior.Strict);
-        users.Setup(x => x.HasRoleAsync(user, role, token)).ReturnsAsync(true);
-        var adapter = new OrganizationPermissionRoleAssignments(reader.Object, users.Object);
+        reader.Setup(x => x.FindCompanyRoleIdsAsync(user, company, token)).ReturnsAsync(new[] { role });
+        var adapter = new OrganizationPermissionRoleAssignments(reader.Object);
         Assert.Equal(new[] { role }, await adapter.FindBranchRoleIdsAsync(user, company, branch, token));
-        Assert.True(await adapter.HasActiveRoleAssignmentAsync(user, role, token));
-        reader.VerifyAll(); users.VerifyAll();
+        Assert.Equal(new[] { role }, await adapter.FindCompanyRoleIdsAsync(user, company, token));
+        reader.VerifyAll();
+        Assert.DoesNotContain(typeof(IPermissionRoleAssignments).GetMethods(), method => method.Name == "HasActiveRoleAssignmentAsync");
         var fallback = new DefaultPermissionRoleAssignments();
         Assert.Empty(await fallback.FindBranchRoleIdsAsync(user, company, branch));
-        Assert.True(await fallback.HasActiveRoleAssignmentAsync(user, role)); // Unknown membership cannot bypass the self-escalation ceiling.
+        Assert.Empty(await fallback.FindCompanyRoleIdsAsync(user, company));
     }
 
     [Theory]

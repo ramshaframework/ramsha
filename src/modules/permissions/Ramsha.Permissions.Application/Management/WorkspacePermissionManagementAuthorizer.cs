@@ -371,7 +371,7 @@ cancellationToken);
                         throw Forbidden("Shared role (R) permission grants require global permission management authority.");
                     if (enablingNames.Length > 0)
                     {
-                        var actorHoldsRole = await roleAssignments.HasActiveRoleAssignmentAsync(
+                        var actorHoldsRole = await userFinder.HasRoleAsync(
                             actorId,
                             role.Id,
                             cancellationToken);

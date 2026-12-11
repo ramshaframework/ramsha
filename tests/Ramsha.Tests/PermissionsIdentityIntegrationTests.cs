@@ -15,7 +15,7 @@ using Ramsha.Identity.Persistence;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
-using Ramsha.Permissions.Identity;
+using Ramsha.Permissions;
 using Ramsha.Permissions.Persistence;
 using Ramsha.Security.Claims;
 using Ramsha.UnitOfWork.Abstractions;
@@ -24,17 +24,22 @@ namespace Ramsha.Tests;
 
 public class PermissionsIdentityIntegrationTests
 {
-    [Fact]
-    public async Task Identity_permissions_is_independent_of_Organization_and_keeps_global_role_resolution()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Direct_workspace_and_Identity_composition_keeps_global_roles_independent_of_registration_order(bool workspaceFirst)
     {
-        await using var database = new Database(); database.Initialize(); var services = database.Services;
-        Assert.DoesNotContain(typeof(IdentityPermissionsModule).Assembly.GetReferencedAssemblies(), x => x.Name!.StartsWith("Ramsha.Organization", StringComparison.Ordinal));
+        await using var database = new Database(workspaceFirst: workspaceFirst); database.Initialize(); var services = database.Services;
+        Assert.DoesNotContain(typeof(PermissionsWorkspaceModule).Assembly.GetReferencedAssemblies(), x =>
+            x.Name!.StartsWith("Ramsha.Identity", StringComparison.Ordinal) || x.Name.StartsWith("Ramsha.Organization", StringComparison.Ordinal));
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<IOrganizationRoleAssignmentService>());
         Assert.IsType<ClaimsRolePermissionKeyProvider>(services.GetRequiredService<IRolePermissionKeyProvider>());
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsNotType<DefaultRoleFinder<Guid>>(services.GetRequiredService<IRoleFinder<Guid>>());
-        Assert.IsType<IdentityPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
+        var scopedRoles = Assert.IsType<Ramsha.Permissions.Application.DefaultPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
+        Assert.Empty(await scopedRoles.FindCompanyRoleIdsAsync(Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Empty(await scopedRoles.FindBranchRoleIdsAsync(Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid()));
         Assert.Equal(new[] { "U", "R" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
         Assert.IsType<RamshaIdentityRoleManager<RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
     }
@@ -163,7 +168,7 @@ public class PermissionsIdentityIntegrationTests
         var users = Mock.Of<IUserFinder<Guid>>(); var roles = Mock.Of<IRoleFinder<Guid>>();
         var builder = WebApplication.CreateBuilder();
         if (before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
-        builder.Services.AddRamsha(r => r.AddIdentityPermissions());
+        builder.Services.AddRamsha(r => r.AddIdentity().AddPermissionsWorkspace());
         if (!before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         Assert.Same(users, scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
@@ -244,10 +249,14 @@ public class PermissionsIdentityIntegrationTests
         private readonly WebApplication app; private readonly IServiceScope scope; private IUnitOfWork? unit;
         public IServiceProvider Services => scope.ServiceProvider;
         public IUnitOfWorkManager Work => Services.GetRequiredService<IUnitOfWorkManager>();
-        public Database(bool failDeletion = false)
+        public Database(bool failDeletion = false, bool workspaceFirst = false)
         {
             var builder = WebApplication.CreateBuilder(); builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
-            builder.Services.AddRamsha(r => r.AddIdentityPermissions());
+            builder.Services.AddRamsha(r =>
+            {
+                if (workspaceFirst) r.AddPermissionsWorkspace().AddIdentity();
+                else r.AddIdentity().AddPermissionsWorkspace();
+            });
             builder.Services.AddScoped(_ => new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
             builder.Services.AddRamshaDbContext<Context>(o => o.ReplaceDbContext<IPermissionsDbContext>()
                 .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser, RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>, RamshaIdentityUserClaim<Guid>, RamshaIdentityUserLogin<Guid>, RamshaIdentityUserToken<Guid>>>());
