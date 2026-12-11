@@ -1,0 +1,166 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Ramsha.Authorization;
+using Ramsha.Common.Domain;
+using Ramsha.EntityFrameworkCore;
+using Ramsha.Identity.Contracts;
+using Ramsha.Identity.Domain;
+using Ramsha.Identity.Persistence;
+using Ramsha.Organization.Contracts;
+using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Domain;
+using Ramsha.Permissions.Identity;
+using Ramsha.Permissions.Persistence;
+using Ramsha.Security.Claims;
+using Ramsha.UnitOfWork.Abstractions;
+
+namespace Ramsha.Tests;
+
+public class PermissionsIdentityIntegrationTests
+{
+    [Fact]
+    public async Task Identity_permissions_is_independent_of_Organization_and_keeps_global_role_resolution()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        Assert.DoesNotContain(typeof(IdentityPermissionsModule).Assembly.GetReferencedAssemblies(), x => x.Name!.StartsWith("Ramsha.Organization", StringComparison.Ordinal));
+        Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
+        Assert.Null(services.GetService<IOrganizationRoleAssignmentService>());
+        Assert.IsType<ClaimsRolePermissionKeyProvider>(services.GetRequiredService<IRolePermissionKeyProvider>());
+        Assert.IsType<IdentityPermissionDirectory>(services.GetRequiredService<IPermissionIdentityDirectory>());
+        Assert.IsType<IdentityPermissionRoleAssignments>(services.GetRequiredService<IPermissionRoleAssignments>());
+        Assert.Equal(new[] { "U", "R" }, services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers.Select(x => x.GetProviderName()));
+        Assert.IsAssignableFrom<PermissionAwareRoleManager<RamshaIdentityRole, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
+    }
+
+    [Fact]
+    public async Task Shared_identity_directory_reads_projections_batches_live_lockout_exact_names_and_global_membership()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var users = services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>();
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>();
+        var role = new RamshaIdentityRole(Guid.NewGuid(), "Manager"); Assert.True((await roles.CreateAsync(role)).Succeeded);
+        var user = User("Alice"); user.AddRole(role.Id); user.LockoutEnabled = true; user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(1);
+        await users.AddAsync(user); await database.Work.Current!.SaveChangesAsync();
+        var directory = services.GetRequiredService<IIdentityDirectory<Guid>>();
+        var found = await directory.FindUserAsync(user.Id); Assert.NotNull(found); Assert.True(found.IsLockedOut);
+        Assert.Equal(user.Email, found.Email);
+        Assert.True(await directory.HasRoleAsync(user.Id, role.Id));
+        Assert.False(await directory.HasRoleAsync(Guid.NewGuid(), role.Id));
+        Assert.Equal(role.Id, (await directory.FindRoleByNameAsync("Manager"))!.Id);
+        Assert.Null(await directory.FindRoleByNameAsync("manager"));
+        Assert.Single(await directory.SearchUsersAsync("Alice", 200));
+        Assert.Single(await directory.FindUsersByIdsAsync(new[] { user.Id, user.Id, Guid.NewGuid() }));
+        Assert.Single(await directory.FindRolesByIdsAsync(new[] { role.Id, role.Id }));
+        user.LockoutEnd = DateTimeOffset.UtcNow.AddHours(-1); await database.Work.Current!.SaveChangesAsync();
+        Assert.False((await directory.FindUserAsync(user.Id))!.IsLockedOut);
+        var many = Enumerable.Range(0, 205).Select(i => User($"Batch{i:D3}")).ToArray();
+        await users.AddRangeAsync(many); await database.Work.Current!.SaveChangesAsync();
+        Assert.Equal(200, (await directory.SearchUsersAsync("Batch", int.MaxValue)).Count);
+        Assert.Single(await directory.SearchUsersAsync("Batch", 0));
+        Assert.Equal(205, (await directory.FindUsersByIdsAsync(many.Select(x => x.Id).ToArray())).Count);
+        Assert.Empty(await directory.FindUsersByIdsAsync(Array.Empty<Guid>()));
+        using var cancellation = new CancellationTokenSource(); cancellation.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => directory.SearchUsersAsync(null, 10, cancellation.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => directory.FindRolesByIdsAsync(Array.Empty<Guid>(), cancellation.Token));
+        // A projection adapter has no independent query implementation or cache.
+        Assert.Equal(found.Id, (await services.GetRequiredService<IPermissionIdentityDirectory>().FindUserAsync(user.Id))!.Id);
+    }
+
+    [Fact]
+    public async Task Standalone_role_rename_and_delete_maintain_exact_grants_without_any_Organization_context()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Before");
+        Assert.True((await roles.CreateAsync(role)).Succeeded);
+        await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", "Before");
+        var loaded = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(loaded); loaded.Name = "After";
+        Assert.True((await roles.UpdateAsync(loaded)).Succeeded);
+        var maintenance = services.GetRequiredService<IRolePermissionGrantMaintenance>();
+        Assert.False(await maintenance.HasRoleNameGrantsAsync("Before")); Assert.True(await maintenance.HasRoleNameGrantsAsync("After"));
+        Assert.Equal("After", (await services.GetRequiredService<IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id))!.Name);
+        Assert.True((await roles.DeleteAsync(loaded)).Succeeded); Assert.False(await maintenance.HasRoleNameGrantsAsync("After"));
+    }
+
+    [Fact]
+    public async Task Global_UserRole_membership_prevents_indirect_self_escalation_even_without_role_claims()
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "OwnRole");
+        Assert.True((await roles.CreateAsync(role)).Succeeded);
+        var user = User("Actor"); user.AddRole(role.Id);
+        await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(user);
+        await database.Work.Current!.SaveChangesAsync();
+        var manager = services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", user.Id.ToString("D"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity(
+            new[] { new Claim(ClaimTypes.NameIdentifier, user.Id.ToString("D")) }, "test")));
+        var permissions = services.GetRequiredService<IPermissionsService>();
+        await Assert.ThrowsAsync<RamshaErrorException>(() => permissions.AssignAsync("test:read", "R", "OwnRole"));
+        await manager.AssignAsync("test:read", "U", user.Id.ToString("D"));
+        Assert.True((await permissions.AssignAsync("test:read", "R", "OwnRole")).Succeeded);
+    }
+
+    [Fact]
+    public async Task Failing_dependent_cleanup_rolls_back_role_and_grants_and_publishes_no_success()
+    {
+        await using var database = new Database(failDeletion: true); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "Preserved");
+        Assert.True((await roles.CreateAsync(role)).Succeeded);
+        await services.GetRequiredService<IPermissionManager>().AssignAsync("test:read", "R", role.Name);
+        var count = await services.GetRequiredService<IPermissionAuditRepository>().CountAsync();
+        await Assert.ThrowsAsync<InvalidOperationException>(() => roles.DeleteAsync(role));
+        Assert.NotNull(await services.GetRequiredService<IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id));
+        Assert.True(await services.GetRequiredService<IRolePermissionGrantMaintenance>().HasRoleNameGrantsAsync(role.Name));
+        Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
+    }
+
+    public sealed class FailingDeletion : IIdentityRoleDeletionHandler<Guid>
+    {
+        public Task OnDeletingAsync(Guid roleId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("cleanup failed");
+    }
+
+    private static RamshaIdentityUser User(string name) => new(Guid.NewGuid(), name)
+    { Email = name + "@example.test", NormalizedUserName = name.ToUpperInvariant(), PasswordHash = "private-hash", SecurityStamp = "private-stamp" };
+
+    [ConnectionString("Permissions")]
+    public sealed class Context(DbContextOptions<Context> options) : RamshaEFDbContext<Context>(options), IPermissionsDbContext,
+        IIdentityDbContext<RamshaIdentityUser, RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>, RamshaIdentityUserClaim<Guid>, RamshaIdentityUserLogin<Guid>, RamshaIdentityUserToken<Guid>>
+    {
+        public DbSet<Permission> Permissions => Set<Permission>(); public DbSet<PermissionAuditLog> PermissionAuditLogs => Set<PermissionAuditLog>();
+        public DbSet<RamshaIdentityUser> Users => Set<RamshaIdentityUser>(); public DbSet<RamshaIdentityRole> Roles => Set<RamshaIdentityRole>();
+        public DbSet<RamshaIdentityUserRole<Guid>> UserRoles => Set<RamshaIdentityUserRole<Guid>>();
+        public DbSet<RamshaIdentityRoleClaim<Guid>> RoleClaims => Set<RamshaIdentityRoleClaim<Guid>>();
+        public DbSet<RamshaIdentityUserClaim<Guid>> UserClaims => Set<RamshaIdentityUserClaim<Guid>>();
+        public DbSet<RamshaIdentityUserLogin<Guid>> UserLogins => Set<RamshaIdentityUserLogin<Guid>>();
+        public DbSet<RamshaIdentityUserToken<Guid>> UserTokens => Set<RamshaIdentityUserToken<Guid>>();
+        protected override void OnModelCreating(ModelBuilder builder)
+        { builder.ConfigureIdentity<RamshaIdentityUser, RamshaIdentityRole, Guid>().ConfigurePermissions(); base.OnModelCreating(builder); }
+    }
+
+    private sealed class Database : IAsyncDisposable
+    {
+        private readonly SqliteConnection connection = new("Data Source=:memory:");
+        private readonly WebApplication app; private readonly IServiceScope scope; private IUnitOfWork? unit;
+        public IServiceProvider Services => scope.ServiceProvider;
+        public IUnitOfWorkManager Work => Services.GetRequiredService<IUnitOfWorkManager>();
+        public Database(bool failDeletion = false)
+        {
+            var builder = WebApplication.CreateBuilder(); builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
+            builder.Services.AddRamsha(r => r.AddIdentityPermissions());
+            builder.Services.AddScoped(_ => new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
+            builder.Services.AddRamshaDbContext<Context>(o => o.ReplaceDbContext<IPermissionsDbContext>()
+                .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser, RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>, RamshaIdentityUserClaim<Guid>, RamshaIdentityUserLogin<Guid>, RamshaIdentityUserToken<Guid>>>());
+            if (failDeletion) builder.Services.AddScoped<IIdentityRoleDeletionHandler<Guid>, FailingDeletion>();
+            builder.Services.AddTransient<PermissionWorkspaceTests.Definitions>();
+            builder.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceTests.Definitions>());
+            app = builder.Build(); scope = app.Services.CreateScope();
+        }
+        public void Initialize() { connection.Open(); Services.GetRequiredService<Context>().Database.EnsureCreated(); unit = Work.Begin(new()); }
+        public async ValueTask DisposeAsync() { unit?.Dispose(); scope.Dispose(); await app.DisposeAsync(); await connection.DisposeAsync(); }
+    }
+}
