@@ -48,7 +48,8 @@ public sealed partial class SettingsTests
             Assert.Equal("\"Lifo\"", (await db.Settings.SingleAsync(x => x.Name == definition.Name)).Value);
         var error = await Assert.ThrowsAsync<RamshaErrorException>(() => app.SetAsync(definition.Name, Value("\"Unknown\"", "G", null)));
         Assert.Contains(definition.Name, error.LocalizationArguments!);
-        Assert.Contains("Unknown", string.Join(" ", error.LocalizationArguments!));
+        Assert.Equal("Settings:InvalidValue", error.LocalizationKey);
+        Assert.DoesNotContain("Unknown", string.Join(" ", error.LocalizationArguments!));
         await Error(400, () => database.Manager.SetAsync(definition.Name, "99", "G", null));
         await database.Manager.SetAsync(definition.Name, Valuation.Average, "G", null);
         Assert.Equal(Valuation.Average, await database.Manager.GetValueAsync<Valuation>(definition.Name, "G", null));
