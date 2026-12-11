@@ -24,12 +24,13 @@ public sealed class PermissionManagementAuthorizeAttribute(PermissionManagementO
         var authorizer = context.HttpContext.RequestServices.GetService<IPermissionManagementAuthorizer>();
         if (authorizer is null) { context.Result = new StatusCodeResult(403); return; }
         var args = context.ActionArguments;
+        object? Arg(string name) => args.TryGetValue(name, out var value) ? value : null;
         var request = args.Values.OfType<UpdatePermissionsRequest>().FirstOrDefault();
-        var providerName = request?.ProviderName ?? args.GetValueOrDefault("providerName") as string;
-        var providerKey = request?.ProviderKey ?? args.GetValueOrDefault("providerKey") as string;
+        var providerName = request?.ProviderName ?? Arg("providerName") as string;
+        var providerKey = request?.ProviderKey ?? Arg("providerKey") as string;
         IReadOnlyList<PermissionInput>? changes = request?.Permissions;
         if (changes is null && Operation == PermissionManagementOperation.UpdateAssignments
-            && args.GetValueOrDefault("permissionName") is string name)
+            && Arg("permissionName") is string name)
             changes = [new(name, !HttpMethods.IsDelete(context.HttpContext.Request.Method))];
         await authorizer.AuthorizeAsync(new(Operation, providerName, providerKey, changes), context.HttpContext.RequestAborted);
         await next();

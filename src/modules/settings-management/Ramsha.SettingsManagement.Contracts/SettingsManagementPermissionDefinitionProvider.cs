@@ -12,10 +12,10 @@ public sealed class SettingsManagementPermissionDefinitionProvider : IPermission
         context.Group(SettingsManagementPermissions.GroupName, group =>
         {
             group.DisplayName(L("settingsManagement.permissions"));
-            group.Permission(SettingsManagementPermissions.Default).DisplayName(L(SettingsManagementPermissions.Default)).Children(children =>
+            group.Permission(SettingsManagementPermissions.Default).DisplayName(L(SettingsManagementPermissions.Default)).WithProviders(["U", "R"]).Children(children =>
             {
-                children.Permission(SettingsManagementPermissions.Update).DisplayName(L(SettingsManagementPermissions.Update));
-                children.Permission(SettingsManagementPermissions.Reset).DisplayName(L(SettingsManagementPermissions.Reset));
+                children.Permission(SettingsManagementPermissions.Update).DisplayName(L(SettingsManagementPermissions.Update)).WithProviders(["U", "R"]);
+                children.Permission(SettingsManagementPermissions.Reset).DisplayName(L(SettingsManagementPermissions.Reset)).WithProviders(["U", "R"]);
             });
         });
     }

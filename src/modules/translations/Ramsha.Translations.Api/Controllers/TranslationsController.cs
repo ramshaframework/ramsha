@@ -9,8 +9,7 @@ using Ramsha.Translations.Contracts;
 namespace Ramsha.Translations.Api
 {
     [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-    [Authorize]
-    public class TranslationsController(ITranslationsService service) : RamshaApiController
+        public class TranslationsController(ITranslationsService service) : RamshaApiController
     {
     [Authorize(Policy = TranslationsPermissions.Texts.Default)]
         [HttpGet("resources")]
