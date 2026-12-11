@@ -1,0 +1,107 @@
+using System.Security.Claims;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
+using Moq;
+using Ramsha.Common.Domain;
+using Ramsha.Identity.Contracts;
+using Ramsha.Identity.Domain;
+using Ramsha.Organization;
+using Ramsha.Organization.Api;
+using Ramsha.Organization.Application;
+using Ramsha.Organization.Contracts;
+using Ramsha.Permissions.Application;
+using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Organization;
+
+namespace Ramsha.Tests;
+
+public class ModuleDecouplingTests
+{
+    [Fact]
+    public async Task Organization_permissions_uses_custom_finders_without_enabling_builtin_Identity()
+    {
+        var users = Mock.Of<IUserFinder<Guid>>();
+        var roles = Mock.Of<IRoleFinder<Guid>>();
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddSingleton(users);
+        builder.Services.AddSingleton(roles);
+        builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        var services = scope.ServiceProvider;
+        Assert.Same(users, services.GetRequiredService<IUserFinder<Guid>>());
+        Assert.Same(roles, services.GetRequiredService<IRoleFinder<Guid>>());
+        Assert.Null(services.GetService<RoleManager<RamshaIdentityRole>>());
+        Assert.Empty(services.GetServices<IIdentityRoleDeletionHandler<Guid>>());
+        Assert.IsType<OrganizationRoleAssignmentService>(services.GetRequiredService<IOrganizationRoleAssignmentService>());
+        Assert.True(services.GetRequiredService<IOptions<OrganizationRoleAssignmentOptions>>().Value.Enabled);
+        Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r => r.Name!.StartsWith("Ramsha.Identity", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Organization_contracts_does_not_activate_Common_Domain_services()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddModule<OrganizationContractsModule>());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.Null(scope.ServiceProvider.GetService<ICurrentOrganization>());
+        Assert.Null(scope.ServiceProvider.GetService<IUserFinder<Guid>>());
+        Assert.DoesNotContain(typeof(OrganizationContractsModule).Assembly.GetReferencedAssemblies(), r => r.Name == "Ramsha.Common.Domain");
+        Assert.Equal(typeof(RamshaModule).Assembly, typeof(OrganizationScopeCompanyInfo).Assembly);
+    }
+
+    [Fact]
+    public async Task Base_Organization_keeps_role_management_disabled_and_endpoints_fail_closed()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddOrganization());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.Null(scope.ServiceProvider.GetService<IOrganizationRoleAssignmentService>());
+        var controller = new OrganizationRoleAssignmentsController(scope.ServiceProvider);
+        var error = Assert.Throws<RamshaErrorException>(() => controller.Get(Guid.NewGuid(), Guid.NewGuid(), null, default));
+        Assert.Equal(RamshaResultStatus.NotFound, error.Status);
+        Assert.Equal(typeof(CompaniesController).Assembly, typeof(OrganizationRoleAssignmentsController).Assembly);
+    }
+
+    [Fact]
+    public async Task Neutral_role_management_can_be_enabled_without_Identity_or_Permissions_workspace()
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.AddRamsha(r => r.AddOrganizationRoles());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.IsType<OrganizationRoleAssignmentService>(scope.ServiceProvider.GetRequiredService<IOrganizationRoleAssignmentService>());
+        Assert.Null(scope.ServiceProvider.GetService<RoleManager<RamshaIdentityRole>>());
+        Assert.Null(scope.ServiceProvider.GetService<IPermissionWorkspaceAccess>());
+    }
+
+    [Fact]
+    public async Task Target_resolution_uses_replaced_workspace_access_and_target_authorization_contracts()
+    {
+        var actorId = Guid.NewGuid(); var targetId = Guid.NewGuid();
+        var actor = new ClaimsPrincipal(new ClaimsIdentity([], "test"));
+        var reads = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        reads.Setup(x => x.RequireAuthenticatedActiveActorAsync(default)).ReturnsAsync((actor, actorId));
+        reads.Setup(x => x.EvaluateActorCapabilitiesAsync(actor, actorId, default))
+            .ReturnsAsync(new ActorPermissionCapabilities(actorId, false, true, true, ["U"]));
+        var users = new Mock<IUserFinder<Guid>>(MockBehavior.Strict);
+        users.Setup(x => x.FindAsync(targetId, default)).ReturnsAsync(new UserInfo<Guid>(targetId, "target"));
+        var writes = new Mock<IPermissionManagementAuthorizer>(MockBehavior.Strict);
+        writes.Setup(x => x.AuthorizeAsync(new PermissionManagementResource(PermissionManagementOperation.ReadAssignments, "U", targetId.ToString("D"), null), default))
+            .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
+        var builder = WebApplication.CreateBuilder();
+        // Registered before module activation: the optional workspace must retain this replacement.
+        builder.Services.AddSingleton(reads.Object);
+        builder.Services.AddSingleton(users.Object);
+        builder.Services.AddRamsha(r => r.AddPermissionsWorkspace());
+        // Mutation/target authorization remains independently replaceable after activation.
+        builder.Services.AddSingleton(writes.Object);
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.Same(reads.Object, scope.ServiceProvider.GetRequiredService<IPermissionWorkspaceAccess>());
+        await Assert.ThrowsAsync<RamshaErrorException>(() => scope.ServiceProvider.GetRequiredService<IPermissionTargetResolverService>()
+            .ResolveAsync(new() { ProviderName = "U", UserId = targetId }));
+        reads.VerifyAll(); users.VerifyAll(); writes.VerifyAll();
+        foreach (var type in new[] { typeof(EffectivePermissionsService), typeof(PermissionTargetResolverService), typeof(PermissionAuditQueryService) })
+            Assert.DoesNotContain(type.GetConstructors().Single().GetParameters(), p => p.ParameterType == typeof(WorkspacePermissionManagementAuthorizer));
+    }
+}

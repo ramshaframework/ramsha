@@ -4,7 +4,7 @@ using Ramsha.Permissions.Domain;
 using static Ramsha.RamshaResults;
 namespace Ramsha.Permissions.Application;
 public sealed class PermissionAuditQueryService(IPermissionAuditRepository repository,
-    WorkspacePermissionManagementAuthorizer authorizer, IOrganizationScopeAccessValidator organization) : IPermissionAuditQueryService
+    IPermissionWorkspaceAccess authorizer, IOrganizationScopeAccessValidator organization) : IPermissionAuditQueryService
 {
     public async Task<RamshaResult<IReadOnlyList<PermissionAuditLogDto>>> GetListAsync(PermissionAuditLogFilter filter, CancellationToken cancellationToken = default)
     {

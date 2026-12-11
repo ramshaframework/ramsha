@@ -54,7 +54,7 @@ public class PermissionWorkspaceTests
     [Fact]
     public async Task Organization_integration_registers_finders_scope_providers_role_policy_and_ordinary_identity_manager()
     {
-        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
+        var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
         Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());

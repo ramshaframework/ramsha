@@ -18,8 +18,8 @@ public class PermissionContractCleanupTests
     [Fact]
     public void Contracts_do_not_own_fallback_implementations_or_mix_identity_and_scope_queries()
     {
-        Assert.Equal(typeof(ICurrentOrganization).Assembly, typeof(IUserFinder<>).Assembly);
-        Assert.Equal(typeof(ICurrentOrganization).Assembly, typeof(IRoleFinder<>).Assembly);
+        Assert.Equal(typeof(RamshaModule).Assembly, typeof(ICurrentOrganization).Assembly);
+        Assert.Equal(typeof(IUserFinder<>).Assembly, typeof(IRoleFinder<>).Assembly);
         Assert.DoesNotContain(typeof(IUserFinder<Guid>).GetMethods().Concat(typeof(IRoleFinder<Guid>).GetMethods()), method =>
             method.GetParameters().Any(p => p.Name is "companyId" or "branchId"));
         Assert.DoesNotContain(typeof(PermissionAuditWriter).GetConstructors().Single().GetParameters(),

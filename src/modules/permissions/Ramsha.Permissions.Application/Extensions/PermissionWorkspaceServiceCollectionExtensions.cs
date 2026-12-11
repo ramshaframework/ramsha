@@ -28,6 +28,7 @@ public static class PermissionWorkspaceServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Scoped<IPermissionStore>(sp => sp.GetRequiredService<RequestScopedPermissionStore>()));
         services.AddScoped<IPermissionBatchPreloader>(sp => sp.GetRequiredService<RequestScopedPermissionStore>());
         services.AddScoped<WorkspacePermissionManagementAuthorizer>();
+        services.TryAddScoped<IPermissionWorkspaceAccess>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
         services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>()));
         services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<WorkspacePermissionManagementAuthorizer>());
         services.AddScoped<IPermissionAuditWriter, PermissionAuditWriter>();

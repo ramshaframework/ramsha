@@ -11,7 +11,6 @@
     <PackageReference Include="Microsoft.Extensions.Identity.Core" />
     <ProjectReference Include="../../../framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
     <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
-    <ProjectReference Include="..\..\..\framework\messaging\Ramsha.LocalMessaging.Abstractions\Ramsha.LocalMessaging.Abstractions.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Shared\Ramsha.Identity.Shared.csproj" />
   </ItemGroup>
 

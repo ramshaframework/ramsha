@@ -5,7 +5,7 @@ using Ramsha.Organization.Contracts;
 namespace Ramsha.Organization.Domain;
 public class OrganizationDomainModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<OrganizationContractsModule>();
+    public override void Register(RegisterContext context) => context.DependsOn<CommonDomainModule>().DependsOn<OrganizationContractsModule>();
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.TryAddScoped<IOrganizationRoleAssignmentReader, OrganizationRoleAssignmentReader>();

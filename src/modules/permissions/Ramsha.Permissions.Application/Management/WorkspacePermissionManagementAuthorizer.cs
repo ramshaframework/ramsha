@@ -9,13 +9,6 @@ using Ramsha.Authorization;
 using Ramsha.Security.Claims;
 using Ramsha.Common.Domain;
 namespace Ramsha.Permissions.Application;
-public sealed record ActorPermissionCapabilities(
-    Guid ActorUserId,
-    bool HasBootstrapClaim,
-    bool HasManageGlobal,
-    bool CanReadCatalog,
-    IReadOnlyList<string> ManageableProviders);
-
 /// <summary>
 /// Resource-aware <see cref="IPermissionManagementAuthorizer"/> protecting BOTH
 /// Ramsha's canonical <c>/api/permissions/*</c> endpoints and ERP workspace endpoints.
@@ -35,7 +28,7 @@ public sealed class WorkspacePermissionManagementAuthorizer(
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
     IPermissionBatchPreloader batchPreloader)
-    : IPermissionManagementAuthorizer, IScopedRoleAssignmentAuthorizer
+    : IPermissionManagementAuthorizer, IScopedRoleAssignmentAuthorizer, IPermissionWorkspaceAccess
 {
     public async Task AuthorizeAsync(
         PermissionManagementResource resource,

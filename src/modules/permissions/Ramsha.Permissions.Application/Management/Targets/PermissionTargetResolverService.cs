@@ -15,7 +15,7 @@ public sealed class PermissionTargetResolverService(
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
-    WorkspacePermissionManagementAuthorizer authorizer)
+    IPermissionWorkspaceAccess authorizer, IPermissionManagementAuthorizer managementAuthorizer)
     : IPermissionTargetResolverService
 {
     public async Task<RamshaResult<PermissionTargetOptionsDto>> GetOptionsAsync(
@@ -127,7 +127,7 @@ public sealed class PermissionTargetResolverService(
                     if (user is null)
                         return NotFound(message: "User was not found.");
                     var key = ScopedPermissionKey.BuildUser(user.Id);
-                    await authorizer.AuthorizeAsync(
+                    await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.User, key),
                         cancellationToken);
                     return new ResolvedPermissionTargetDto(
@@ -174,7 +174,7 @@ public sealed class PermissionTargetResolverService(
                         return NotFound(message: "Role was not found.");
                     // Resolve stable RoleId -> exact stored RoleName used as R ProviderKey.
                     var key = ScopedPermissionKey.BuildRole(role.Name);
-                    await authorizer.AuthorizeAsync(
+                    await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.Role, key),
                         cancellationToken);
                     return new ResolvedPermissionTargetDto(
@@ -217,7 +217,7 @@ public sealed class PermissionTargetResolverService(
                 if (branchRequired && branch is not { IsActive: true }) return NotFound(message: "Invalid branch or branch ownership.");
                 var key = branchRequired ? ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, companyId, request.BranchId!.Value)
                     : ScopedPermissionKey.BuildRoleCompany(role.Name, companyId);
-                await authorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
+                await managementAuthorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
                 var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, companyId, request.BranchId, cancellationToken);
                 return new ResolvedPermissionTargetDto(provider, key, role.Name, role.Id.ToString("D"), null, role.Id, role.Name,
                     role.IsBase, null, null, companyId, company.Code, company.DisplayName, branch?.Id, branch?.Code, branch?.DisplayName,
@@ -239,7 +239,7 @@ public sealed class PermissionTargetResolverService(
                     if (company is null || !company.IsActive)
                         return NotFound(message: "Company was not found or is inactive.");
                     var key = ScopedPermissionKey.BuildUserCompany(user.Id, company.Id);
-                    await authorizer.AuthorizeAsync(
+                    await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompany, key),
                         cancellationToken);
                     var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, null, cancellationToken);
@@ -285,7 +285,7 @@ public sealed class PermissionTargetResolverService(
                     if (branch is null || !branch.IsActive)
                         return NotFound(message: "Branch was not found, is inactive, or does not belong to the selected company.");
                     var key = ScopedPermissionKey.BuildUserCompanyBranch(user.Id, company.Id, branch.Id);
-                    await authorizer.AuthorizeAsync(
+                    await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompanyBranch, key),
                         cancellationToken);
                     var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, branch.Id, cancellationToken);

@@ -1,15 +1,14 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
-using Ramsha.Identity;
-using Ramsha.Organization.Identity;
+using Ramsha.Organization;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Organization;
 public sealed class OrganizationPermissionsModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<PermissionsWorkspaceModule>().DependsOn<IdentityModule>().DependsOn<OrganizationIdentityModule>();
+    public override void Register(RegisterContext context) => context.DependsOn<PermissionsWorkspaceModule>().DependsOn<OrganizationRolesModule>();
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.Replace(ServiceDescriptor.Scoped<IPermissionRoleAssignments, OrganizationPermissionRoleAssignments>());
