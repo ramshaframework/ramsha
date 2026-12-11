@@ -58,7 +58,8 @@ public class ModuleDecouplingTests
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(PermissionsDbContext) || d.ServiceType == typeof(OrganizationDbContext));
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
-        Assert.False(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
+        Assert.Null(services.GetService<IEffectivePermissionsService>());
+        Assert.Null(services.GetService<IPermissionTargetResolverService>());
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<Ramsha.Organization.AspNetCore.OrganizationHttpEnabled>());
         var parts = services.GetService<ApplicationPartManager>();

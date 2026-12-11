@@ -45,7 +45,8 @@ public class PermissionManagementTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
-        Assert.True(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
+        Assert.IsType<EffectivePermissionsService>(services.GetRequiredService<IEffectivePermissionsService>());
+        Assert.IsType<PermissionTargetResolverService>(services.GetRequiredService<IPermissionTargetResolverService>());
         Assert.IsType<EffectivePermissionsService>(services.GetRequiredService<IEffectivePermissionsService>());
         Assert.NotNull(services.GetService<IPermissionGrantChangeHandler>());
         Assert.DoesNotContain(services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers, x => x.GetProviderName() is "UC" or "UCB");
@@ -56,7 +57,8 @@ public class PermissionManagementTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
-        Assert.True(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
+        Assert.IsType<EffectivePermissionsService>(services.GetRequiredService<IEffectivePermissionsService>());
+        Assert.IsType<PermissionTargetResolverService>(services.GetRequiredService<IPermissionTargetResolverService>());
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsType<RamshaIdentityRoleManager<RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());
@@ -143,6 +145,42 @@ public class PermissionManagementTests
         await database.GrantGlobalManagement();
         await authorizer.AuthorizeAsync(new(PermissionManagementOperation.UpdateAssignments,"U",key,[new("test:read",true)]));
         await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(new(PermissionManagementOperation.UpdateAssignments,"U",database.ActorId.ToString("D"),[new("test:read",true)])));
+    }
+
+    [Fact]
+    public async Task Effective_and_target_services_work_globally_without_Organization_and_reject_fabricated_scopes()
+    {
+        await using var database = new WorkspaceDatabase(organization: false);
+        ((ClaimsIdentity)database.Actor.Identity!).AddClaim(new Claim(ClaimTypes.Role, "Reader"));
+        await database.Initialize(); var services = database.Services;
+        Assert.IsType<DefaultOrganizationScopeAccessValidator>(services.GetRequiredService<IOrganizationScopeAccessValidator>());
+        Assert.IsType<DefaultScopedRoleAssignmentReader>(services.GetRequiredService<IScopedRoleAssignmentReader>());
+        var manager = services.GetRequiredService<IPermissionManager>();
+        Assert.True((await manager.AssignAsync("test:read", "R", "Reader")).Succeeded);
+        var snapshots = services.GetRequiredService<IEffectivePermissionsService>();
+        var snapshot = await snapshots.GetForCurrentUserAsync();
+        Assert.True(snapshot.Succeeded); Assert.Equal("global", snapshot.Value!.ScopeMode);
+        Assert.Contains("test:read", snapshot.Value.GrantedPermissions);
+        Assert.Contains("Reader", snapshot.Value.EffectiveRoles);
+        Assert.False(snapshot.Value.CanManagePermissions);
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        Assert.Equal(RamshaResultStatus.Forbidden, (await snapshots.GetForCurrentUserAsync(new() { CompanyId = company })).Status);
+        Assert.Equal(RamshaResultStatus.Forbidden, (await snapshots.GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch })).Status);
+        var targets = services.GetRequiredService<IPermissionTargetResolverService>();
+        Assert.Equal(RamshaResultStatus.Forbidden, (await targets.GetOptionsAsync(null)).Status);
+        await database.GrantGlobalManagement();
+        var options = await targets.GetOptionsAsync(null);
+        Assert.True(options.Succeeded); Assert.Empty(options.Value!.Companies);
+        Assert.Equal(new[] { "U", "R" }, options.Value.ManageableProviders);
+        Assert.Contains(options.Value.Users, u => u.Id == database.OtherId);
+        Assert.Contains(options.Value.Roles, r => r.Id == database.RoleId);
+        var userTarget = await targets.ResolveAsync(new() { ProviderName = "U", UserId = database.OtherId });
+        Assert.True(userTarget.Succeeded); Assert.Equal(database.OtherId.ToString("D"), userTarget.Value!.ProviderKey);
+        var roleTarget = await targets.ResolveAsync(new() { ProviderName = "R", RoleId = database.RoleId });
+        Assert.True(roleTarget.Succeeded); Assert.Equal("Reader", roleTarget.Value!.ProviderKey);
+        Assert.Equal(RamshaResultStatus.NotFound, (await targets.GetBranchesAsync(company)).Status);
+        Assert.Equal(RamshaResultStatus.NotFound, (await targets.ResolveAsync(new() { ProviderName = "UC", UserId = database.OtherId, CompanyId = company })).Status);
+        Assert.Equal(RamshaResultStatus.NotFound, (await targets.ResolveAsync(new() { ProviderName = "RCB", RoleId = database.RoleId, CompanyId = company, BranchId = branch })).Status);
     }
 
     [Fact]
@@ -278,9 +316,10 @@ public class PermissionManagementTests
         private IDisposable? principal;
         public IServiceProvider Services => scope.ServiceProvider;
         public Guid ActorId { get; } = Guid.NewGuid(); public Guid OtherId { get; } = Guid.NewGuid();
+        public Guid RoleId { get; } = Guid.NewGuid();
         public ClaimsPrincipal Actor { get; }
         public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
-        public WorkspaceDatabase(bool scoped = false, string? permissionName = null)
+        public WorkspaceDatabase(bool scoped = false, string? permissionName = null, bool organization = true)
         {
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
             var builder = WebApplication.CreateBuilder();
@@ -305,7 +344,15 @@ public class PermissionManagementTests
             Access.Setup(x=>x.GetAccessibleBranchesAsync(It.IsAny<Guid>(),It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<OrganizationScopeBranchInfo>());
             builder.Services.AddSingleton(userFinder.Object);
             builder.Services.AddSingleton(roleFinder.Object);
-            builder.Services.Replace(ServiceDescriptor.Singleton(Access.Object));
+            if (organization) builder.Services.Replace(ServiceDescriptor.Singleton(Access.Object));
+            else
+            {
+                userFinder.Setup(x => x.SearchAsync(It.IsAny<string?>(), 200, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new UserInfo<Guid>[] { new(ActorId, "actor", null, false), new(OtherId, "other", null, false) });
+                roleFinder.Setup(x => x.SearchAsync(It.IsAny<string?>(), 200, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new RoleInfo<Guid>[] { new(RoleId, "Reader") });
+                roleFinder.Setup(x => x.FindAsync(RoleId, It.IsAny<CancellationToken>())).ReturnsAsync(new RoleInfo<Guid>(RoleId, "Reader"));
+            }
             builder.Services.AddTransient<Definitions>(); builder.Services.Configure<RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<Definitions>());
             app=builder.Build(); scope=app.Services.CreateScope();
         }

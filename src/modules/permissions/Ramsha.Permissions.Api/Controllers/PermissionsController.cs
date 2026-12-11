@@ -1,6 +1,4 @@
 using Ramsha.AspNetCore;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 using Microsoft.AspNetCore.Http;
 
 using Microsoft.AspNetCore.Authorization;
@@ -14,7 +12,10 @@ namespace Ramsha.Permissions.Api;
 [Authorize]
 [Route("/api/permissions")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public class PermissionsController(IPermissionsService permissionsService, IServiceProvider? services = null) : RamshaApiController
+public class PermissionsController(
+    IPermissionsService permissionsService,
+    IEffectivePermissionsService effectivePermissionsService,
+    IPermissionTargetResolverService targetResolverService) : RamshaApiController
 {
     [PermissionManagementAuthorize(PermissionManagementOperation.UpdateAssignments)]
     [HttpPost("{permissionName}")]
@@ -62,14 +63,6 @@ public class PermissionsController(IPermissionsService permissionsService, IServ
     public async Task<ActionResult<IReadOnlyList<PermissionDefinitionDto>>> GetDefinitions(CancellationToken cancellationToken = default)
     => Ok(await permissionsService.GetDefinitionsAsync(cancellationToken));
 
-    private T Required<T>() where T : notnull
-    {
-        if ((services ?? HttpContext.RequestServices).GetService<IOptions<PermissionManagementOptions>>()?.Value.Enabled != true)
-            throw new RamshaErrorException(RamshaResultStatus.NotFound);
-        return (services ?? HttpContext.RequestServices).GetRequiredService<T>();
-    }
-    private IEffectivePermissionsService effectivePermissionsService => Required<IEffectivePermissionsService>();
-    private IPermissionTargetResolverService targetResolverService => Required<IPermissionTargetResolverService>();
     private const string CompanyHeader = "X-Company-Id";
     private const string BranchHeader = "X-Branch-Id";
     /// <summary>

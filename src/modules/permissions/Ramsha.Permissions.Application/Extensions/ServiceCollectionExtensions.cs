@@ -19,7 +19,6 @@ public static class ServiceCollectionExtensions
     {
         services.AddRamshaService<IPermissionsService, PermissionsService>();
         services.AddAuthorizationCore();
-        services.Configure<PermissionManagementOptions>(o => o.Enabled = true);
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.TryAddScoped<IScopedPermissionEvaluation>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
@@ -37,8 +36,8 @@ public static class ServiceCollectionExtensions
         services.AddScoped<IPermissionAuditQueryService, PermissionAuditQueryService>();
         services.AddScoped<IPermissionGrantChangeHandler, PermissionGrantChangeHandler>();
         services.AddScoped<IDefaultAdminPermissionSeeder, DefaultAdminPermissionSeeder>();
-        services.AddScoped<IEffectivePermissionsService, EffectivePermissionsService>();
-        services.AddScoped<IPermissionTargetResolverService, PermissionTargetResolverService>();
+        services.TryAddScoped<IEffectivePermissionsService, EffectivePermissionsService>();
+        services.TryAddScoped<IPermissionTargetResolverService, PermissionTargetResolverService>();
         services.Replace(ServiceDescriptor.Transient<IPermissionsService, AuditedPermissionsService>());
         return services;
     }

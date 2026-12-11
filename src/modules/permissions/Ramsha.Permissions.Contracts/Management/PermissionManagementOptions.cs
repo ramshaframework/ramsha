@@ -5,9 +5,6 @@ namespace Ramsha.Permissions.Contracts;
 /// <summary>Application-configurable management hierarchy and delegation policy.</summary>
 public sealed class PermissionManagementOptions
 {
-    /// <summary>Management feature activation; enabled by Permissions.Application, not by Contracts.</summary>
-    public bool Enabled { get; set; }
-
     public string PermissionName { get; set; } = PermissionManagementPermissions.Default;
     public string ManagePermissionName => $"{PermissionName}:manage";
     public string ManageGlobalPermissionName => $"{PermissionName}:manageGlobal";

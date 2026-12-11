@@ -22,6 +22,8 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     private readonly Mock<IPermissionsService> _service = new();
     private readonly Mock<IPermissionAuditQueryService> _audit = new(MockBehavior.Strict);
     private readonly Mock<IPermissionManagementAuthorizer> _authorization = new();
+    private readonly Mock<IEffectivePermissionsService> _effective = new(MockBehavior.Strict);
+    private readonly Mock<IPermissionTargetResolverService> _targets = new(MockBehavior.Strict);
 
     public PermissionUpdateEndpointTests()
     {
@@ -31,7 +33,8 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         _server = new TestServer(new WebHostBuilder().ConfigureServices(services =>
         {
             services.AddSingleton(_service.Object).AddSingleton(_authorization.Object).AddSingleton(_audit.Object);
-            services.Configure<PermissionManagementOptions>(o => o.Enabled = true);
+            services.AddSingleton(_effective.Object);
+            services.AddSingleton(_targets.Object);
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuthentication>("test", _ => { });
             services.AddAuthorization();
             services.AddControllers().AddApplicationPart(typeof(PermissionsController).Assembly);
@@ -82,7 +85,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     }
 
     [Theory]
-    [InlineData("/api/permissions/audit-logs")]
+    [InlineData("/api/permissionAuditLogs")]
     [InlineData("/api/permissions/providers")]
     [InlineData("/api/permissions/editor?providerName=R&providerKey=Cashier")]
     [InlineData("/api/permissions/definitions")]
@@ -124,6 +127,24 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
     }
 
     [Fact]
+    public async Task Effective_and_target_routes_use_injected_services_without_an_activation_flag()
+    {
+        _effective.Setup(s => s.GetForCurrentUserAsync(It.IsAny<EffectivePermissionsRequest?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SuccessResult<EffectivePermissionsSnapshotDto>(new("user", null, null, "global", "revision", DateTime.UtcNow, [], [], [], false, [], [])));
+        _targets.Setup(s => s.GetOptionsAsync(null, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new SuccessResult<PermissionTargetOptionsDto>(new([], [], [], ["U", "R"], true)));
+        using var client = Client();
+        using var effective = await client.GetAsync("/api/permissions/effective");
+        Assert.Equal(HttpStatusCode.OK, effective.StatusCode); Assert.True(effective.Headers.CacheControl?.NoStore);
+        using var post = await client.PostAsJsonAsync("/api/permissions/effective", new EffectivePermissionsRequest());
+        Assert.Equal(HttpStatusCode.OK, post.StatusCode);
+        using var targets = await client.GetAsync("/api/permissions/targets/options");
+        Assert.Equal(HttpStatusCode.OK, targets.StatusCode); Assert.True(targets.Headers.CacheControl?.NoStore);
+        _effective.Verify(s => s.GetForCurrentUserAsync(It.IsAny<EffectivePermissionsRequest?>(), It.IsAny<CancellationToken>()), Times.Exactly(2));
+        _targets.VerifyAll();
+    }
+
+    [Fact]
     public async Task Separate_audit_controller_preserves_route_filter_binding_and_no_store()
     {
         var user = Guid.NewGuid(); var role = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
@@ -131,7 +152,7 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
             && f.TargetUserId == user && f.TargetRoleId == role && f.CompanyId == company && f.BranchId == branch && f.Take == 12),
             It.IsAny<CancellationToken>())).ReturnsAsync(new SuccessResult<IReadOnlyList<PermissionAuditLogDto>>([]));
         using var client = Client();
-        using var response = await client.GetAsync($"/api/permissions/audit-logs?providerName=UC&targetUserId={user}&targetRoleId={role}&companyId={company}&branchId={branch}&take=12");
+        using var response = await client.GetAsync($"/api/permissionAuditLogs?providerName=UC&targetUserId={user}&targetRoleId={role}&companyId={company}&branchId={branch}&take=12");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
         Assert.True(response.Headers.CacheControl?.NoStore);
         _authorization.Verify(a => a.AuthorizeAsync(It.Is<PermissionManagementResource>(r => r.Operation == PermissionManagementOperation.ReadCatalog),
@@ -146,19 +167,9 @@ public sealed class PermissionUpdateEndpointTests : IDisposable
         _authorization.Setup(a => a.AuthorizeAsync(It.IsAny<PermissionManagementResource>(), It.IsAny<CancellationToken>()))
             .ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
         using var client = Client();
-        using var response = await client.GetAsync("/api/permissions/audit-logs");
+        using var response = await client.GetAsync("/api/permissionAuditLogs");
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
         _audit.VerifyNoOtherCalls();
-    }
-
-    [Fact]
-    public async Task Disabled_audit_feature_does_not_resolve_the_optional_query_service()
-    {
-        using var services = new ServiceCollection().AddOptions().BuildServiceProvider();
-        var controller = new PermissionAuditLogsController(services)
-        { ControllerContext = new Microsoft.AspNetCore.Mvc.ControllerContext { HttpContext = new Microsoft.AspNetCore.Http.DefaultHttpContext() } };
-        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => controller.GetAuditLogs(new(), CancellationToken.None));
-        Assert.Equal(RamshaResultStatus.NotFound, error.Status);
     }
 
     private HttpClient Client()
