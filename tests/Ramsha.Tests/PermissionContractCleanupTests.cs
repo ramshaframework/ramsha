@@ -34,7 +34,9 @@ public class PermissionContractCleanupTests
     public async Task Scoped_role_reader_contract_is_neutral_and_fallback_is_empty_and_cancellable()
     {
         var user = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
-        Assert.Same(typeof(RamshaModule).Assembly, typeof(IScopedRoleAssignmentReader).Assembly);
+        Assert.Same(typeof(CommonDomainModule).Assembly, typeof(IScopedRoleAssignmentReader).Assembly);
+        Assert.Same(typeof(IUserFinder<>).Assembly, typeof(IScopedRoleAssignmentReader).Assembly);
+        Assert.Same(typeof(DefaultScopedRoleAssignmentReader).Assembly, typeof(IScopedRoleAssignmentReader).Assembly);
         Assert.DoesNotContain(typeof(IScopedRoleAssignmentReader).GetMethods(), method => method.Name == "HasActiveRoleAssignmentAsync");
         var fallback = new DefaultScopedRoleAssignmentReader();
         Assert.Empty(await fallback.FindBranchRoleIdsAsync(user, company, branch));

@@ -237,7 +237,7 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
 4. User/role reads use framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`. Global shared-role
    self-escalation checks call `IUserFinder<Guid>.HasRoleAsync` directly; custom user systems must
    implement live global membership there. `IScopedRoleAssignmentReader` now contains only scoped
-   company/branch reads. The contract lives in Core (`Ramsha.Common.Domain` namespace);
+   company/branch reads. The contract lives in the `Ramsha.Common.Domain` project and namespace;
    Organization implements it directly, otherwise Common.Domain supplies empty reads.
    There is no permission-specific role-assignment contract or forwarding adapter.
    No active-user finder means management is denied; there is no unknown-membership adapter bypass.

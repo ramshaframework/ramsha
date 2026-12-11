@@ -258,7 +258,7 @@ adapters in Identity.
 
 - Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
 - Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`, not Identity managers; its namespace now matches that application layer.
-- Core owns `IScopedRoleAssignmentReader` (namespace `Ramsha.Common.Domain`); Organization implements it directly with `OrganizationRoleAssignmentReader` for separate active, unexpired company and exact-branch user-role links. It does not confer access: callers still validate active users and membership before querying.
+- Common.Domain owns `IScopedRoleAssignmentReader` alongside the user/role finders and its default reader; Organization implements it directly with `OrganizationRoleAssignmentReader` for separate active, unexpired company and exact-branch user-role links. It does not confer access: callers still validate active users and membership before querying.
 - OrganizationModule includes assignment management; its Application module registers the service and its API owns the controller. There is no separate activation flag.
 - Organization.Identity installs only the built-in Identity deletion hook. Enable Identity normally to supply its finders/stores.
 - Permissions.Organization owns RC/RCB evaluation and composes OrganizationModule, but never enables Identity or its cleanup hook implicitly. Merely loading assemblies without enabling Organization still does not register its management services.
@@ -285,7 +285,8 @@ consumers against the new assemblies. No schema changes or migrations are introd
 
 ### Shared scoped-role reader
 
-Organization and Permissions share the Core `IScopedRoleAssignmentReader` contract.
+Organization and Permissions share `IScopedRoleAssignmentReader` from the
+`Ramsha.Common.Domain` project and namespace, not Core.
 Common.Domain registers `DefaultScopedRoleAssignmentReader` with empty, cancellable reads.
 Organization removes only that fallback and installs its scoped repository-backed reader;
 explicit application readers remain authoritative. The former duplicate module-owned
