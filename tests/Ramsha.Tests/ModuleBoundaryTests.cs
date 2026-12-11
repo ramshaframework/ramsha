@@ -48,12 +48,12 @@ public class ModuleBoundaryTests
     public async Task Organization_adapter_accepts_contract_replacement_and_restores_the_callers_scope()
     {
         var actorId = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
-        var workspace = new Mock<IScopedRoleAssignmentAuthorizer>(MockBehavior.Strict);
-        workspace.Setup(x => x.GetCurrentActorAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new ScopedRoleAssignmentActor(actorId, "actor"));
-        workspace.Setup(x => x.EvaluateCapabilitiesAsync(actorId, It.IsAny<CancellationToken>())).ReturnsAsync(new ScopedRoleAssignmentCapabilities(false, true));
-        workspace.Setup(x => x.CanReadScopeAsync(actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
-        var principal = new Mock<IPrincipalAccessor>();
         var actor = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actorId.ToString("D"))], "test"));
+        var workspace = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        workspace.Setup(x => x.RequireAuthenticatedActiveActorAsync(It.IsAny<CancellationToken>())).ReturnsAsync((actor, actorId));
+        workspace.Setup(x => x.EvaluateActorCapabilitiesAsync(actor, actorId, It.IsAny<CancellationToken>())).ReturnsAsync(new ActorPermissionCapabilities(actorId, false, false, true, []));
+        workspace.Setup(x => x.CanReadScopeAsync(actor, actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var principal = new Mock<IPrincipalAccessor>();
         principal.SetupGet(x => x.Principal).Returns(actor);
         var access = new Mock<IOrganizationScopeAccessValidator>();
         access.Setup(x => x.HasScopeAccessAsync(actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -74,7 +74,40 @@ public class ModuleBoundaryTests
         await adapter.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, company, branch);
         await Assert.ThrowsAsync<RamshaErrorException>(() => adapter.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Manage, company, Guid.NewGuid()));
         await Assert.ThrowsAsync<RamshaErrorException>(() => adapter.AuthorizeAsync(OrganizationPermissions.Access.ManageGlobal));
-        workspace.Verify(x => x.GetCurrentActorAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
+        workspace.Verify(x => x.RequireAuthenticatedActiveActorAsync(It.IsAny<CancellationToken>()), Times.Exactly(3));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Assignment_policy_separates_actor_reads_from_write_guard_and_preserves_exact_arguments(bool branchScoped, bool denied)
+    {
+        var actorId = Guid.NewGuid(); var target = Guid.NewGuid(); var roleId = Guid.NewGuid(); var company = Guid.NewGuid();
+        Guid? branch = branchScoped ? Guid.NewGuid() : null;
+        using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
+        var actor = new ClaimsPrincipal(new ClaimsIdentity([], "test"));
+        var reads = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        reads.Setup(x => x.RequireAuthenticatedActiveActorAsync(token)).ReturnsAsync((actor, actorId));
+        var roles = new Mock<IRoleFinder<Guid>>(MockBehavior.Strict);
+        roles.Setup(x => x.FindAsync(roleId, token)).ReturnsAsync(new RoleInfo<Guid>(roleId, "Exact:دور|Name"));
+        var writes = new Mock<IScopedRoleAssignmentAuthorizer>(MockBehavior.Strict);
+        var call = writes.Setup(x => x.AuthorizeWriteAsync(actorId, target, roleId, "Exact:دور|Name", company, branch, true, token));
+        if (denied) call.ThrowsAsync(new RamshaErrorException(RamshaResultStatus.Forbidden));
+        else call.Returns(Task.CompletedTask);
+        var audit = new Mock<IPermissionAuditWriter>(MockBehavior.Strict);
+        var preloader = new Mock<IPermissionBatchPreloader>(MockBehavior.Strict);
+        var evaluation = new Mock<IPermissionEvaluationCacheInvalidator>(MockBehavior.Strict);
+        var policy = new PermissionRoleAssignmentPolicy(writes.Object, reads.Object, roles.Object, audit.Object, preloader.Object, evaluation.Object);
+        if (denied)
+        {
+            var error = await Assert.ThrowsAsync<RamshaErrorException>(() => policy.AuthorizeWriteAsync(target, roleId, company, branch, true, token));
+            Assert.Equal(RamshaResultStatus.Forbidden, error.Status);
+        }
+        else await policy.AuthorizeWriteAsync(target, roleId, company, branch, true, token);
+        reads.VerifyAll(); roles.VerifyAll(); writes.VerifyAll();
+        audit.VerifyNoOtherCalls(); preloader.VerifyNoOtherCalls(); evaluation.VerifyNoOtherCalls();
     }
 
     [Fact]

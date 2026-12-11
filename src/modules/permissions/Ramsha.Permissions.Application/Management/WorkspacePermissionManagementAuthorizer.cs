@@ -58,30 +58,6 @@ cancellationToken
                 throw Forbidden("Unsupported permission management operation.");
         }
     }
-    public async Task<ScopedRoleAssignmentActor> GetCurrentActorAsync(
-        CancellationToken cancellationToken = default)
-    {
-        var (actor, actorId) = await RequireAuthenticatedActiveActorAsync(cancellationToken);
-        return new ScopedRoleAssignmentActor(actorId, PrincipalUserIdHelper.GetUserName(actor));
-    }
-
-    public async Task<ScopedRoleAssignmentCapabilities> EvaluateCapabilitiesAsync(
-        Guid actorUserId,
-        CancellationToken cancellationToken = default)
-    {
-        var actor = await RequirePrincipalForActorAsync(actorUserId, cancellationToken);
-        var capabilities = await EvaluateActorCapabilitiesAsync(actor, actorUserId, cancellationToken);
-        return new ScopedRoleAssignmentCapabilities(capabilities.HasManageGlobal, capabilities.CanReadCatalog);
-    }
-    public async Task<bool> CanReadScopeAsync(
-        Guid actorUserId,
-        Guid companyId,
-        Guid? branchId,
-        CancellationToken cancellationToken = default)
-    {
-        var actor = await RequirePrincipalForActorAsync(actorUserId, cancellationToken);
-        return await CanReadScopeAsync(actor, actorUserId, companyId, branchId, cancellationToken);
-    }
     public async Task AuthorizeWriteAsync(
         Guid actorUserId,
         Guid targetUserId,

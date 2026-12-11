@@ -1,17 +1,9 @@
 namespace Ramsha.Permissions.Contracts;
 
-/// <summary>Permission delegation policy consumed by optional Organization integration.</summary>
+/// <summary>Write-only role-assignment delegation guard consumed by optional Organization integration.
+/// Actor/capability/scope reads belong to IPermissionWorkspaceAccess.</summary>
 public interface IScopedRoleAssignmentAuthorizer
 {
-    Task<ScopedRoleAssignmentActor> GetCurrentActorAsync(CancellationToken cancellationToken = default);
-    Task<ScopedRoleAssignmentCapabilities> EvaluateCapabilitiesAsync(
-        Guid actorUserId,
-        CancellationToken cancellationToken = default);
-    Task<bool> CanReadScopeAsync(
-        Guid actorUserId,
-        Guid companyId,
-        Guid? branchId,
-        CancellationToken cancellationToken = default);
     Task AuthorizeWriteAsync(
         Guid actorUserId,
         Guid targetUserId,

@@ -86,6 +86,17 @@ public class PermissionWorkspaceTests
     }
 
     [Fact]
+    public async Task Role_assignment_write_guard_rejects_spoofed_actor_even_with_global_management()
+    {
+        await using var database = new WorkspaceDatabase(); await database.Initialize();
+        await database.GrantGlobalManagement();
+        var guard = database.Services.GetRequiredService<IScopedRoleAssignmentAuthorizer>();
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => guard.AuthorizeWriteAsync(
+            database.OtherId, Guid.NewGuid(), Guid.NewGuid(), "role", Guid.NewGuid(), null, true));
+        Assert.Equal(RamshaResultStatus.Unauthenticated, error.Status);
+    }
+
+    [Fact]
     public async Task Preload_groups_targets_and_does_not_cache_failed_or_cancelled_queries()
     {
         var rows = new List<Permission> { new() { Name = "one", ProviderName = "U", ProviderKey = "a" } };

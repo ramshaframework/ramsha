@@ -284,6 +284,11 @@ class. `ActorPermissionCapabilities` now lives in Permissions.Contracts as well.
 `IPermissionManagementAuthorizer` remains the independent target/operation guard. Target
 resolution uses this guard for ReadAssignments in addition to the capability contract;
 replacing UI capability reads must not silently bypass application target authorization.
-`IScopedRoleAssignmentAuthorizer` remains the optional role-assignment delegation policy.
+`IScopedRoleAssignmentAuthorizer` is write-only: it exposes `AuthorizeWriteAsync` for
+role-assignment delegation checks. Actor/capability/scope reads use
+`IPermissionWorkspaceAccess`; the former duplicate actor/capability DTOs and read methods
+on the assignment authorizer are removed without compatibility aliases. The default write
+guard still authenticates the caller independently, verifies actor-ID consistency, checks
+scope authority and prevents self-assignment or exceeding the scoped delegation ceiling.
 Applications changing the full security policy must configure all relevant contracts
 consistently; replacing one contract does not implicitly replace the others.

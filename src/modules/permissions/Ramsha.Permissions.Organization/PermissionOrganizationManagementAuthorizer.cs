@@ -6,7 +6,7 @@ using Ramsha.Organization.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Security.Claims;
 namespace Ramsha.Permissions.Organization;
-public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssignmentAuthorizer workspace,
+public sealed class PermissionOrganizationManagementAuthorizer(IPermissionWorkspaceAccess workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
     IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options) : IOrganizationManagementAuthorizer
 {
@@ -14,10 +14,10 @@ public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssign
     {
         if (permissionName != OrganizationPermissions.RoleAssignments.Default && permissionName != OrganizationPermissions.RoleAssignments.Manage)
         { await new OrganizationManagementAuthorizer(principal, checker).AuthorizeAsync(permissionName, companyId, branchId, cancellationToken); return; }
-        var actorId = (await workspace.GetCurrentActorAsync(cancellationToken)).UserId;
-        if ((await workspace.EvaluateCapabilitiesAsync(actorId, cancellationToken)).HasManageGlobal) return;
+        var (actor, actorId) = await workspace.RequireAuthenticatedActiveActorAsync(cancellationToken);
+        if ((await workspace.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken)).HasManageGlobal) return;
         if (!companyId.HasValue) throw new RamshaErrorException(RamshaResultStatus.Forbidden);
-        if (permissionName == OrganizationPermissions.RoleAssignments.Default && await workspace.CanReadScopeAsync(actorId, companyId.Value, branchId, cancellationToken)) return;
+        if (permissionName == OrganizationPermissions.RoleAssignments.Default && await workspace.CanReadScopeAsync(actor, actorId, companyId.Value, branchId, cancellationToken)) return;
         var member = branchId.HasValue ? await access.HasScopeAccessAsync(actorId, companyId.Value, branchId, cancellationToken)
             : await access.HasAllBranchesAccessAsync(actorId, companyId.Value, cancellationToken);
         if (member)
@@ -29,15 +29,15 @@ public sealed class PermissionOrganizationManagementAuthorizer(IScopedRoleAssign
         throw new RamshaErrorException(RamshaResultStatus.Forbidden);
     }
 }
-public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IRoleFinder<Guid> roles,
+public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IPermissionWorkspaceAccess workspace, IRoleFinder<Guid> roles,
     IPermissionAuditWriter audit, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation)
     : IOrganizationRoleAssignmentPolicy
 {
     public async Task AuthorizeWriteAsync(Guid targetUserId, Guid roleId, Guid companyId, Guid? branchId, bool activating, CancellationToken cancellationToken = default)
     {
-        var actor = await authorization.GetCurrentActorAsync(cancellationToken);
+        var (_, actorId) = await workspace.RequireAuthenticatedActiveActorAsync(cancellationToken);
         var role = await roles.FindAsync(roleId, cancellationToken) ?? throw new RamshaErrorException(RamshaResultStatus.NotFound);
-        await authorization.AuthorizeWriteAsync(actor.UserId, targetUserId, roleId, role.Name ?? "", companyId, branchId, activating, cancellationToken);
+        await authorization.AuthorizeWriteAsync(actorId, targetUserId, roleId, role.Name ?? "", companyId, branchId, activating, cancellationToken);
     }
     public async Task OnCommittedAsync(string operation, OrganizationRoleAssignmentDto row, CancellationToken cancellationToken = default)
     {

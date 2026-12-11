@@ -28,6 +28,8 @@ public class PermissionContractCleanupTests
         Assert.Equal(new[] { typeof(EffectivePermissionsRequest), typeof(CancellationToken) }, method.GetParameters().Select(p => p.ParameterType));
         Assert.Equal("permissions", new PermissionManagementOptions().PermissionName);
         Assert.Empty(new PermissionManagementOptions().GlobalOnlyPermissions);
+        Assert.Equal("AuthorizeWriteAsync", Assert.Single(typeof(IScopedRoleAssignmentAuthorizer).GetMethods()).Name);
+        Assert.Same(typeof(IPermissionWorkspaceAccess).Assembly, typeof(IScopedRoleAssignmentAuthorizer).Assembly);
     }
 
     [Fact]
