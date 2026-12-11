@@ -38,7 +38,7 @@ public class PermissionRoleLifecycleTests
         var scopedRole = new RamshaIdentityRole(Guid.NewGuid(), "ScopedWriter");
         Assert.True((await roles.CreateAsync(globalRole)).Succeeded);
         Assert.True((await roles.CreateAsync(scopedRole)).Succeeded);
-        var user = new RamshaIdentityUser(Guid.NewGuid(), "Actor") { Email = "actor@example.test" };
+        var user = CreateActor();
         if (global) user.AddRole(globalRole.Id);
         await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(user);
         var companyA = new Company("A", "A"); var companyB = new Company("B", "B");
@@ -94,7 +94,7 @@ public class PermissionRoleLifecycleTests
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var role = new RamshaIdentityRole(Guid.NewGuid(), "OwnGlobalRole");
         Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
-        var actor = new RamshaIdentityUser(Guid.NewGuid(), "Actor"); actor.AddRole(role.Id);
+        var actor = CreateActor(); actor.AddRole(role.Id);
         await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(actor);
         await database.Work.Current!.SaveChangesAsync();
         await services.GetRequiredService<IPermissionManager>().AssignAsync(PermissionManagementPermissions.ManageGlobal, "U", actor.Id.ToString("D"));
@@ -110,7 +110,7 @@ public class PermissionRoleLifecycleTests
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var role = new RamshaIdentityRole(Guid.NewGuid(), "OwnRole");
         Assert.True((await services.GetRequiredService<RoleManager<RamshaIdentityRole>>().CreateAsync(role)).Succeeded);
-        var actor = new RamshaIdentityUser(Guid.NewGuid(), "Actor"); actor.AddRole(role.Id);
+        var actor = CreateActor(); actor.AddRole(role.Id);
         await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().AddAsync(actor);
         var company = new Company("A", "A"); var branch = new Branch(company.Id, "A1", "A1");
         await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
@@ -133,6 +133,12 @@ public class PermissionRoleLifecycleTests
         var definitions = await permissions.GetDefinitionsAsync();
         Assert.All(definitions, definition => Assert.Equal(definition.Providers.Count, definition.Providers.Distinct(StringComparer.Ordinal).Count()));
     }
+
+    private static RamshaIdentityUser CreateActor() => new(Guid.NewGuid(), "Actor")
+    {
+        Email = "actor@example.test", NormalizedUserName = "ACTOR",
+        PasswordHash = "test-only-hash", SecurityStamp = "test-only-stamp"
+    };
 
     public sealed class AdditiveRoleDefinitions : IPermissionDefinitionProvider
     {
