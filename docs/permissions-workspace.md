@@ -90,10 +90,9 @@ plain Permissions apps do not gain a new required audit table.
   noncanonical, empty or extra segments; never build composite keys in the UI.
 - The editor operates on the exact selected target, independently of active
   session headers. Existing `/editor`, `/entry` and batch contracts are retained.
-- Management capability names retain the established colon names:
-  `identity:permissions`, `identity:permissions:manage`,
-  `identity:permissions:manageGlobal`,
-  `identity:permissions:manageRoleAssignments`.
+- Management capability names are framework-owned: `permissions`,
+  `permissions:manage`, `permissions:manageGlobal`, `permissions:manageRoleAssignments`.
+  Configure `PermissionManagementOptions.PermissionName` to use an application-owned root.
 - The workspace owns those four definitions and their explicit child hierarchy;
   **remove their duplicate definitions from ERP**. ERP may keep its other
   Identity/business definitions, including its Users/Roles UI definitions.
@@ -110,7 +109,7 @@ Shared R grants and U grant writes require global authority. Scoped managers
 cannot grant unheld permissions, delegate reserved global capabilities, or grant
 new permissions/activate roles for themselves. Revoking stale grants remains
 possible without pretending their target still has a valid membership.
-`PermissionWorkspaceOptions.GlobalOnlyPermissions` can extend the reserved set.
+`PermissionManagementOptions.GlobalOnlyPermissions` can extend the reserved set.
 The old bootstrap **claim bypass was deliberately not copied**.
 
 Branchless effective snapshots require AllBranches access, not merely company
@@ -180,11 +179,11 @@ only duplicated the framework grant/audit sets.
 
 ### Application-owned management names
 
-The legacy root `identity:permissions` remains the default to preserve existing grants.
-Other applications can configure the root before building the service provider:
+The default root is `permissions`; there is no Identity or ERP naming dependency.
+Applications can configure the root before building the service provider:
 
 ```csharp
-builder.Services.Configure<PermissionWorkspaceOptions>(options =>
+builder.Services.Configure<PermissionManagementOptions>(options =>
 {
     options.PermissionName = "security:permissions";
     options.GlobalOnlyPermissions.Clear();
@@ -198,3 +197,39 @@ explicit `:manage`, `:manageGlobal`, `:manageRoleAssignments` children. The conf
 The collection is application-owned; add any other application's privileged capabilities
 (e.g. Organization administration) here rather than coupling the framework to their names.
 Changing the root does not rename persisted grants or silently migrate role keys.
+
+
+## Contract cleanup / ERP upgrade checklist
+
+This cleanup intentionally removes compatibility shims. No database mappings or routes changed,
+so this patch itself requires **no EF migration**. ERP changes are explicit:
+
+1. Replace `PermissionWorkspacePermissions.Permissions.*` with `PermissionManagementPermissions.*`.
+   The default root is now `permissions`, not `identity:permissions`. To retain deployed grant
+   names, configure `PermissionManagementOptions.PermissionName = "identity:permissions"`.
+   Otherwise migrate/regrant those names explicitly in your own deployment; no automatic rename occurs.
+2. Move `PermissionName` / `GlobalOnlyPermissions` configuration from `PermissionWorkspaceOptions`
+   to `PermissionManagementOptions`. Activation (`Enabled`) alone stays in workspace options;
+   the unused `OrganizationScopes` flag was removed. List all ERP global-only capabilities
+   (for example `identity:users`, `identity:roles`, `organization:access:manageGlobal`,
+   `translations:manage`) explicitly. The configured management `:manageGlobal` is always reserved.
+3. Replace `IPermissionAuditService` with `IPermissionAuditWriter` for trusted mutation-side
+   recording or `IPermissionAuditQueryService` for authorized management reads. Their implementations
+   have separate dependencies; the writer does not depend on a management authorizer.
+4. `IPermissionIdentityDirectory` now contains user/role lookups only. Supply role-link behavior
+   through `IPermissionRoleAssignments`; Organization composition installs its adapter automatically.
+   Without an adapter, scoped roles are empty and unknown shared-role membership is treated
+   conservatively for self-escalation checks. A custom Identity integration must include global
+   role membership in `HasActiveRoleAssignmentAsync` if it uses global UserRole grants.
+5. `IEffectivePermissionsService.GetForCurrentUserAsync(request, cancellationToken)` reads its
+   caller from `IPrincipalAccessor`. No principal/header arguments; trusted jobs can use the existing
+   principal scope API. HTTP scope precedence is handled exclusively by the controller:
+   explicit company clears an inherited header branch unless a branch was explicitly supplied.
+6. `DefaultPermissionIdentityDirectory` is an Application fallback, not a Contracts type.
+   Contract feature folders replace the catch-all Workspace folder; existing root Contracts namespace
+   remains consistent with the rest of the module. Implementations are never placed in Contracts.
+7. Scoped assignment service namespace is now `Ramsha.Organization.Application`; UC/UCB resolvers
+   use `Ramsha.Permissions.Organization`, matching their owning assemblies. Update ERP imports.
+
+The seeder is a trusted explicit operation, not an Identity startup hook. No duplicate models,
+new projects, discovery exclusions, legacy endpoints or forwarding wrappers were introduced.

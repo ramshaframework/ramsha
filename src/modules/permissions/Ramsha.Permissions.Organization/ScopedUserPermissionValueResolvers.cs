@@ -1,11 +1,11 @@
+using Ramsha.Permissions.Application;
 using System.Security.Claims;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Shared;
 
-// Public resolver names are retained; only the optional integration assembly owns them.
-namespace Ramsha.Permissions.Application;
+namespace Ramsha.Permissions.Organization;
 
 /// <summary>Company-wide direct user grants, including the selected branch when present.</summary>
 public sealed class UserCompanyPermissionValueResolver(IServiceProvider services)
