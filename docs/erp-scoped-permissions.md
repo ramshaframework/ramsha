@@ -194,6 +194,25 @@ GlobalOrganizationAccessSeeder يستدعيانه بعد commit الفعلي؛ �
 - لا تسجّل خدمات تقييم الصلاحيات أو هذا handler كـsingleton، ولا تحل الكاش من scope جديد داخل
   callback: المطلوب إبطال كاش المستدعي نفسه. للمهام الخلفية أنشئ DI scope طبيعيًا.
 
+### 4.4 تحديث Identity: أدوار افتراضية وأدوار النظام
+
+راجع [تحديث Identity](identity-role-management.md) وطبّق الآتي في ERP:
+- استبدل IsBase بـIsDefault في DTOs/clients والواجهة، وIsBaseRole بـIsDefaultRole في permission
+  targets. الاسم الجديد يعني إسنادًا افتراضيًا للمستخدمين الجدد، لا دورًا إداريًا أو وراثة صلاحيات.
+- اعرض IsSystem كحالة ملكية للنظام. عطّل حذف/إعادة تسمية الدور النظامي في UI، مع بقاء حماية الخادم
+  هي المرجع. لا تمنع تعديل permission grants لمجرد IsSystem؛ اعتمد التفويض وCanUpdate.
+- لا ترسل IsSystem من create/update؛ الدور النظامي يحدده trusted bootstrap عبر MarkAsSystem.
+  IsDefault قابل للتغيير مستقلًا، ولا يضيف/يسحب عضويات المستخدمين الحاليين بأثر رجعي.
+- في migration التطبيق المراجعة احتفظ ببيانات IsBase عند rename إلى IsDefault وأضف IsSystem=false؛
+  لا تعتبر جميع الأدوار القديمة أو الافتراضية نظامية، ولا تولّد/تطبّق migration تلقائية أو مكررة.
+- GET /api/roles وGetList() لا يحتاجان id. تحديث الدور يقبل isDefault الاختيارية؛ حذفها من الطلب
+  يحافظ على القيمة. حدّث custom facades إن كانت تعيد تعريف العقد.
+- كلمات المرور وتعيين email/username/lockout تُرسل في JSON body حسب الدليل، وليس query string.
+  استخدم lockoutEnabled/lockoutEnd/accessFailedCount في عرض المستخدم بدل افتراض حالته.
+- فعّل سياسة IdentityApiPolicies.Management باسم Ramsha.Identity.Management وفق تفويض ERP الفعلي.
+  controllers الإدارة ترفض الوصول افتراضيًا حتى تُضبط السياسة؛ لا تكتفِ RequireAuthenticatedUser.
+  هذه endpoints إدارية لأهداف تعسفية، وليست self-service للمستخدم العادي.
+
 ## 5. صفحة مستقلة من الـnavigation مع الحفاظ على الإجراءات الحالية
 
 أنشئ وجهة واحدة لإدارة الصلاحيات ضمن قسم الإدارة/الأمان في الـnav وفق تنظيم التطبيق. لا تترك

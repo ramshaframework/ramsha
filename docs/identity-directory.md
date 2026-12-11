@@ -128,3 +128,9 @@ deleting or reusing a role name. Reuse can make surviving grants applicable agai
   Ordinary UserRole and R keys remain unchanged. Scoped role storage now requires
   an explicit application-owned migration; no migration, seeding or key conversion
   is generated/applied automatically. See the scoped role access upgrade guide.
+
+## Role flags and management API upgrade
+
+See [Identity role management](identity-role-management.md) for `IsDefault`/`IsSystem`,
+parameterless role listing, explicit management authorization and JSON mutation bodies.
+The neutral role finder exposes both flags without changing role-name permission keys.

@@ -35,6 +35,8 @@ public class IdentityRoleFlagsTests
             var manager = services.GetRequiredService<RoleManager<RamshaIdentityRole>>();
             var role = (await manager.FindByIdAsync(id.ToString()))!;
             Assert.True(role.IsSystem); Assert.False(role.IsDefault);
+            var found = await services.GetRequiredService<IRoleFinder<Guid>>().FindAsync(id);
+            Assert.True(found!.IsSystem); Assert.False(found.IsDefault);
             Assert.Throws<InvalidOperationException>(() => role.Name = "EntityBypass");
             Assert.False((await manager.SetRoleNameAsync(role, "ManagerBypass")).Succeeded);
             Assert.False((await manager.DeleteAsync(role)).Succeeded);
@@ -49,6 +51,7 @@ public class IdentityRoleFlagsTests
         var list = await client.GetFromJsonAsync<List<RamshaIdentityRoleDto>>("/api/roles");
         Assert.Contains(list!, x => x.Id == id.ToString() && x.IsSystem && x.IsDefault);
         using var response = await client.GetAsync($"/api/roles/{id}");
+        Assert.True(response.Headers.CacheControl?.NoStore);
         var json = await response.Content.ReadAsStringAsync();
         Assert.DoesNotContain("isBase", json, StringComparison.OrdinalIgnoreCase);
     }

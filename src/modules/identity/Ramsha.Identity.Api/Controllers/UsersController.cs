@@ -7,6 +7,7 @@ using Ramsha.Identity.Contracts;
 namespace Ramsha.Identity.Api;
 
 [Authorize(Policy = IdentityApiPolicies.Management)]
+[ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 [ControllerName("users")]
 public class RamshaIdentityUserController<TDto, TCreateDto, TUpdateDto, TId>(IRamshaIdentityUserService<TDto, TCreateDto, TUpdateDto, TId> userService) : RamshaApiController
 where TCreateDto : CreateRamshaIdentityUserDto
