@@ -1,0 +1,17 @@
+{
+  "settings.title": "Settings",
+  "settings.groups": "Setting groups",
+  "settings.search": "Search settings…",
+  "settings.provider": "Provider",
+  "settings.target": "Target",
+  "settings.value": "Value",
+  "settings.defaultValue": "Default value",
+  "settings.override": "Override",
+  "settings.inherited": "Inherited value",
+  "settings.secret": "Secret value",
+  "settings.reset": "Reset setting",
+  "settings.save": "Save setting",
+  "settings.saved": "Setting saved.",
+  "settings.empty": "No settings found.",
+  "settings.options.search": "Search options…"
+}

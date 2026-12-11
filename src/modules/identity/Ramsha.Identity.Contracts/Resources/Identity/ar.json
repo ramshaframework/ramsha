@@ -23,5 +23,8 @@
   "User": "المستخدمون",
   "User:RequireUniqueEmail": "اشتراط بريد إلكتروني فريد",
   "User:AllowedUserNameCharacters": "الأحرف المسموحة لاسم المستخدم",
-  "User:AllowedUserNameCharacters:Description": "النص الفارغ يسمح بأي حرف؛ وحفظ null يعيد الوراثة."
+  "User:AllowedUserNameCharacters:Description": "النص الفارغ يسمح بأي حرف؛ وحفظ null يعيد الوراثة.",
+  "Identity:Roles:SystemRoleProtected": "لا يمكن إعادة تسمية دور النظام أو حذفه.",
+  "Identity:UserNotFound": "لم يتم العثور على المستخدم.",
+  "Identity:RoleNotFound": "لم يتم العثور على الدور."
 }

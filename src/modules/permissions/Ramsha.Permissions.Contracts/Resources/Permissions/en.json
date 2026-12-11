@@ -1,0 +1,5 @@
+{
+  "Permissions:TargetNotFound": "Permission target was not found.",
+  "Permissions:ManagementDenied": "You cannot manage permissions for this target.",
+  "Permissions:ProviderNotAllowed": "This provider is not allowed for this permission."
+}

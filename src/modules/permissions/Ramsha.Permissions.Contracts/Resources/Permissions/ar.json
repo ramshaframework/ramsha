@@ -1,0 +1,5 @@
+{
+  "Permissions:TargetNotFound": "لم يتم العثور على هدف الصلاحيات.",
+  "Permissions:ManagementDenied": "لا يمكنك إدارة صلاحيات هذا الهدف.",
+  "Permissions:ProviderNotAllowed": "هذا المصدر غير مسموح لهذه الصلاحية."
+}

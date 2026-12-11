@@ -23,5 +23,8 @@
   "User": "Users",
   "User:RequireUniqueEmail": "Require unique email",
   "User:AllowedUserNameCharacters": "Allowed username characters",
-  "User:AllowedUserNameCharacters:Description": "An empty string allows any character; null writes reset the override."
+  "User:AllowedUserNameCharacters:Description": "An empty string allows any character; null writes reset the override.",
+  "Identity:Roles:SystemRoleProtected": "A system role cannot be renamed or deleted.",
+  "Identity:UserNotFound": "User was not found.",
+  "Identity:RoleNotFound": "Role was not found."
 }

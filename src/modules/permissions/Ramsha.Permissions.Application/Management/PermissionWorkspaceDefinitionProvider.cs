@@ -7,7 +7,7 @@ public sealed class PermissionWorkspaceDefinitionProvider(IOptions<PermissionMan
 {
     public void Define(IPermissionDefinitionContext context)
     {
-        LocalizableString L(string key) => LocalizableString.Create<PermissionWorkspaceResource>(key);
+        LocalizableString L(string key) => LocalizableString.Create<RamshaPermissionsUiResource>(key);
         context.Group("permissionWorkspace", group =>
         {
             group.DisplayName(L("Permissions"));

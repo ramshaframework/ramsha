@@ -1,0 +1,19 @@
+{
+  "users.title": "Users",
+  "users.create": "Create user",
+  "users.username": "Username",
+  "users.email": "Email",
+  "users.roles": "Roles",
+  "users.lockout": "Account lockout",
+  "users.unlock": "Unlock account",
+  "users.password": "Password",
+  "users.changePassword": "Change password",
+  "users.setPassword": "Set password",
+  "roles.title": "Roles",
+  "roles.create": "Create role",
+  "roles.name": "Role name",
+  "roles.isDefault": "Default role for new users",
+  "roles.isSystem": "System role",
+  "roles.systemProtected": "System roles cannot be renamed or deleted.",
+  "roles.deleteConfirm": "Delete role {{name}}?"
+}

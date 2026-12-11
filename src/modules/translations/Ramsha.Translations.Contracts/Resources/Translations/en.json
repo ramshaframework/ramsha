@@ -1,0 +1,6 @@
+{
+  "Translations:ResourceNotFound": "Unknown localization resource.",
+  "Translations:LanguageNotFound": "Unknown language.",
+  "Translations:InvalidCulture": "Invalid culture.",
+  "Translations:InvalidPagination": "Page number must be positive and page size must be between 1 and 200."
+}

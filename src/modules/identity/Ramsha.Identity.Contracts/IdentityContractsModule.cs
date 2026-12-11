@@ -1,4 +1,4 @@
-﻿
+
 using Ramsha.Identity.Shared;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Settings;
@@ -28,9 +28,14 @@ public class IdentityContractsModule : RamshaModule
             options.DefinitionProviders.TryAdd<IdentitySettingDefinitionProvider>());
         context.Services.Configure<RamshaLocalizationOptions>(options =>
         {
-            if (!options.Resources.ContainsKey("IdentitySettings"))
-                options.Resources.Add<IdentitySettingsResource>()
-                    .SetEmbeddedJson<IdentitySettingsResource>("Ramsha.Identity.Contracts.Resources.IdentitySettings");
+            if (!options.Resources.ContainsKey("RamshaIdentity"))
+                options.Resources.Add<RamshaIdentityResource>()
+                    .Extend<RamshaResource>()
+                    .SetEmbeddedJson<RamshaIdentityResource>("Ramsha.Identity.Contracts.Resources.Identity");
+            if (!options.Resources.ContainsKey("RamshaIdentityUi"))
+                options.Resources.Add<RamshaIdentityUiResource>()
+                    .ExposeToClient()
+                    .SetEmbeddedJson<RamshaIdentityUiResource>("Ramsha.Identity.Contracts.Resources.IdentityUi");
         });
     }
 

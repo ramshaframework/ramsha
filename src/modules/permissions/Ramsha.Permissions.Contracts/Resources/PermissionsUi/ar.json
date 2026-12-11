@@ -2,5 +2,18 @@
   "Permissions": "الصلاحيات",
   "ManagePermissions": "إدارة صلاحيات النطاق",
   "ManageGlobalPermissions": "إدارة الصلاحيات العامة",
-  "ManageRoleAssignments": "إدارة تعيين الأدوار حسب النطاق"
+  "ManageRoleAssignments": "إدارة تعيين الأدوار حسب النطاق",
+  "permissions.page.title": "الصلاحيات",
+  "permissions.tabs.direct": "المنح المباشرة",
+  "permissions.tabs.audit": "سجل التدقيق",
+  "permissions.loading": "جارٍ تحميل الصلاحيات…",
+  "permissions.empty": "لا توجد صلاحيات متاحة لهذا المصدر.",
+  "permissions.search": "ابحث في الصلاحيات…",
+  "permissions.providers.U.label": "المستخدم (عام)",
+  "permissions.providers.R.label": "الدور (عضوية عامة)",
+  "permissions.providers.UC.label": "المستخدم في شركة",
+  "permissions.providers.UCB.label": "المستخدم في فرع",
+  "permissions.providers.RC.label": "الدور في شركة",
+  "permissions.providers.RCB.label": "الدور في فرع",
+  "permissions.toasts.saved": "تم حفظ {{count}} من تغييرات الصلاحيات."
 }

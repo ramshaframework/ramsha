@@ -217,9 +217,9 @@ public sealed partial class SettingsTests
         Assert.False(first.Password.RequireDigit); Assert.True(second.Password.RequireDigit);
         first.Password.RequiredLength = 999;
         Assert.Equal(4, (await policies.GetAsync()).Password.RequiredLength);
-        var json = typeof(IdentitySettingsResource).Assembly.GetManifestResourceNames();
-        Assert.Contains("Ramsha.Identity.Contracts.Resources.IdentitySettings.ar.json", json);
-        Assert.Contains("Ramsha.Identity.Contracts.Resources.IdentitySettings.en.json", json);
+        var json = typeof(RamshaIdentityResource).Assembly.GetManifestResourceNames();
+        Assert.Contains("Ramsha.Identity.Contracts.Resources.Identity.ar.json", json);
+        Assert.Contains("Ramsha.Identity.Contracts.Resources.Identity.en.json", json);
     }
 
     [Fact]

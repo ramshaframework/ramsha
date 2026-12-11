@@ -3,9 +3,6 @@ using Ramsha.Localization.Abstractions;
 
 namespace Ramsha.Organization.Contracts;
 
-[ResourceName("Organization")]
-public sealed class OrganizationResource;
-
 public static class OrganizationPermissions
 {
     public const string GroupName = "organization";
@@ -40,7 +37,7 @@ public sealed class OrganizationPermissionDefinitionProvider : IPermissionDefini
 {
     public void Define(IPermissionDefinitionContext context)
     {
-        LocalizableString L(string key) => LocalizableString.Create<OrganizationResource>(key);
+        LocalizableString L(string key) => LocalizableString.Create<RamshaOrganizationUiResource>(key);
         context.Group(OrganizationPermissions.GroupName, group =>
         {
             group.DisplayName(L("Organization"));

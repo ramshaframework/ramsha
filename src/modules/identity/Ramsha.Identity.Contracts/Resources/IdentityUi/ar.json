@@ -1,0 +1,19 @@
+{
+  "users.title": "المستخدمون",
+  "users.create": "إنشاء مستخدم",
+  "users.username": "اسم المستخدم",
+  "users.email": "البريد الإلكتروني",
+  "users.roles": "الأدوار",
+  "users.lockout": "قفل الحساب",
+  "users.unlock": "فتح الحساب",
+  "users.password": "كلمة المرور",
+  "users.changePassword": "تغيير كلمة المرور",
+  "users.setPassword": "تعيين كلمة المرور",
+  "roles.title": "الأدوار",
+  "roles.create": "إنشاء دور",
+  "roles.name": "اسم الدور",
+  "roles.isDefault": "دور افتراضي للمستخدمين الجدد",
+  "roles.isSystem": "دور النظام",
+  "roles.systemProtected": "لا يمكن إعادة تسمية أدوار النظام أو حذفها.",
+  "roles.deleteConfirm": "هل تريد حذف الدور {{name}}؟"
+}

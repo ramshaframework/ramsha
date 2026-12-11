@@ -1,0 +1,6 @@
+{
+  "Translations:ResourceNotFound": "مورد الترجمة غير معروف.",
+  "Translations:LanguageNotFound": "اللغة غير معروفة.",
+  "Translations:InvalidCulture": "رمز اللغة غير صالح.",
+  "Translations:InvalidPagination": "يجب أن يكون رقم الصفحة موجبًا وحجمها بين 1 و200."
+}

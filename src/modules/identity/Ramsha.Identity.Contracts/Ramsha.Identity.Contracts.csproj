@@ -15,7 +15,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="Resources/IdentitySettings/*.json"
-      LogicalName="Ramsha.Identity.Contracts.Resources.IdentitySettings.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/Identity/*.json" LogicalName="Ramsha.Identity.Contracts.Resources.Identity.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/IdentityUi/*.json" LogicalName="Ramsha.Identity.Contracts.Resources.IdentityUi.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

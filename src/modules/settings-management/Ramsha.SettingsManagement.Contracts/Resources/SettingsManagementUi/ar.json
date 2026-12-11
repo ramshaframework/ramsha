@@ -1,0 +1,17 @@
+{
+  "settings.title": "الإعدادات",
+  "settings.groups": "مجموعات الإعدادات",
+  "settings.search": "ابحث في الإعدادات…",
+  "settings.provider": "المصدر",
+  "settings.target": "الهدف",
+  "settings.value": "القيمة",
+  "settings.defaultValue": "القيمة الافتراضية",
+  "settings.override": "قيمة مخصصة",
+  "settings.inherited": "قيمة موروثة",
+  "settings.secret": "قيمة سرية",
+  "settings.reset": "إعادة تعيين الإعداد",
+  "settings.save": "حفظ الإعداد",
+  "settings.saved": "تم حفظ الإعداد.",
+  "settings.empty": "لا توجد إعدادات.",
+  "settings.options.search": "ابحث في الخيارات…"
+}

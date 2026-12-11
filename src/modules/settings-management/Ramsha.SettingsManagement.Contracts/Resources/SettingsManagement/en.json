@@ -1,0 +1,6 @@
+{
+  "SettingsManagement:DefinitionNotFound": "Setting definition not found.",
+  "SettingsManagement:GroupNotFound": "Setting group not found.",
+  "SettingsManagement:ProviderNotAllowed": "Provider is not allowed for this setting.",
+  "SettingsManagement:TargetDenied": "You cannot manage this settings target."
+}

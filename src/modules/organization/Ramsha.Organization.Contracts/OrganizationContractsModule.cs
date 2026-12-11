@@ -9,10 +9,16 @@ public class OrganizationContractsModule : RamshaModule
     {
         context.Services.AddTransient<OrganizationPermissionDefinitionProvider>();
         context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<OrganizationPermissionDefinitionProvider>());
-        context.Services.Configure<RamshaLocalizationOptions>(o =>
+        context.Services.Configure<RamshaLocalizationOptions>(options =>
         {
-            if (!o.Resources.ContainsKey("Organization")) o.Resources.Add<OrganizationResource>()
-                .SetEmbeddedJson<OrganizationResource>("Ramsha.Organization.Contracts.Resources.Organization").ExposeToClient();
+            if (!options.Resources.ContainsKey("RamshaOrganization"))
+                options.Resources.Add<RamshaOrganizationResource>()
+                    .Extend<RamshaResource>()
+                    .SetEmbeddedJson<RamshaOrganizationResource>("Ramsha.Organization.Contracts.Resources.Organization");
+            if (!options.Resources.ContainsKey("RamshaOrganizationUi"))
+                options.Resources.Add<RamshaOrganizationUiResource>()
+                    .ExposeToClient()
+                    .SetEmbeddedJson<RamshaOrganizationUiResource>("Ramsha.Organization.Contracts.Resources.OrganizationUi");
         });
     }
 }

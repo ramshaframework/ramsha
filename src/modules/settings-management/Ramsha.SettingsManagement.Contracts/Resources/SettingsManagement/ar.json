@@ -1,0 +1,6 @@
+{
+  "SettingsManagement:DefinitionNotFound": "لم يتم العثور على تعريف الإعداد.",
+  "SettingsManagement:GroupNotFound": "لم يتم العثور على مجموعة الإعدادات.",
+  "SettingsManagement:ProviderNotAllowed": "المصدر غير مسموح لهذا الإعداد.",
+  "SettingsManagement:TargetDenied": "لا يمكنك إدارة هدف الإعدادات هذا."
+}

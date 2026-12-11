@@ -1,17 +1,6 @@
 {
-  "Organization": "Organization",
-  "organization:companies": "Companies",
-  "organization:companies:create": "Create company",
-  "organization:companies:createBranch": "Create branch",
-  "organization:companies:deleteBranch": "Delete branch",
-  "organization:companies:setMainBranch": "Set main branch",
-  "organization:companies:assignGroup": "Assign company group",
-  "organization:companyGroups": "Company groups",
-  "organization:companyGroups:create": "Create company group",
-  "organization:companyGroups:delete": "Delete company group",
-  "organization:access": "Organization access",
-  "organization:access:manage": "Manage company access",
-  "organization:access:manageGlobal": "Manage global organization access",
-  "organization:roleAssignments": "Scoped role assignments",
-  "organization:roleAssignments:manage": "Manage scoped role assignments"
+  "Organization:CompanyNotFound": "Company was not found.",
+  "Organization:BranchNotFound": "Branch was not found.",
+  "Organization:ScopeAccessDenied": "You do not have access to the selected organization scope.",
+  "Organization:InvalidBranch": "The branch is inactive or does not belong to the selected company."
 }

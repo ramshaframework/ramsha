@@ -20,11 +20,6 @@ public static class ServiceCollectionExtensions
         services.AddRamshaService<IPermissionsService, PermissionsService>();
         services.AddAuthorizationCore(PermissionManagementPolicies.Configure);
         services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
-        services.Configure<RamshaLocalizationOptions>(o =>
-        {
-            if (!o.Resources.ContainsKey("PermissionsUi")) o.Resources.Add<PermissionWorkspaceResource>()
-                .SetEmbeddedJson<PermissionWorkspaceResource>("Ramsha.Permissions.Contracts.Resources.PermissionsUi").ExposeToClient();
-        });
         services.AddTransient<PermissionWorkspaceDefinitionProvider>();
         services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceDefinitionProvider>());
         services.TryAddScoped<ScopedPermissionEvaluationCache>();

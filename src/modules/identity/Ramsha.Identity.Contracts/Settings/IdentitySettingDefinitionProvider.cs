@@ -5,14 +5,11 @@ using Ramsha.Settings;
 
 namespace Ramsha.Identity.Contracts;
 
-[ResourceName("IdentitySettings")]
-public sealed class IdentitySettingsResource;
-
 /// <summary>Bootstrap options supply declaration defaults only. Runtime policy is
 /// resolved afresh through settings; building this catalog never reads a DB.</summary>
 public sealed class IdentitySettingDefinitionProvider(IOptions<IdentityOptions> bootstrap) : ISettingDefinitionProvider
 {
-    private static LocalizableString L(string key) => LocalizableString.Create<IdentitySettingsResource>(key);
+    private static LocalizableString L(string key) => LocalizableString.Create<RamshaIdentityResource>(key);
 
     public void Define(ISettingDefinitionContext context)
     {
