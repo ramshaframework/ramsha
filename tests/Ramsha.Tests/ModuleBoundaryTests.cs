@@ -50,7 +50,7 @@ public class ModuleBoundaryTests
     {
         var actorId = Guid.NewGuid(); var company = Guid.NewGuid(); var branch = Guid.NewGuid();
         var actor = new ClaimsPrincipal(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier, actorId.ToString("D"))], "test"));
-        var workspace = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        var workspace = new Mock<IPermissionManagementAccess>(MockBehavior.Strict);
         workspace.Setup(x => x.RequireAuthenticatedActiveActorAsync(It.IsAny<CancellationToken>())).ReturnsAsync((actor, actorId));
         workspace.Setup(x => x.EvaluateActorCapabilitiesAsync(actor, actorId, It.IsAny<CancellationToken>())).ReturnsAsync(new ActorPermissionCapabilities(actorId, false, false, true, []));
         workspace.Setup(x => x.CanReadScopeAsync(actor, actorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
@@ -89,7 +89,7 @@ public class ModuleBoundaryTests
         Guid? branch = branchScoped ? Guid.NewGuid() : null;
         using var cancellation = new CancellationTokenSource(); var token = cancellation.Token;
         var actor = new ClaimsPrincipal(new ClaimsIdentity([], "test"));
-        var reads = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        var reads = new Mock<IPermissionManagementAccess>(MockBehavior.Strict);
         reads.Setup(x => x.RequireAuthenticatedActiveActorAsync(token)).ReturnsAsync((actor, actorId));
         var roles = new Mock<IRoleFinder<Guid>>(MockBehavior.Strict);
         roles.Setup(x => x.FindAsync(roleId, token)).ReturnsAsync(new RoleInfo<Guid>(roleId, "Exact:دور|Name"));

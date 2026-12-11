@@ -31,7 +31,7 @@ public sealed class EffectivePermissionsService(
     ScopedPermissionEvaluationCache evaluationCache,
     IPermissionBatchPreloader batchPreloader,
     IPermissionRevisionReader revisionReader,
-    IPermissionWorkspaceAccess authorizer)
+    IPermissionManagementAccess authorizer)
     : IEffectivePermissionsService
 {
     public async Task<RamshaResult<EffectivePermissionsSnapshotDto>> GetForCurrentUserAsync(

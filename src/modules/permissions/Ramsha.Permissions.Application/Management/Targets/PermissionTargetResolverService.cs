@@ -15,7 +15,7 @@ public sealed class PermissionTargetResolverService(
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
-    IPermissionWorkspaceAccess authorizer, IPermissionManagementAuthorizer managementAuthorizer)
+    IPermissionManagementAccess authorizer, IPermissionManagementAuthorizer managementAuthorizer)
     : IPermissionTargetResolverService
 {
     public async Task<RamshaResult<PermissionTargetOptionsDto>> GetOptionsAsync(

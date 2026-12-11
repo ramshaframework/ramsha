@@ -448,8 +448,8 @@ public class PermissionRoleLifecycleTests
                 .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser,RamshaIdentityRole,Guid,RamshaIdentityUserRole<Guid>,RamshaIdentityRoleClaim<Guid>,RamshaIdentityUserClaim<Guid>,RamshaIdentityUserLogin<Guid>,RamshaIdentityUserToken<Guid>>> ());
             builder.Services.AddTransient<AdditiveRoleDefinitions>();
             builder.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<AdditiveRoleDefinitions>());
-            builder.Services.AddTransient<PermissionWorkspaceTests.Definitions>();
-            builder.Services.Configure<Ramsha.Authorization.RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<PermissionWorkspaceTests.Definitions>());
+            builder.Services.AddTransient<PermissionManagementTests.Definitions>();
+            builder.Services.Configure<Ramsha.Authorization.RamshaPermissionOptions>(o=>o.DefinitionProviders.TryAdd<PermissionManagementTests.Definitions>());
             app=builder.Build(); scope=app.Services.CreateScope();
         }
         public void Initialize() { connection.Open(); Services.GetRequiredService<Context>().Database.EnsureCreated(); unit=Work.Begin(new()); }

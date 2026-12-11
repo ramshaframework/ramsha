@@ -29,7 +29,7 @@ public class PermissionContractCleanupTests
         Assert.Equal("permissions", new PermissionManagementOptions().PermissionName);
         Assert.Empty(new PermissionManagementOptions().GlobalOnlyPermissions);
         Assert.Equal("AuthorizeWriteAsync", Assert.Single(typeof(IScopedRoleAssignmentAuthorizer).GetMethods()).Name);
-        Assert.Same(typeof(IPermissionWorkspaceAccess).Assembly, typeof(IScopedRoleAssignmentAuthorizer).Assembly);
+        Assert.Same(typeof(IPermissionManagementAccess).Assembly, typeof(IScopedRoleAssignmentAuthorizer).Assembly);
     }
 
     [Fact]
@@ -70,7 +70,7 @@ public class PermissionContractCleanupTests
         service.Setup(x => x.GetForCurrentUserAsync(It.IsAny<EffectivePermissionsRequest?>(), It.IsAny<CancellationToken>()))
             .Callback((EffectivePermissionsRequest? request, CancellationToken token) => { captured = request; capturedToken = token; })
             .ReturnsAsync(response);
-        using var services = new ServiceCollection().AddOptions().Configure<PermissionWorkspaceOptions>(o => o.Enabled = true)
+        using var services = new ServiceCollection().AddOptions().Configure<PermissionManagementOptions>(o => o.Enabled = true)
             .AddSingleton(service.Object).BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         if (mode != 4)
@@ -78,7 +78,7 @@ public class PermissionContractCleanupTests
             http.Request.Headers["X-Company-Id"] = headerCompany.ToString("D");
             http.Request.Headers["X-Branch-Id"] = headerBranch.ToString("D");
         }
-        var controller = new PermissionWorkspaceController(services) { ControllerContext = new ControllerContext { HttpContext = http } };
+        var controller = new PermissionManagementController(services) { ControllerContext = new ControllerContext { HttpContext = http } };
         var request = mode is 1 or 2 or 3 ? new EffectivePermissionsRequest
         {
             CompanyId = mode is 1 or 3 ? explicitCompany : null,
@@ -107,7 +107,7 @@ public class PermissionContractCleanupTests
         using var services = new ServiceCollection().AddSingleton(service.Object).BuildServiceProvider();
         var http = new DefaultHttpContext { RequestServices = services };
         http.Request.Headers["X-Company-Id"] = value == "duplicate" ? new StringValues(new[] { Guid.NewGuid().ToString(), Guid.NewGuid().ToString() }) : value;
-        var controller = new PermissionWorkspaceController(services) { ControllerContext = new ControllerContext { HttpContext = http } };
+        var controller = new PermissionManagementController(services) { ControllerContext = new ControllerContext { HttpContext = http } };
         Assert.IsType<BadRequestObjectResult>((await controller.GetEffectivePost(null, default)).Result);
         Assert.IsType<BadRequestObjectResult>((await controller.GetEffectiveGet(null, null, default)).Result);
         service.VerifyNoOtherCalls();

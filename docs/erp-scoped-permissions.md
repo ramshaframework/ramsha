@@ -153,7 +153,7 @@ AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissi
 - IScopedRoleAssignmentReader عقد محايد في Ramsha.Common.Domain؛ Organization يوفر التنفيذ المباشر.
   لا تنشئ عقدًا آخر أو adapter في ERP، ولا تنقله إلى Core.
 - IScopedRoleAssignmentAuthorizer في Permissions.Contracts لتفويض الكتابة فقط؛ قراءات actor/capabilities/scope
-  عبر IPermissionWorkspaceAccess. لا تعِد DTOs مكررة أو read methods محذوفة إلى authorizer.
+  عبر IPermissionManagementAccess. لا تعِد DTOs مكررة أو read methods محذوفة إلى authorizer.
 - AppOrganizationDbContext وAppIdentityDbContext وAppDbContext تبقى مستقلة؛ لا تجمعها لحل المعاملات
   أو مشاكل EF. التطبيق يملك migrations؛ لا تولد/تطبق migrations تلقائية ولا تكرر migration موجودة.
 

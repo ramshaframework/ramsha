@@ -19,7 +19,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddRamshaService<IPermissionsService, PermissionsService>();
         services.AddAuthorizationCore();
-        services.Configure<PermissionWorkspaceOptions>(o => o.Enabled = true);
+        services.Configure<PermissionManagementOptions>(o => o.Enabled = true);
         services.TryAddScoped<ScopedPermissionEvaluationCache>();
         services.TryAddScoped<IScopedPermissionEvaluation>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
         services.AddScoped<IPermissionEvaluationCacheInvalidator>(sp => sp.GetRequiredService<ScopedPermissionEvaluationCache>());
@@ -30,7 +30,7 @@ public static class ServiceCollectionExtensions
         services.Replace(ServiceDescriptor.Scoped<IPermissionStore>(sp => sp.GetRequiredService<RequestScopedPermissionStore>()));
         services.AddScoped<IPermissionBatchPreloader>(sp => sp.GetRequiredService<RequestScopedPermissionStore>());
         services.AddScoped<PermissionManagementAuthorizer>();
-        services.TryAddScoped<IPermissionWorkspaceAccess>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>());
+        services.TryAddScoped<IPermissionManagementAccess>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>());
         services.Replace(ServiceDescriptor.Scoped<IPermissionManagementAuthorizer>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>()));
         services.AddScoped<IScopedRoleAssignmentAuthorizer>(sp => sp.GetRequiredService<PermissionManagementAuthorizer>());
         services.AddScoped<IPermissionAuditWriter, PermissionAuditWriter>();

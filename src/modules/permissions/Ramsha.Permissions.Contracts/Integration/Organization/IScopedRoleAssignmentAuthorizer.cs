@@ -1,7 +1,7 @@
 namespace Ramsha.Permissions.Contracts;
 
 /// <summary>Write-only role-assignment delegation guard consumed by optional Organization integration.
-/// Actor/capability/scope reads belong to IPermissionWorkspaceAccess.</summary>
+/// Actor/capability/scope reads belong to IPermissionManagementAccess.</summary>
 public interface IScopedRoleAssignmentAuthorizer
 {
     Task AuthorizeWriteAsync(

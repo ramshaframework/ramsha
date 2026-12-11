@@ -28,7 +28,7 @@ public sealed class PermissionManagementAuthorizer(
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
     IPermissionBatchPreloader batchPreloader)
-    : IPermissionManagementAuthorizer, IScopedRoleAssignmentAuthorizer, IPermissionWorkspaceAccess
+    : IPermissionManagementAuthorizer, IScopedRoleAssignmentAuthorizer, IPermissionManagementAccess
 {
     public async Task AuthorizeAsync(
         PermissionManagementResource resource,

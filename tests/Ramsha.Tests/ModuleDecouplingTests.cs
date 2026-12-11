@@ -50,7 +50,7 @@ public class ModuleDecouplingTests
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.AddRamsha(r => r.AddOrganizationPermissions());
-        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionWorkspaceAccess));
+        Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionManagementAccess));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IScopedPermissionEvaluation));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IOrganizationRoleAssignmentService));
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(IPermissionRepository));
@@ -58,7 +58,7 @@ public class ModuleDecouplingTests
         Assert.DoesNotContain(builder.Services, d => d.ServiceType == typeof(PermissionsDbContext) || d.ServiceType == typeof(OrganizationDbContext));
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
         var services = scope.ServiceProvider;
-        Assert.False(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.False(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
         Assert.False(services.GetRequiredService<IOptions<OrganizationDataOptions>>().Value.Enabled);
         Assert.Null(services.GetService<Ramsha.Organization.AspNetCore.OrganizationHttpEnabled>());
         var parts = services.GetService<ApplicationPartManager>();
@@ -119,7 +119,7 @@ public class ModuleDecouplingTests
         Assert.IsType<OrganizationRoleAssignmentService>(scope.ServiceProvider.GetRequiredService<IOrganizationRoleAssignmentService>());
         Assert.Null(scope.ServiceProvider.GetService<RoleManager<RamshaIdentityRole>>());
         Assert.Empty(scope.ServiceProvider.GetServices<IIdentityRoleDeletionHandler<Guid>>());
-        Assert.Null(scope.ServiceProvider.GetService<IPermissionWorkspaceAccess>());
+        Assert.Null(scope.ServiceProvider.GetService<IPermissionManagementAccess>());
         Assert.Equal(typeof(CompaniesController).Assembly, typeof(OrganizationRoleAssignmentsController).Assembly);
     }
 
@@ -172,7 +172,7 @@ public class ModuleDecouplingTests
     {
         var actorId = Guid.NewGuid(); var targetId = Guid.NewGuid();
         var actor = new ClaimsPrincipal(new ClaimsIdentity([], "test"));
-        var reads = new Mock<IPermissionWorkspaceAccess>(MockBehavior.Strict);
+        var reads = new Mock<IPermissionManagementAccess>(MockBehavior.Strict);
         reads.Setup(x => x.RequireAuthenticatedActiveActorAsync(default)).ReturnsAsync((actor, actorId));
         reads.Setup(x => x.EvaluateActorCapabilitiesAsync(actor, actorId, default))
             .ReturnsAsync(new ActorPermissionCapabilities(actorId, false, true, true, ["U"]));
@@ -189,7 +189,7 @@ public class ModuleDecouplingTests
         // Mutation/target authorization remains independently replaceable after activation.
         builder.Services.AddSingleton(writes.Object);
         await using var app = builder.Build(); using var scope = app.Services.CreateScope();
-        Assert.Same(reads.Object, scope.ServiceProvider.GetRequiredService<IPermissionWorkspaceAccess>());
+        Assert.Same(reads.Object, scope.ServiceProvider.GetRequiredService<IPermissionManagementAccess>());
         await Assert.ThrowsAsync<RamshaErrorException>(() => scope.ServiceProvider.GetRequiredService<IPermissionTargetResolverService>()
             .ResolveAsync(new() { ProviderName = "U", UserId = targetId }));
         reads.VerifyAll(); users.VerifyAll(); writes.VerifyAll();

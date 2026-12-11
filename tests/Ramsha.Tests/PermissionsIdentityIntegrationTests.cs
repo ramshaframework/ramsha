@@ -278,8 +278,8 @@ public class PermissionsIdentityIntegrationTests
             builder.Services.AddRamshaDbContext<Context>(o => o.ReplaceDbContext<IPermissionsDbContext>()
                 .ReplaceDbContext<IIdentityDbContext<RamshaIdentityUser, RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>, RamshaIdentityUserClaim<Guid>, RamshaIdentityUserLogin<Guid>, RamshaIdentityUserToken<Guid>>>());
             if (failDeletion) builder.Services.AddScoped<IIdentityRoleDeletionHandler<Guid>, FailingDeletion>();
-            builder.Services.AddTransient<PermissionWorkspaceTests.Definitions>();
-            builder.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionWorkspaceTests.Definitions>());
+            builder.Services.AddTransient<PermissionManagementTests.Definitions>();
+            builder.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionManagementTests.Definitions>());
             app = builder.Build(); scope = app.Services.CreateScope();
         }
         public void Initialize() { connection.Open(); Services.GetRequiredService<Context>().Database.EnsureCreated(); unit = Work.Begin(new()); }

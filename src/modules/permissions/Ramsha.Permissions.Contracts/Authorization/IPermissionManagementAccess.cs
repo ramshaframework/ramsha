@@ -11,7 +11,7 @@ public sealed record ActorPermissionCapabilities(
 
 /// <summary>Actor liveness, UI capabilities, and exact-scope access reads.
 /// Replace independently from target mutation authorization; never grants membership.</summary>
-public interface IPermissionWorkspaceAccess
+public interface IPermissionManagementAccess
 {
     Task<(ClaimsPrincipal Actor, Guid ActorUserId)> RequireAuthenticatedActiveActorAsync(CancellationToken cancellationToken = default);
     Task<ActorPermissionCapabilities> EvaluateActorCapabilitiesAsync(ClaimsPrincipal actor, Guid actorId, CancellationToken cancellationToken = default);

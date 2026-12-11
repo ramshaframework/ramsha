@@ -25,7 +25,7 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Tests;
 
-public class PermissionWorkspaceTests
+public class PermissionManagementTests
 {
     [Fact]
     public void Scope_codec_is_canonical_and_preserves_exact_role_names()
@@ -45,7 +45,7 @@ public class PermissionWorkspaceTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
-        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.True(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
         Assert.IsType<EffectivePermissionsService>(services.GetRequiredService<IEffectivePermissionsService>());
         Assert.NotNull(services.GetService<IPermissionGrantChangeHandler>());
         Assert.DoesNotContain(services.GetRequiredService<PermissionProviderResolversManager>().PermissionResolvers, x => x.GetProviderName() is "UC" or "UCB");
@@ -56,7 +56,7 @@ public class PermissionWorkspaceTests
     {
         var builder = WebApplication.CreateBuilder(); builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());
         await using var app = builder.Build(); using var scope = app.Services.CreateScope(); var services = scope.ServiceProvider;
-        Assert.True(services.GetRequiredService<IOptions<PermissionWorkspaceOptions>>().Value.Enabled);
+        Assert.True(services.GetRequiredService<IOptions<PermissionManagementOptions>>().Value.Enabled);
         Assert.IsNotType<DefaultUserFinder<Guid>>(services.GetRequiredService<IUserFinder<Guid>>());
         Assert.IsType<RamshaIdentityRoleManager<RamshaIdentityRole, Guid, RamshaIdentityUserRole<Guid>, RamshaIdentityRoleClaim<Guid>>>(services.GetRequiredService<RoleManager<RamshaIdentityRole>>());
         Assert.Single(services.GetServices<IOrganizationRoleAssignmentPolicy>());

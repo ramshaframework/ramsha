@@ -90,7 +90,7 @@ public sealed class BuiltInModulePermissionTests
             }
         // Current-user bootstrap routes must not demand management capabilities.
         Assert.Empty(typeof(MyOrganizationAccessController).GetMethods().SelectMany(m => m.GetCustomAttributes<AuthorizeAttribute>()));
-        foreach (var method in typeof(PermissionWorkspaceController).GetMethods().Where(m => m.Name.StartsWith("GetEffective")))
+        foreach (var method in typeof(PermissionManagementController).GetMethods().Where(m => m.Name.StartsWith("GetEffective")))
             Assert.Null(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());
         foreach (var method in typeof(PermissionsController).GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any()))
             Assert.NotNull(method.GetCustomAttribute<PermissionManagementAuthorizeAttribute>());

@@ -17,7 +17,7 @@ public sealed class RoleAssignmentPermissionHandler(IServiceProvider services)
     protected override async Task HandleRequirementAsync(AuthorizationHandlerContext context, RoleAssignmentPermissionRequirement requirement)
     {
         if (!context.User.Identities.Any(i => i.IsAuthenticated)) return;
-        var access = services.GetService<IPermissionWorkspaceAccess>();
+        var access = services.GetService<IPermissionManagementAccess>();
         if (access is null) return;
         try
         {

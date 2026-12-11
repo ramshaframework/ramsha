@@ -7,7 +7,7 @@ using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Security.Claims;
 namespace Ramsha.Permissions.Organization;
-public sealed class PermissionOrganizationManagementAuthorizer(IPermissionWorkspaceAccess workspace,
+public sealed class PermissionOrganizationManagementAuthorizer(IPermissionManagementAccess workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
     IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options) : IOrganizationManagementAuthorizer
 {
@@ -39,7 +39,7 @@ public sealed class PermissionOrganizationManagementAuthorizer(IPermissionWorksp
         throw new RamshaErrorException(RamshaResultStatus.Forbidden);
     }
 }
-public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IPermissionWorkspaceAccess workspace, IRoleFinder<Guid> roles,
+public sealed class PermissionRoleAssignmentPolicy(IScopedRoleAssignmentAuthorizer authorization, IPermissionManagementAccess workspace, IRoleFinder<Guid> roles,
     IPermissionAuditWriter audit, IPermissionBatchPreloader preloader, IPermissionEvaluationCacheInvalidator evaluation)
     : IOrganizationRoleAssignmentPolicy
 {

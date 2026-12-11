@@ -19,11 +19,11 @@ namespace Ramsha.Permissions.Api;
 [Authorize]
 [Route("/api/permissions")]
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
-public sealed class PermissionWorkspaceController(IServiceProvider services) : RamshaApiController
+public sealed class PermissionManagementController(IServiceProvider services) : RamshaApiController
 {
     private T Required<T>() where T : notnull
     {
-        if (services.GetService<IOptions<PermissionWorkspaceOptions>>()?.Value.Enabled != true)
+        if (services.GetService<IOptions<PermissionManagementOptions>>()?.Value.Enabled != true)
             throw new RamshaErrorException(RamshaResultStatus.NotFound);
         return services.GetRequiredService<T>();
     }

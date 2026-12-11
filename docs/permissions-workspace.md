@@ -195,7 +195,7 @@ seeder implementations/registrations from ERP once its schema/data mapping has
 been reviewed. Import the framework contracts instead of retaining duplicate
 interfaces. Remove legacy ERP copies; the framework R/RC/RCB resolvers intentionally coexist. Do not run duplicate audited decorators.
 Replace references to `ErpPermissionManagementAuthorizer` with the new
-the appropriate `IPermissionManagementAuthorizer`, `IPermissionWorkspaceAccess`, or
+the appropriate `IPermissionManagementAuthorizer`, `IPermissionManagementAccess`, or
 `IScopedRoleAssignmentAuthorizer` contract instead of coupling UI/query services to the
 concrete `PermissionManagementAuthorizer`.
 Keep only app-specific permissions, presentation and genuine ERP rules in the
@@ -233,7 +233,7 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
    The default root is now `permissions`, not `identity:permissions`. To retain deployed grant
    names, configure `PermissionManagementOptions.PermissionName = "identity:permissions"`.
    Otherwise migrate/regrant those names explicitly in your own deployment; no automatic rename occurs.
-2. Move `PermissionName` / `GlobalOnlyPermissions` configuration from `PermissionWorkspaceOptions`
+2. Move `PermissionName` / `GlobalOnlyPermissions` configuration from `PermissionManagementOptions`
    to `PermissionManagementOptions`. Activation (`Enabled`) alone stays in workspace options;
    the unused `OrganizationScopes` flag was removed. List all ERP global-only capabilities
    (for example `identity:users`, `identity:roles`, `organization:access:manageGlobal`,
@@ -282,7 +282,7 @@ transactional Organization-owned role-link cleanup. Do not duplicate user/role q
 
 ### Workspace access replacement boundaries
 
-`IPermissionWorkspaceAccess` (Permissions.Contracts) supplies actor liveness, UI capability
+`IPermissionManagementAccess` (Permissions.Contracts) supplies actor liveness, UI capability
 reads and exact-scope read/update capability checks. The default is the existing workspace
 authorizer, but consumers can replace this contract before or after Permissions application registration.
 Effective snapshots, target catalogs and audit reads consume the contract, not that concrete
@@ -293,7 +293,7 @@ resolution uses this guard for ReadAssignments in addition to the capability con
 replacing UI capability reads must not silently bypass application target authorization.
 `IScopedRoleAssignmentAuthorizer` is write-only: it exposes `AuthorizeWriteAsync` for
 role-assignment delegation checks. Actor/capability/scope reads use
-`IPermissionWorkspaceAccess`; the former duplicate actor/capability DTOs and read methods
+`IPermissionManagementAccess`; the former duplicate actor/capability DTOs and read methods
 on the assignment authorizer are removed without compatibility aliases. The default write
 guard still authenticates the caller independently, verifies actor-ID consistency, checks
 scope authority and prevents self-assignment or exceeding the scoped delegation ceiling.
