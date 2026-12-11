@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
+using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
 namespace Ramsha.Permissions.Organization;
@@ -22,6 +23,7 @@ public sealed class OrganizationPermissionsModule : RamshaModule
         });
         context.Services.Replace(ServiceDescriptor.Transient<IOrganizationManagementAuthorizer, PermissionOrganizationManagementAuthorizer>());
         context.Services.AddScoped<IOrganizationRoleAssignmentPolicy, PermissionRoleAssignmentPolicy>();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IOrganizationChangeHandler, OrganizationPermissionCacheInvalidator>());
 
     }
 }

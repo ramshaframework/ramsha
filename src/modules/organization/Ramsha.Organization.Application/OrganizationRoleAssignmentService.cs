@@ -6,8 +6,8 @@ namespace Ramsha.Organization.Application;
 
 public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment> companies, IRepository<RoleBranchAssignment> branches,
     IUserFinder<Guid> users, IRoleFinder<Guid> roles, IOrganizationScopeAccessValidator access,
-    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null)
-    : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationRoleAssignmentService
+    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
+    : OrganizationApplicationServiceBase(authorizer, work, revisions, changeHandlers), IOrganizationRoleAssignmentService
 {
     private static OrganizationRoleAssignmentDto Dto(RoleCompanyAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, null, x.IsActive, x.ExpiresAtUtc);
     private static OrganizationRoleAssignmentDto Dto(RoleBranchAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);

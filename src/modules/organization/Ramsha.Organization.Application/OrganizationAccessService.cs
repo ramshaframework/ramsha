@@ -9,8 +9,8 @@ namespace Ramsha.Organization.Application;
 public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> global, IRepository<UserCompanyAccess> memberships,
     IRepository<UserBranchAccess> branchMemberships, IUserFinder<Guid> users,
     IOrganizationScopeAccessValidator access, IPrincipalAccessor principal,
-    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
-    : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationAccessService
+    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
+    : OrganizationApplicationServiceBase(authorizer, work, revisions, changeHandlers), IOrganizationAccessService
 {
     public virtual async Task GrantGlobalAsync(Guid userId, CancellationToken cancellationToken = default)
     {

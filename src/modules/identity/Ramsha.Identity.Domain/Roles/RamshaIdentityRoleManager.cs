@@ -65,6 +65,9 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         using var unit = work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: work.Current?.Options.IsTransactional != true);
         try
         {
+            // A shared UoW alone is not an atomic transaction across independent databases.
+            // Validate existing enlistments and guard every later handler enlistment/commit.
+            unit.RequireAtomicTransaction();
             var result = await base.DeleteAsync(role);
             if (!result.Succeeded) { await unit.RollbackAsync(); return result; }
             foreach (var handler in _deletionHandlers) await handler.OnDeletingAsync(role.Id, CancellationToken);

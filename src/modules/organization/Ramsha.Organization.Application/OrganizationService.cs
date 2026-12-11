@@ -6,7 +6,7 @@ namespace Ramsha.Organization.Application;
 
 public class OrganizationService(IRepository<Company> companies, IRepository<CompanyGroup> groups,
     IRepository<Branch> branches, IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work,
-    IPermissionRevisionInvalidator revisions) : OrganizationApplicationServiceBase(authorizer, work, revisions), IOrganizationService
+    IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null) : OrganizationApplicationServiceBase(authorizer, work, revisions, changeHandlers), IOrganizationService
 {
     private static CompanyDto Dto(Company c) => new(c.Id, c.Code, c.DisplayName, c.IsActive, c.GroupId);
     private static CompanyGroupDto Dto(CompanyGroup c) => new(c.Id, c.Code, c.DisplayName, c.IsActive);

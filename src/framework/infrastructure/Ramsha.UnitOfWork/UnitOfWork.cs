@@ -59,6 +59,25 @@ public class UnitOfWork : IUnitOfWork
     private readonly Dictionary<string, IDatabaseApi> _databaseApis;
     private readonly Dictionary<string, ITransactionApi> _transactionApis;
 
+    private bool _requiresAtomicTransaction;
+
+    public void RequireAtomicTransaction()
+    {
+        _requiresAtomicTransaction = true;
+        EnsureAtomicTransaction();
+    }
+
+    private void EnsureAtomicTransaction()
+    {
+        if (!_requiresAtomicTransaction) return;
+        if (Options?.IsTransactional != true)
+            throw new InvalidOperationException("Atomic operations require a transactional unit of work.");
+        if (_transactionApis.Count == 0 && _databaseApis.Count == 0) return;
+        if (_transactionApis.Count != 1 || _transactionApis.Values.Single() is not IAtomicTransactionApi atomic)
+            throw new InvalidOperationException("Atomic operations require a single supported physical transaction across all databases.");
+        atomic.EnsureAtomic(GetAllActiveDatabaseApis());
+    }
+
     public virtual void AddDatabaseApi(string key, IDatabaseApi api)
     {
         if (_databaseApis.ContainsKey(key))
@@ -67,6 +86,7 @@ public class UnitOfWork : IUnitOfWork
         }
 
         _databaseApis.Add(key, api);
+        EnsureAtomicTransaction();
     }
 
 
@@ -75,7 +95,9 @@ public class UnitOfWork : IUnitOfWork
         if (_databaseApis.TryGetValue(key, out var existing))
             return existing;
 
-        return _databaseApis[key] = factory();
+        var api = factory();
+        AddDatabaseApi(key, api);
+        return api;
     }
 
     public virtual ITransactionApi? FindTransactionApi(string key)
@@ -91,6 +113,7 @@ public class UnitOfWork : IUnitOfWork
         }
 
         _transactionApis.Add(key, api);
+        EnsureAtomicTransaction();
     }
 
     public IDatabaseApi? FindDatabaseApi(string key)
@@ -103,7 +126,9 @@ public class UnitOfWork : IUnitOfWork
         if (_transactionApis.TryGetValue(key, out var existing))
             return existing;
 
-        return _transactionApis[key] = factory();
+        var api = factory();
+        AddTransactionApi(key, api);
+        return api;
     }
 
 
@@ -163,6 +188,7 @@ public class UnitOfWork : IUnitOfWork
             return;
         }
 
+        EnsureAtomicTransaction();
         foreach (var databaseApi in GetAllActiveDatabaseApis())
         {
             if (databaseApi is ISupportsSavingChanges supportsSavingChangesDatabaseApi)
@@ -250,6 +276,7 @@ public class UnitOfWork : IUnitOfWork
 
     protected virtual async Task CommitTransactionsAsync(CancellationToken cancellationToken)
     {
+        EnsureAtomicTransaction();
         foreach (var transaction in GetAllActiveTransactionApis())
         {
             await transaction.CommitAsync(cancellationToken);

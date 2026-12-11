@@ -226,8 +226,8 @@ public partial class OrganizationTests
         companies[0].Update(true, DateTimeOffset.UtcNow.AddSeconds(-1)); Assert.Empty(await reader.FindCompanyRoleIdsAsync(user, company));
     }
 
-    private sealed class MutationProbe(IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
-        : OrganizationApplicationServiceBase(Mock.Of<IOrganizationManagementAuthorizer>(), work, revisions)
+    private sealed class MutationProbe(IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IOrganizationChangeHandler? changes = null)
+        : OrganizationApplicationServiceBase(Mock.Of<IOrganizationManagementAuthorizer>(), work, revisions, changes is null ? [] : [changes])
     {
         public Task<bool> Run(Guid user, bool fail = false) => Mutate(() => fail
             ? Task.FromException<bool>(new InvalidOperationException("mutation failed")) : Task.FromResult(true), CancellationToken.None, user);
@@ -244,12 +244,15 @@ public partial class OrganizationTests
         using var scope = services.CreateScope(); var work = scope.ServiceProvider.GetRequiredService<IUnitOfWorkManager>();
         var revision = new Mock<IPermissionRevisionInvalidator>();
         using var parent = work.Begin(new UnitOfWorkOptions { IsTransactional = true });
-        var probe = new MutationProbe(work, revision.Object); var user = Guid.NewGuid();
+        var changes = new Mock<IOrganizationChangeHandler>();
+        var probe = new MutationProbe(work, revision.Object, changes.Object); var user = Guid.NewGuid();
         if (fail) await Assert.ThrowsAsync<InvalidOperationException>(() => probe.Run(user, true)); else await probe.Run(user);
         revision.Verify(x => x.BumpUserAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        changes.Verify(x => x.OnChangedAsync(It.IsAny<Guid?>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
         if (rollback) await parent.RollbackAsync();
         await parent.CompleteAsync();
         Assert.Equal(!fail && !rollback, parent.IsCompleted);
+        changes.Verify(x => x.OnChangedAsync(user, null, CancellationToken.None), fail || rollback ? Times.Never : Times.Once);
         revision.Verify(x => x.BumpUserAsync(user, CancellationToken.None), fail || rollback ? Times.Never : Times.Once);
     }
 

@@ -4,7 +4,7 @@ namespace Ramsha.Organization.Domain;
 
 /// <summary>Explicit trusted bootstrap API; never runs automatically or creates users/secrets.</summary>
 public class GlobalOrganizationAccessSeeder(IRepository<GlobalOrganizationAccess> repository,
-    IUserFinder<Guid> users, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions) : IGlobalOrganizationAccessSeeder
+    IUserFinder<Guid> users, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null) : IGlobalOrganizationAccessSeeder
 {
     public async Task<bool> EnsureGlobalAccessAsync(Guid userId, CancellationToken cancellationToken = default)
     {
@@ -17,7 +17,12 @@ public class GlobalOrganizationAccessSeeder(IRepository<GlobalOrganizationAccess
             if (!await users.ExistsAsync(userId, cancellationToken)) return false;
             if (await repository.AnyAsync(x => x.UserId == userId, cancellationToken)) return false;
             await repository.AddAsync(new GlobalOrganizationAccess(userId), cancellationToken: cancellationToken);
-            unit.OnCompleted(() => revisions.BumpUserAsync(userId, CancellationToken.None));
+            unit.OnCompleted(async () =>
+            {
+                foreach (var handler in changeHandlers ?? [])
+                    await handler.OnChangedAsync(userId, null, CancellationToken.None);
+                await revisions.BumpUserAsync(userId, CancellationToken.None);
+            });
             await unit.CompleteAsync(cancellationToken);
             return true;
         }

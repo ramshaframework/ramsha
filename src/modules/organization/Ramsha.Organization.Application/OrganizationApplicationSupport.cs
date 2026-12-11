@@ -22,7 +22,7 @@ public class OrganizationManagementAuthorizer(IPrincipalAccessor principal, IPer
     }
 }
 public abstract class OrganizationApplicationServiceBase(IOrganizationManagementAuthorizer authorizer,
-    IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions)
+    IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
 {
     protected Task Authorize(string permission, CancellationToken ct, Guid? companyId = null, Guid? branchId = null)
         => authorizer.AuthorizeAsync(permission, companyId, branchId, ct);
@@ -36,6 +36,8 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
             var result = await action();
             unit.OnCompleted(async () =>
             {
+                foreach (var handler in changeHandlers ?? [])
+                    await handler.OnChangedAsync(userId, companyId, CancellationToken.None);
                 if (userId.HasValue) await revisions.BumpUserAsync(userId.Value, CancellationToken.None);
                 if (companyId.HasValue) await revisions.BumpCompanyAsync(companyId.Value, CancellationToken.None);
                 if (!userId.HasValue && !companyId.HasValue) await revisions.BumpGlobalAsync(CancellationToken.None);

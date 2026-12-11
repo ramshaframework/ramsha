@@ -371,6 +371,39 @@ public class PermissionRoleLifecycleTests
         Assert.Equal(auditCount,await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
 
+    [Theory]
+    [InlineData("company")]
+    [InlineData("branches")]
+    [InlineData("global")]
+    public async Task Organization_access_changes_invalidate_primed_permission_evaluation_in_the_same_scope(string operation)
+    {
+        await using var database = new Database(); database.Initialize(); var services = database.Services;
+        var actor = CreateActor(); var target = CreateActor();
+        var users = services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>();
+        await users.AddAsync(actor); await users.AddAsync(target);
+        var company = new Company("CACHE", "Cache"); var branch = new Branch(company.Id, "B", "Branch");
+        await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
+        await services.GetRequiredService<IRepository<Branch>>().AddAsync(branch);
+        if (operation == "global") await services.GetRequiredService<IRepository<GlobalOrganizationAccess>>().AddAsync(new(target.Id));
+        else await services.GetRequiredService<IRepository<UserCompanyAccess>>().AddAsync(new(target.Id, company.Id, BranchAccessMode.AllBranches));
+        await database.Work.Current!.SaveChangesAsync();
+        var grants = services.GetRequiredService<IPermissionManager>();
+        await grants.AssignAsync(OrganizationPermissions.Access.Manage, "U", actor.Id.ToString("D"));
+        await grants.AssignAsync(OrganizationPermissions.Access.ManageGlobal, "U", actor.Id.ToString("D"));
+        using var principal = services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity([
+            new Claim(ClaimTypes.NameIdentifier, actor.Id.ToString("D"))], "test")));
+        var evaluation = services.GetRequiredService<IScopedPermissionEvaluation>();
+        Assert.True(await evaluation.HasScopeAccessAsync(target.Id, company.Id, branch.Id));
+        Assert.True(await evaluation.HasAllBranchesAccessAsync(target.Id, company.Id));
+        var access = services.GetRequiredService<IOrganizationAccessService>();
+        if (operation == "global") await access.RevokeGlobalAsync(target.Id);
+        else if (operation == "branches") await access.SetCompanyAccessAsync(target.Id, company.Id, new(BranchAccessMode.SelectedBranches, []));
+        else await access.RevokeCompanyAccessAsync(target.Id, company.Id);
+        // No new request/scope and no explicit test-side Clear().
+        Assert.False(await evaluation.HasScopeAccessAsync(target.Id, company.Id, branch.Id));
+        Assert.False(await evaluation.HasAllBranchesAccessAsync(target.Id, company.Id));
+    }
+
     [ConnectionString("Permissions")]
     public sealed class Context(DbContextOptions<Context> options) : RamshaEFDbContext<Context>(options),
         IPermissionsDbContext, IOrganizationDbContext,
