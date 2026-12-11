@@ -1,50 +1,54 @@
-# Shared Identity directory and optional Permissions integration
+# Framework user/role finders and optional Identity integrations
 
-## One user/role reader, not one database query service per module
+## Neutral contracts, provider-owned queries
 
-`Ramsha.Identity.Contracts.IIdentityDirectory<TId>` is the reusable **trusted in-process**
-reader for Identity user/role data. Identity owns its implementation and queries. A module
-that only needs a user's name or a role's label should inject this contract rather than
-introducing its own user/role repository or copying directory queries.
+`Ramsha.Common.Domain` owns **`IUserFinder<TId>`** and **`IRoleFinder<TId>`**,
+with the minimal `UserInfo<TId>` and `RoleInfo<TId>` read models. Consumers need
+neither Identity.Contracts nor a module-specific user/role directory port.
+Identity implements each finder independently through its configured repositories.
+Applications with a different user system implement these same framework contracts.
 
 ```csharp
-using Ramsha.Identity.Contracts;
+using Ramsha.Common.Domain;
 
-public sealed class DocumentOwnerReader(IIdentityDirectory<Guid> identities)
+public sealed class DocumentOwnerReader(IUserFinder<Guid> users)
 {
-    // The owning application service must authorize document access before calling this.
+    // Authorize access to the document before reading/exposing its owner metadata.
     public async Task<string?> GetOwnerNameAsync(Guid userId, CancellationToken ct)
-        => (await identities.FindUserAsync(userId, ct))?.UserName;
+        => (await users.FindAsync(userId, ct))?.UserName;
 }
 ```
 
-- Contracts expose only IDs, names, email, current lockout state, and base-role metadata.
-  Password hashes, tokens, claims and security stamps never leave Identity entities.
-- Lookup by ID, stable ordered bounded search (1..200), deduplicated batched ID reads
-  (sequential chunks of 200), exact ordinal role-name lookup and live global UserRole membership.
-- Uses the configured Identity repositories/entities and existing context replacement system.
-  The shared contract supports Guid, int and string key configurations. Consumers use their
-  application's actual key type. It is not tied to Permissions or Organization.
-- Repository specifications apply filtering/ordering/limit before materialization and project
-  minimal records. Reads are not a cross-request cache; lockout, names and memberships stay live.
-- No public API route or automatic client exposure is added. This directory is **not** an
-  authorization service. A business module authorizes its own resource and permitted visibility
-  before exposing lookup/search results. Do not make it an anonymous user/email enumeration API.
+| Contract | Operations |
+| --- | --- |
+| `IUserFinder<TId>` | `FindAsync`, `ExistsAsync`, `SearchAsync`, `FindByIdsAsync`, `HasRoleAsync` |
+| `IRoleFinder<TId>` | `FindAsync`, `FindByNameAsync`, `SearchAsync`, `FindByIdsAsync` |
 
-## Why there are still small adapters
+- Minimal projections expose IDs, names, email, live lockout and base-role metadata;
+  never password hashes, tokens, claims or security stamps.
+- Identity searches are stably ordered and bounded to 1..200; batch reads deduplicate
+  IDs and query sequential chunks of 200. Filtering/projection happens in the repository.
+  Null/whitespace search means no search filter. Exact role-name lookup uses ordinal comparison.
+- `ExistsAsync` means the user exists, **not** that it is active. Consumers requiring
+  an active user check `FindAsync(...) is { IsLockedOut: false }` separately.
+- `HasRoleAsync` checks live **global UserRole membership**, not JWT claims or
+  organization-scoped links. Scoped reads remain with `IOrganizationRoleAssignmentReader`.
+- General finders support the configured Guid, int or string key/entity replacements.
+  Each Identity finder depends only on its own repository and the UoW manager.
+- Framework defaults return null/false/empty and honor cancellation without Identity.
+  Identity registers configured providers over framework fallbacks; explicitly registered
+  application finders are preserved. Use closed `IUserFinder<YourKey>` / `IRoleFinder<YourKey>`
+  registrations when overriding an installed Identity provider.
+- This is a **trusted in-process read API**, not an authorization boundary or public
+  enumeration endpoint. The caller authorizes resource access and metadata visibility.
+  No public routes, cross-request caches or automatic client exposure are introduced.
 
-A module can reference Identity.Contracts directly when Identity is an explicit dependency.
-A module intended to work with custom/non-Identity user systems may keep a narrow consumer-owned
-port. That adapter maps the shared reader's result to the module's vocabulary; it must not
-reimplement search, lockout queries or batch/paging logic.
+## Direct consumers, no duplicate directory adapters
 
-- `Permissions.Identity.IdentityPermissionDirectory` projects the shared reader to Permissions'
-  optional identity port. Base Permissions therefore has **no Identity dependency**.
-- `Organization.Identity.IdentityOrganizationDirectory` projects to Organization's user-existence/
-  active-user/role-info ports. Standalone Organization still works with a different user system.
-
-Neither adapter reads EF tables or implements a second user/role query engine. Other modules
-are not required to create one just to display users or roles.
+Permissions and Organization consume the framework finders directly. They do not
+copy user/role queries or maintain alternate lookup DTOs/defaults. Base modules remain
+independent of Identity; only optional integration projects enable Identity-specific
+role lifecycle behavior and scoped runtime role keys.
 
 ## Identity-only Permissions integration
 
@@ -56,15 +60,15 @@ using Ramsha.Permissions.Identity;
 builder.Services.AddRamsha(r => r.AddIdentityPermissions());
 ```
 
-This composes the existing Identity module and Permissions workspace. It installs the shared
-reader projection, global UserRole membership guard and role-name grant maintenance. It does
+This composes the existing Identity module and Permissions workspace. It enables Identity-backed framework
+finders, the global UserRole membership guard and role-name grant maintenance. It does
 not reference, enable or require Organization, its tables, middleware, memberships or scopes.
 Ordinary runtime R keys continue using the existing claims role-key provider. Live database
 UserRole membership also protects shared-role writes against indirect self-escalation, even
 when a stale token omits role claims.
 
 This bridge currently requires **Guid** keys because Permissions management target contracts
-use Guid. That restriction does not apply to the general Identity directory.
+use Guid. That restriction does not apply to the general framework finders.
 
 ## Optional Organization layer
 
@@ -96,11 +100,12 @@ writes deliberately retain their separate UoW and do not change this primary-wri
 
 ## ERP upgrade
 
-- General cross-module user/role reads should use `IIdentityDirectory<TId>` from Identity.Contracts.
-- `IdentityPermissionDirectory` and `PermissionAwareRoleManager` moved from Permissions.Organization
-  to Permissions.Identity; the directory adapter is non-generic because the shared Identity reader
-  already resolves replacement entity types. Update imports and custom registrations.
-- Organization's projection adapter is also non-generic and consumes the shared directory.
+- Replace `IIdentityDirectory<TId>` and `IUserExistenceChecker` with the framework
+  finders above; the old contracts are removed, not aliased.
+- `IPermissionIdentityDirectory`, `PermissionIdentityUser` / `PermissionIdentityRole`,
+  `IOrganizationRoleDirectory` and their projection adapters/default are removed.
+  Custom user systems register framework finders instead.
+- `PermissionAwareRoleManager` lives in Permissions.Identity, not Permissions.Organization.
 - Keep separate AppIdentityDbContext, AppPermissionsDbContext and AppOrganizationDbContext.
-  No tables, schema, grant key formats, ordinary UserRole rows or routes changed in this work.
-  No migration, automatic seeding or key conversion is generated/applied.
+  No schema, grant keys, ordinary UserRole rows or routes changed. No migration,
+  automatic seeding or key conversion is generated/applied.

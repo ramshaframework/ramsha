@@ -6,10 +6,10 @@ Core permission runtime behavior remains unchanged. The persistence contract now
 Workspace services and scoped management policy are opt-in; grants and audit storage share one Permissions context:
 
 ```csharp
-// General permission workspace, with an application-supplied identity directory:
+// General permission workspace, with an application-supplied framework finders:
 r.AddPermissionsWorkspace();
 
-// Identity-only directory + global roles + lifecycle (no Organization dependency):
+// Identity-backed finders + global roles + lifecycle (no Organization dependency):
 r.AddIdentityPermissions();
 
 // Full Organization + Guid Identity adapter, UC/UCB, scoped roles and delegation:
@@ -24,13 +24,13 @@ In modular ERP use `DependsOn<OrganizationPermissionsModule>()` from
 separate app-owned modules and contexts. All replacement user/role classes are
 resolved from the existing prepared Identity replacement options. Guid IDs are
 required by the Organization adapter; custom/non-Identity systems can implement
-`IPermissionIdentityDirectory` with the general workspace.
+`IUserFinder<Guid>` and `IRoleFinder<Guid>` from Ramsha.Common.Domain with the general workspace.
 
 ## Ownership
 
 | Former ERP service | Framework owner |
 | --- | --- |
-| workspace DTOs, identity-directory port, audit/revision/cache/lifecycle ports | Permissions.Contracts |
+| workspace DTOs, audit/revision/cache/lifecycle ports | Permissions.Contracts |
 | `PermissionProviderNames`, `ScopedPermissionKey` | Permissions.Shared |
 | `PermissionAuditLog`, audit repository and committed-grant hook | Permissions.Domain |
 | audit mappings/context and ordered filtered database paging | Permissions.Persistence |
@@ -225,7 +225,7 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
 3. Replace `IPermissionAuditService` with `IPermissionAuditWriter` for trusted mutation-side
    recording or `IPermissionAuditQueryService` for authorized management reads. Their implementations
    have separate dependencies; the writer does not depend on a management authorizer.
-4. `IPermissionIdentityDirectory` now contains user/role lookups only. Supply role-link behavior
+4. User/role lookups use framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`. Supply role-link behavior
    through `IPermissionRoleAssignments`; Organization composition installs its adapter automatically.
    Without an adapter, scoped roles are empty and unknown shared-role membership is treated
    conservatively for self-escalation checks. A custom Identity integration must include global
@@ -257,6 +257,6 @@ new projects, discovery exclusions, legacy endpoints or forwarding wrappers were
 
 ### Identity-only integration and shared user/role reads
 
-See [Shared Identity directory](identity-directory.md) for `IIdentityDirectory<TId>`,
+See [Framework user/role finders](identity-directory.md) for `IUserFinder<TId>` / `IRoleFinder<TId>`,
 `AddIdentityPermissions()` (no Organization), projection-only adapters and transactional
 Organization-owned role-link cleanup. Do not duplicate user/role queries in each application module.

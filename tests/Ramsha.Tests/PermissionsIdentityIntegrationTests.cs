@@ -5,6 +5,7 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using Moq;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.EntityFrameworkCore;
@@ -39,7 +40,7 @@ public class PermissionsIdentityIntegrationTests
     }
 
     [Fact]
-    public async Task Shared_identity_directory_reads_projections_batches_live_lockout_exact_names_and_global_membership()
+    public async Task Framework_finders_read_projections_batches_live_lockout_exact_names_and_global_membership()
     {
         await using var database = new Database(); database.Initialize(); var services = database.Services;
         var users = services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>();
@@ -124,7 +125,7 @@ public class PermissionsIdentityIntegrationTests
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
-    public async Task Shared_directory_supports_configured_non_Guid_Identity_keys_without_the_permission_bridge(bool strings)
+    public async Task Framework_finders_support_configured_non_Guid_Identity_keys_without_the_permission_bridge(bool strings)
     {
         var builder = WebApplication.CreateBuilder();
         builder.Services.PrepareOptions<RamshaTypeReplacementOptions>(o =>
@@ -145,6 +146,61 @@ public class PermissionsIdentityIntegrationTests
             Assert.IsNotType<DefaultRoleFinder<int>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<int>>());
         }
         Assert.Null(scope.ServiceProvider.GetService<IPermissionRoleAssignments>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Explicit_application_finders_win_before_or_after_Identity_registration(bool before)
+    {
+        var users = Mock.Of<IUserFinder<Guid>>(); var roles = Mock.Of<IRoleFinder<Guid>>();
+        var builder = WebApplication.CreateBuilder();
+        if (before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
+        builder.Services.AddRamsha(r => r.AddIdentityPermissions());
+        if (!before) { builder.Services.AddSingleton(users); builder.Services.AddSingleton(roles); }
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.Same(users, scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
+        Assert.Same(roles, scope.ServiceProvider.GetRequiredService<IRoleFinder<Guid>>());
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Identity_finders_override_only_defaults_regardless_of_framework_registration_order(bool frameworkFirst)
+    {
+        var builder = WebApplication.CreateBuilder();
+        if (frameworkFirst)
+        {
+            builder.Services.AddCommonDomainServices();
+            builder.Services.AddTransient<IUserFinder<Guid>, DefaultUserFinder<Guid>>();
+            builder.Services.AddTransient<IRoleFinder<Guid>, DefaultRoleFinder<Guid>>();
+        }
+        builder.Services.AddRamsha(r => r.AddIdentity());
+        if (!frameworkFirst) builder.Services.AddCommonDomainServices();
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        Assert.IsNotType<DefaultUserFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IUserFinder<Guid>>());
+        Assert.IsNotType<DefaultRoleFinder<Guid>>(scope.ServiceProvider.GetRequiredService<IRoleFinder<Guid>>());
+    }
+
+    [Fact]
+    public async Task Framework_finders_fail_closed_without_Identity_and_honor_cancellation()
+    {
+        var services = new ServiceCollection(); services.AddCommonDomainServices();
+        await using var provider = services.BuildServiceProvider();
+        var users = provider.GetRequiredService<IUserFinder<Guid>>();
+        var roles = provider.GetRequiredService<IRoleFinder<Guid>>();
+        Assert.Null(await users.FindAsync(Guid.NewGuid()));
+        Assert.False(await users.ExistsAsync(Guid.NewGuid()));
+        Assert.False(await users.HasRoleAsync(Guid.NewGuid(), Guid.NewGuid()));
+        Assert.Empty(await users.SearchAsync(null, 200));
+        Assert.Empty(await users.FindByIdsAsync(new[] { Guid.NewGuid() }));
+        Assert.Null(await roles.FindAsync(Guid.NewGuid()));
+        Assert.Null(await roles.FindByNameAsync("Admin"));
+        Assert.Empty(await roles.SearchAsync(null, 200));
+        Assert.Empty(await roles.FindByIdsAsync(new[] { Guid.NewGuid() }));
+        using var cancelled = new CancellationTokenSource(); cancelled.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => users.ExistsAsync(Guid.NewGuid(), cancelled.Token));
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => roles.FindByIdsAsync(Array.Empty<Guid>(), cancelled.Token));
     }
 
     public sealed class StringUser : RamshaIdentityUser<string> { }

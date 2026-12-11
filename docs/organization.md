@@ -65,10 +65,10 @@ when introducing new model types there. Custom table/schema mapping goes after
 The reusable contracts in `Ramsha.Common.Domain` are available without the module:
 `ICurrentOrganization`, `ICompanyOwned`, `IBranchOwned`,
 `IOrganizationScopeAccessValidator`, `IPermissionRevisionInvalidator`,
-`IGlobalOrganizationAccessSeeder`, and `IUserExistenceChecker`. Default validation
+`IGlobalOrganizationAccessSeeder`, and `IUserFinder<Guid>`. Default validation
 and user lookup deny access; default invalidation and seeding do nothing. Replace
 these services with application implementations when needed. Non-Identity apps
-must provide `IUserExistenceChecker` before granting memberships.
+must provide `IUserFinder<Guid>` before granting memberships.
 
 ## Scoped business data
 
@@ -248,16 +248,16 @@ adapters in Identity.
 ### Module responsibility boundaries
 
 - Identity owns users, global roles/UserRole and Identity policy execution. It does not reference Organization or Permissions.
-- Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses `IOrganizationRoleDirectory`, not Identity managers; its namespace now matches that application layer.
+- Organization owns memberships, scoped assignment entities **and the assignment use case** (`OrganizationRoleAssignmentService`, now implemented in Organization.Application). The service uses framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`, not Identity managers; its namespace now matches that application layer.
 - `IOrganizationRoleAssignmentReader` / `OrganizationRoleAssignmentReader` is the single Organization-owned query for active, unexpired role links and company-wide/exact-branch scope matching. It does not confer access: callers still validate active users and membership before querying.
-- Organization.Identity supplies the Identity directory, enables the assignment service/controller and replaces runtime R keys. Loading Organization alone still does not activate scoped Identity roles or their API.
-- Permissions owns grants and management/audit behavior. Permissions.Identity owns Identity directory projection and permission role lifecycle maintenance without Organization. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
+- Organization.Identity enables Identity-backed framework finders, enables the assignment service/controller and replaces runtime R keys. Loading Organization alone still does not activate scoped Identity roles or their API.
+- Permissions owns grants and management/audit behavior. Permissions.Identity enables Identity-backed framework finders and owns permission role lifecycle maintenance without Organization. Permissions.Organization adds UC/UCB resolvers and scoped delegation policy. The resolvers live in the Permissions.Organization namespace and assembly, not the base Permissions.Application assembly.
 - Organization's management adapter consumes `IScopedRoleAssignmentAuthorizer`, not the concrete workspace authorizer. Neither base module depends on the optional adapter.
-- The base Permissions module no longer registers workspace evaluation caches or its identity directory default merely to satisfy type discovery. Only workspace activation registers them; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.
+- The base Permissions module no longer registers workspace evaluation caches merely to satisfy type discovery. Framework finder defaults are neutral and fail closed; only workspace activation registers its caches; discovered optional resolvers remain inert without activation. No discovery exclusions or special attributes are used.
 
 Public routes, DTOs, grant keys and database mappings are unchanged. There are no migrations, UserRole conversions or new projects in this refactoring.
 
 
-Organization.Identity now projects the shared `IIdentityDirectory<Guid>` rather than performing
-separate user/role queries. Its role-link deletion handler is an Identity lifecycle subscriber,
-not a dependency of Permissions' role manager. See [shared Identity directory](identity-directory.md).
+Organization directly consumes framework `IUserFinder<Guid>` / `IRoleFinder<Guid>`;
+Identity supplies their query implementations without a module-local directory adapter. Its role-link deletion handler is an Identity lifecycle subscriber,
+not a dependency of Permissions' role manager. See [framework user/role finders](identity-directory.md).

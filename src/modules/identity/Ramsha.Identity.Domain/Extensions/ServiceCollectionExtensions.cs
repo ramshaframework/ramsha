@@ -24,7 +24,11 @@ public static class ServiceCollectionExtensions
         var userFinder = typeof(IdentityUserFinder<,,,,,>).MakeGenericType(entitiesTypes.UserType, keyType,
             entitiesTypes.UserRoleType, entitiesTypes.UserClaimType, entitiesTypes.UserLoginType, entitiesTypes.UserTokenType);
         var roleFinder = typeof(IdentityRoleFinder<,>).MakeGenericType(entitiesTypes.RoleType, keyType);
-        // Closed registrations beat framework defaults; explicit consumer implementations (closed or open) remain authoritative.
+        // Replace only framework fallbacks; retain explicit consumer providers.
+        foreach (var fallback in services.Where(d =>
+            (d.ServiceType == typeof(IUserFinder<>).MakeGenericType(keyType) && d.ImplementationType == typeof(DefaultUserFinder<>).MakeGenericType(keyType)) ||
+            (d.ServiceType == typeof(IRoleFinder<>).MakeGenericType(keyType) && d.ImplementationType == typeof(DefaultRoleFinder<>).MakeGenericType(keyType))).ToArray())
+            services.Remove(fallback);
         if (!services.Any(d => d.ServiceType == typeof(IUserFinder<>) && d.ImplementationType != typeof(DefaultUserFinder<>)))
             services.TryAddScoped(typeof(IUserFinder<>).MakeGenericType(keyType), userFinder);
         if (!services.Any(d => d.ServiceType == typeof(IRoleFinder<>) && d.ImplementationType != typeof(DefaultRoleFinder<>)))
