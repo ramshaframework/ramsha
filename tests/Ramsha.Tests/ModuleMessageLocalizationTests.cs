@@ -144,7 +144,7 @@ public sealed class ModuleMessageLocalizationTests
         {
             CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(culture);
             var ar = culture.StartsWith("ar");
-            var input = new Ramsha.Identity.Contracts.ChangePasswordRequest();
+            var input = new Ramsha.Identity.Contracts.ChangeIdentityUserPasswordRequest();
             var context = new System.ComponentModel.DataAnnotations.ValidationContext(input, app.Services, null);
             var failures = new List<System.ComponentModel.DataAnnotations.ValidationResult>();
             Assert.False(System.ComponentModel.DataAnnotations.Validator.TryValidateObject(input, context, failures, true));

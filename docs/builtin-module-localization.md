@@ -36,11 +36,11 @@ Namespaces are the corresponding `Ramsha.<Module>.Shared`. Resource names includ
   resources do **not** require Translations persistence. Shared modules depend explicitly on LocalizationModule. Contracts depend on their own
   Shared module; integration still has no Application dependency.
 - The module does not change the host's global `RamshaErrorLocalizationOptions.ResourceType`.
-  Applications can use a typed `IStringLocalizer<TheirResource>` or select an application
-  error resource that extends the relevant module resources. Existing explicit error
-  messages remain explicit: adding a catalog does not translate arbitrary English
-  strings or rewrite every error-producing service. The existing Code-only/blank-Message
-  localization rules are unchanged.
+  Built-in error-producing services attach their owning server resource and message key
+  as metadata; the response boundary translates only blank messages. The configured host
+  error resource is searched first, then the owning module resource. Existing explicit
+  messages remain unchanged. Machine-readable Code and HTTP status are not replaced by
+  the localization key.
 
 The ERP PDF contains application-specific dashboard/HR/department vocabulary and older
 permission behavior. Those are not copied into framework resources. Framework R/RC/RCB
@@ -155,3 +155,50 @@ Shared project; the other four already existed. Update consumer `using` directiv
 prefix changes to `Ramsha.<Module>.Shared.Resources.…`; the logical resource names and
 JSON keys remain unchanged by this layer correction, so no translation data rename or
 migration is needed for this move. Contracts activation continues to work transitively.
+
+## Actual domain/application error localization
+
+Domain managers, application services, authorization checks and entity business invariants
+in the five modules use `WithLocalizedMessage<Ramsha…Resource>(…MessageKeys.…, args)`.
+Results retain a blank Message and culture-independent arguments until MVC/the global
+exception handler writes the response. Organization middleware and the Settings exception
+filter use the same `LocalizeForResponse` boundary. No translation-store reads are added
+inside domain transactions.
+
+```csharp
+return RamshaResults.Invalid("Orders:Duplicate")
+    .WithLocalizedMessage<AppOrdersResource>("Orders:DuplicateMessage", orderNumber);
+```
+
+`LocalizationKey`, `LocalizationResourceType` and `LocalizationArguments` are server-only,
+JSON-ignored metadata. They survive generic result/error and exception conversions. A
+consumer can override a message through its configured host resource; otherwise the owning
+module supplies its English/Arabic template. Plain Code-only errors retain the existing
+localization behavior. Technical configuration failures and log messages remain diagnostics,
+not translated business messages. Entity business-invariant failures use `RamshaErrorException`
+with Invalid/Forbidden status rather than surfacing raw ArgumentException/InvalidOperationException
+as a server error.
+
+Identity installs `RamshaIdentityErrorDescriber` in place of ASP.NET's default only (an
+explicit consumer describer is preserved). Native validation codes such as
+`PasswordTooShort` remain unchanged; field errors carry the owning resource, template key
+and arguments until rendering. Store failures no longer expose raw database exception
+messages. Consumer-provided explicit Identity descriptions remain explicit.
+
+Request annotations use the reusable `LocalizedRequired<TResource>`,
+`LocalizedEmailAddress<TResource>`, `LocalizedStringLength<TResource>`,
+`LocalizedMinLength<TResource>` and `LocalizedMaxLength<TResource>` attributes. They retain
+the built-in validation rules and field names and use the module server resource through
+request services. Framework settings parse/option validation uses `Settings:*` keys in
+`RamshaResource`; it does not depend on SettingsManagement. Invalid JSON is not embedded
+in errors, and encrypted option values remain redacted.
+
+## Permission definition ownership
+
+`PermissionWorkspaceDefinitionProvider` and its registration belong to
+`Ramsha.Permissions.Contracts`. `PermissionManagementPermissions` (including GroupName)
+belongs to `Ramsha.Permissions.Shared`. `PermissionManagementOptions` retains the configurable
+root and derives child names from it; defaults come from the Shared constants. Contracts-only
+activation registers definitions once without activating Permissions.Application or persistence.
+Organization follows the same split: `OrganizationPermissionDefinitionProvider` in Contracts,
+`OrganizationPermissions` constants in Shared. Resources and catalogs always remain in Shared.

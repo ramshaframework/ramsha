@@ -386,3 +386,14 @@ Permissions module آخر. لا تعدّل جداول framework ولا تولّ�
 كيفية الحفاظ على R/RoleName والمنح القديمة، منطق الشركة فقط مقابل الفرع، أمان تفويض الإدارة، وسياسة
 الكاش والتحديث والسحب. ميّز بوضوح بين ما كان موجوداً وما عدلته، وأي حدود متبقية دون ادعاءات أداء
 أو real-time أو تزامن غير منفذة.
+
+### Built-in definition/message ownership
+
+Import `Ramsha.Permissions.Shared` for `PermissionManagementPermissions` and
+`Ramsha.Organization.Shared` for `OrganizationPermissions`. Definition providers belong to
+the corresponding Contracts modules; no Application reference is required for definitions.
+Shared owns the resource pairs, permission-name constants and bilingual message catalogs.
+Domain/application errors carry owning-resource metadata and are translated at response
+rendering, preserving machine codes and statuses. See
+[built-in module localization](builtin-module-localization.md#actual-domainapplication-error-localization)
+for host overrides, request validation and Identity field errors.

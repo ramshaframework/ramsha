@@ -1,3 +1,4 @@
+using Ramsha.AspNetCore;
 using Ramsha.Permissions.Shared;
 using Ramsha.Permissions.Contracts;
 using Microsoft.Extensions.DependencyInjection;
@@ -44,7 +45,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         var (headerCompanyId, headerBranchId, invalidHeader) = ReadScopeHeaders();
         if (invalidHeader)
-            return BadRequest(new { error = HttpContext.RequestServices?.GetService<IRamshaErrorLocalizer>()?.Localize(RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader)).Message ?? "Invalid" });
+            return BadRequest(new { error = RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader).LocalizeForResponse(HttpContext).Message });
         var result = await effectivePermissionsService.GetForCurrentUserAsync(
             NormalizeScope(request, headerCompanyId, headerBranchId),
             cancellationToken);
@@ -59,7 +60,7 @@ public sealed class PermissionWorkspaceController(IServiceProvider services) : R
         Response.Headers.CacheControl = "no-store, no-cache";
         var (headerCompanyId, headerBranchId, invalidHeader) = ReadScopeHeaders();
         if (invalidHeader)
-            return BadRequest(new { error = HttpContext.RequestServices?.GetService<IRamshaErrorLocalizer>()?.Localize(RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader)).Message ?? "Invalid" });
+            return BadRequest(new { error = RamshaResults.Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationScopeHeader).LocalizeForResponse(HttpContext).Message });
         var request = companyId.HasValue || branchId.HasValue
             ? new EffectivePermissionsRequest { CompanyId = companyId, BranchId = branchId }
             : null;
