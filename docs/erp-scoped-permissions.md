@@ -142,6 +142,58 @@ AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissi
 النطاقية، نفذ ترحيلًا مراجعًا في التطبيق كما في scoped-role-access.md. لا تنقل أو تنسخ المنح تلقائيًا،
 ولا تولد أو تطبق migration غير مطلوبة. أبقِ منح U وR العامة الحالية بلا تغيير صامت.
 
+### 4.1 حدود المشاريع والمسؤوليات المتفق عليها
+
+- في ERP اجعل وحدتي التنظيم المملوكتين للتطبيق Organization وOrganization.Contracts؛ لا تنشئ
+  OrganizationRoles أو وحدة Permissions Application ثانية أو integration project موازيًا.
+  ضع Department وسلوك الأقسام الخاص بالـERP في وحدته، مع الاستفادة من Organization للنطاق المشترك.
+- Permissions.Organization في الفريمورك يعتمد على Permissions.Contracts وOrganization.Contracts
+  فقط، وليس Application. الـhost وموديولات التطبيق المالكة تختار Application/Persistence/API صراحة.
+  يوجد PermissionsApplicationModule واحد؛ لا تعالج نقص التسجيل بإضافة اعتماد Application للتكامل.
+- IScopedRoleAssignmentReader عقد محايد في Ramsha.Common.Domain؛ Organization يوفر التنفيذ المباشر.
+  لا تنشئ عقدًا آخر أو adapter في ERP، ولا تنقله إلى Core.
+- IScopedRoleAssignmentAuthorizer في Permissions.Contracts لتفويض الكتابة فقط؛ قراءات actor/capabilities/scope
+  عبر IPermissionWorkspaceAccess. لا تعِد DTOs مكررة أو read methods محذوفة إلى authorizer.
+- AppOrganizationDbContext وAppIdentityDbContext وAppDbContext تبقى مستقلة؛ لا تجمعها لحل المعاملات
+  أو مشاكل EF. التطبيق يملك migrations؛ لا تولد/تطبق migrations تلقائية ولا تكرر migration موجودة.
+
+### 4.2 حذف الدور: معاملة فعلية واحدة، لا مجرد UoW مشتركة
+
+تغيّر الفريمورك بحيث يستدعي Identity role manager واجهة IUnitOfWork.RequireAtomicTransaction عند
+وجود deletion handlers. بذلك لا يُقبل حذف Identity role وتنظيف RoleCompanyAssignment وRoleBranchAssignment
+بالتزامين مستقلين قد ينجح أحدهما ويفشل الآخر. لا تعِد تنفيذ التنظيف في ERP.
+
+المطلوب منك في إعداد ERP:
+- أبقِ DbContexts منفصلة، لكن اجعل Identity وOrganization للعملية في قاعدة علائقية واحدة واتصال
+  DbConnection فعلي واحد ومعاملة DbTransaction فعلية واحدة. تشابه connection strings وحده غير كافٍ.
+- راجع إعدادات provider وRamshaDbContextOptionsFactory؛ مسار Ramsha القياسي يمرر ExistingConnection
+  إلى سياق لاحق عند الاشتراك في transaction API نفسها. استخدم إعداد provider الذي يحترمه؛ لا تنشئ
+  اتصالًا جديدًا دائمًا داخل custom options factory، وراجع اتساق connection strings الفعلية للسياقين.
+- الحارس يفحص السياقات المسجلة والقادمة وقبل save/commit. قواعد بيانات أو اتصالات أو معاملات
+  مستقلة للعملية غير مدعومة وستُرفض؛ هذه ليست distributed transaction ولا two-phase commit.
+  إذا كان ERP يستخدم قواعد مستقلة فاذكر العائق بوضوح، ولا تتحايل بتعطيل الحارس أو حذف الدور أولًا.
+- إن وُجدت UoW transactional خارجية فالعملية تنضم إليها؛ نجاح child Complete ليس commit.
+  callbacks لا تعمل إلا بعد نجاح commit الأب، ولا تعمل عند rollback أو فشل الالتزام.
+- تنظيف assignment لا يعني تنظيف منح R/RC/RCB: قرار إبقاء المنح وعدم إعادة منحها أو ترحيلها
+  تلقائيًا عند rename/delete ما زال قائمًا. راجع التعامل الإداري مع الأسماء المعاد استخدامها.
+
+### 4.3 تغيّر الوصول: إبطال كاش الطلب بعد commit
+
+أضاف الفريمورك IOrganizationChangeHandler محايدًا في Common.Domain. خدمات Organization ومسار
+GlobalOrganizationAccessSeeder يستدعيانه بعد commit الفعلي؛ التنفيذ المسجّل من Permissions.Organization
+يمسح IPermissionEvaluationCacheInvalidator وIPermissionBatchPreloader في DI scope المستدعي.
+يشمل ذلك تغيير وصول الشركة، اختيار الفروع/AllBranches، الوصول العام، وتغييرات الكيانات التنظيمية
+والإسنادات المارة بخدمات Organization. Organization لا يعتمد على Permissions لتنفيذ ذلك.
+
+- استخدم خدمات Organization العامة بدل الكتابة المباشرة في جداول الوصول من ERP؛ الكتابة المباشرة
+  وSQL الخارجية لا تشغّل هذا المسار تلقائيًا. ابحث عن مسارات ERP القديمة وانقلها إلى الخدمات.
+- بعد نجاح commit، فحص لاحق في نفس DI scope يعيد قراءة الوصول بدل استخدام Allow مخزّن قبل السحب.
+  لا تضف Clear عشوائيًا قبل commit ولا تبطل الكاش عند rollback؛ child Complete وحده لا يكفي.
+- هذا ضمان لكاش الفريمورك scoped، وليس broadcast للجلسات الأخرى ولا إبطالًا تلقائيًا لكاش ERP
+  أو frontend. نفّذ تحديث snapshot/navigation بعد نجاح الحفظ حسب القسم 8، ولا تعتبر الواجهة مصدر تفويض.
+- لا تسجّل خدمات تقييم الصلاحيات أو هذا handler كـsingleton، ولا تحل الكاش من scope جديد داخل
+  callback: المطلوب إبطال كاش المستدعي نفسه. للمهام الخلفية أنشئ DI scope طبيعيًا.
+
 ## 5. صفحة مستقلة من الـnavigation مع الحفاظ على الإجراءات الحالية
 
 أنشئ وجهة واحدة لإدارة الصلاحيات ضمن قسم الإدارة/الأمان في الـnav وفق تنظيم التطبيق. لا تترك

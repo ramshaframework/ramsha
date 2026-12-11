@@ -293,3 +293,25 @@ explicit application readers remain authoritative. The former duplicate module-o
 reader contracts and the permission integration forwarding adapter are removed, not aliased.
 There is no new project or database change. Global role membership still uses
 `IUserFinder<Guid>.HasRoleAsync`; the scoped reader never grants company/branch access.
+
+## Atomic role cleanup and same-scope permission freshness
+
+With `OrganizationIdentityModule`, Identity role deletion and cleanup of both assignment
+repositories require a transactional UoW with one **physical** relational transaction.
+Separate Identity/Organization context types are supported; merging contexts is neither
+required nor recommended. Configure the same database and actual `DbConnection`, respecting
+Ramsha's `ExistingConnection` in provider options so the contexts share `DbTransaction`.
+Identical connection-string text alone does not establish this. Independent databases,
+connections, transactions, or unsupported transaction APIs are rejected by the opt-in
+`IUnitOfWork.RequireAtomicTransaction()` guard, including later enlistments. This is not
+distributed transaction support. Ordinary UoWs retain their existing behavior.
+
+Organization mutations and the explicit global-access seeder notify the optional neutral
+`IOrganizationChangeHandler` (Common.Domain) only after successful commit. With
+`AddOrganizationPermissions()`, its scoped handler clears permission evaluation and batch
+preload state in the **caller's DI scope**, before revision invalidation. Thus a check after
+committed access revocation cannot reuse an earlier scope-access decision in that scope.
+A joined child UoW defers notification until its parent commits; rollback/failed commit do
+not notify. Organization itself has no Permissions dependency. Direct repository/SQL writes
+bypass these service callbacks; custom writers must explicitly arrange equivalent postcommit
+notification. This does not invalidate arbitrary application caches or other sessions.
