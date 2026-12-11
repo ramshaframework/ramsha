@@ -1,3 +1,4 @@
+using Ramsha.Organization.Identity;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Data.Sqlite;
@@ -19,6 +20,29 @@ namespace Ramsha.Tests;
 
 public class PermissionRoleLifecycleTests
 {
+    [Fact]
+    public async Task Organization_cleans_role_links_without_loading_Permissions_Identity()
+    {
+        await using var database = new Database(permissions: false); database.Initialize(); var services = database.Services;
+        var roles = services.GetRequiredService<RoleManager<RamshaIdentityRole>>(); var role = new RamshaIdentityRole(Guid.NewGuid(), "PlainOrganization");
+        Assert.True((await roles.CreateAsync(role)).Succeeded);
+        var company = new Company("ORG", "Org");
+        await services.GetRequiredService<IRepository<Company>>().AddAsync(company);
+        await database.Work.Current!.SaveChangesAsync();
+        await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().AddAsync(new(Guid.NewGuid(), role.Id, company.Id));
+        await database.Work.Current!.SaveChangesAsync();
+        using (var parent = database.Work.Begin(new UnitOfWorkOptions { IsTransactional = true }, requiresNew: true))
+        {
+            var tracked = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(tracked);
+            Assert.True((await roles.DeleteAsync(tracked)).Succeeded); await parent.RollbackAsync();
+        }
+        Assert.NotNull(await services.GetRequiredService<Ramsha.Identity.Contracts.IIdentityDirectory<Guid>>().FindRoleByIdAsync(role.Id));
+        Assert.Single(await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().ReadOnlyListAsync());
+        var loaded = await roles.FindByIdAsync(role.Id.ToString()); Assert.NotNull(loaded);
+        Assert.True((await roles.DeleteAsync(loaded)).Succeeded);
+        Assert.Empty(await services.GetRequiredService<IRepository<OrganizationRoleAssignment>>().ReadOnlyListAsync());
+    }
+
     [Fact]
     public async Task Default_identity_manager_renames_exact_R_keys_and_removes_grants_and_assignments_on_delete()
     {
@@ -108,10 +132,10 @@ public class PermissionRoleLifecycleTests
         private readonly SqliteConnection connection=new("Data Source=:memory:"); private IUnitOfWork? unit;
         public IServiceProvider Services=>scope.ServiceProvider;
         public IUnitOfWorkManager Work=>Services.GetRequiredService<IUnitOfWorkManager>();
-        public Database()
+        public Database(bool permissions = true)
         {
             var builder=WebApplication.CreateBuilder(); builder.Configuration["ConnectionStrings:Permissions"]="Data Source=:memory:";
-            builder.Services.AddRamsha(r=>r.AddIdentity().AddOrganizationPermissions());
+            builder.Services.AddRamsha(r => { r.AddIdentity(); if (permissions) r.AddOrganizationPermissions(); else r.AddOrganizationIdentity(); });
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<Context>().UseSqlite(connection).Options);
             builder.Services.AddRamshaDbContext<Context>(o=>o
                 .ReplaceDbContext<IPermissionsDbContext>().ReplaceDbContext<IOrganizationDbContext>()

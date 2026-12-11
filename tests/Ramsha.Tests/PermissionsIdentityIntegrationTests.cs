@@ -119,6 +119,29 @@ public class PermissionsIdentityIntegrationTests
         Assert.Equal(count, await services.GetRequiredService<IPermissionAuditRepository>().CountAsync());
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Shared_directory_supports_configured_non_Guid_Identity_keys_without_the_permission_bridge(bool strings)
+    {
+        var builder = WebApplication.CreateBuilder();
+        builder.Services.PrepareOptions<RamshaTypeReplacementOptions>(o =>
+        {
+            if (strings) o.ReplaceIdentityEntities<StringUser, StringRole, string>();
+            else o.ReplaceIdentityEntities<IntUser, IntRole, int>();
+        });
+        builder.Services.AddRamsha(r => r.AddIdentity());
+        await using var app = builder.Build(); using var scope = app.Services.CreateScope();
+        if (strings) Assert.NotNull(scope.ServiceProvider.GetRequiredService<IIdentityDirectory<string>>());
+        else Assert.NotNull(scope.ServiceProvider.GetRequiredService<IIdentityDirectory<int>>());
+        Assert.Null(scope.ServiceProvider.GetService<IPermissionIdentityDirectory>());
+    }
+
+    public sealed class StringUser : RamshaIdentityUser<string> { }
+    public sealed class StringRole : RamshaIdentityRole<string> { }
+    public sealed class IntUser : RamshaIdentityUser<int> { }
+    public sealed class IntRole : RamshaIdentityRole<int> { }
+
     public sealed class FailingDeletion : IIdentityRoleDeletionHandler<Guid>
     {
         public Task OnDeletingAsync(Guid roleId, CancellationToken cancellationToken = default) => throw new InvalidOperationException("cleanup failed");
