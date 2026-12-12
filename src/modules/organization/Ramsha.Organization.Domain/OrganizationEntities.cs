@@ -12,6 +12,13 @@ public class Company : AggregateRoot<Guid>
     public string DisplayName { get; private set; } = "";
     public bool IsActive { get; private set; } = true;
     public Guid? GroupId { get; private set; }
+    public void Update(string code, string displayName)
+    {
+        var cleanCode = OrganizationText.Code(code);
+        var cleanName = OrganizationText.Name(displayName);
+        Code = cleanCode; DisplayName = cleanName;
+    }
+    public void RemoveGroup() => GroupId = null;
     public void AssignGroup(Guid id) => GroupId = id != Guid.Empty ? id : throw new RamshaErrorException(RamshaResultStatus.Invalid).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.GroupIdIsRequired);
     public void SetActive(bool active) => IsActive = active;
 }
@@ -22,6 +29,13 @@ public class CompanyGroup : Entity<Guid>
     public string Code { get; private set; } = "";
     public string DisplayName { get; private set; } = "";
     public bool IsActive { get; private set; } = true;
+    public void Update(string code, string displayName)
+    {
+        var cleanCode = OrganizationText.Code(code);
+        var cleanName = OrganizationText.Name(displayName);
+        Code = cleanCode; DisplayName = cleanName;
+    }
+    public void SetActive(bool active) => IsActive = active;
 }
 public class Branch : AggregateRoot<Guid>
 {
@@ -37,6 +51,16 @@ public class Branch : AggregateRoot<Guid>
     public BranchType Type { get; private set; }
     public bool IsMain { get; private set; }
     public bool IsActive { get; private set; } = true;
+    public void Update(string code, string displayName, BranchType type)
+    {
+        var cleanCode = OrganizationText.Code(code);
+        var cleanName = OrganizationText.Name(displayName);
+        if (!Enum.IsDefined(type))
+            throw new RamshaErrorException(RamshaResultStatus.Invalid).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidBranch);
+        if (IsMain && type != Type)
+            throw new RamshaErrorException(RamshaResultStatus.Conflict).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.SelectAnotherMainBranchBeforeChangingThisOne);
+        Code = cleanCode; DisplayName = cleanName; Type = type;
+    }
     public void SetMain(bool value) => IsMain = value;
     public void SetActive(bool value) => IsActive = value;
 }

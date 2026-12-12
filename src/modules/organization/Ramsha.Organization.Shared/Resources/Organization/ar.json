@@ -44,5 +44,10 @@
   "Organization:Messages:InvalidBranchMembership": "عضوية الفرع غير صالحة.",
   "Organization:Messages:CodeMustContain1To50Characters": "يجب أن يحتوي الرمز على عدد أحرف بين 1 و50.",
   "Organization:Messages:DisplayNameMustContain1To250Characters": "يجب أن يحتوي الاسم المعروض على عدد أحرف بين 1 و250.",
-  "Organization:Messages:InvalidRoleAssignment": "إسناد الدور غير صالح."
+  "Organization:Messages:InvalidRoleAssignment": "إسناد الدور غير صالح.",
+  "Organization:Messages:SelectAnotherMainBranchBeforeChangingThisOne": "عيّن فرعًا رئيسيًا آخر من النوع نفسه قبل تعطيل هذا الفرع أو تغيير نوعه.",
+  "Organization:Messages:InvalidMembershipQuery": "استعلام العضوية غير صالح. استخدم حجم صفحة من 1 إلى 100 ومعرّفات صالحة.",
+  "Organization:Messages:ExistingRoleRequiresExplicitUpdate": "يوجد تعيين دور معطّل أو منتهي. عدّله صراحةً بدل إضافته مجددًا.",
+  "Organization:Messages:AccessPreviewIsRequired": "عاين تغيير الوصول قبل الحفظ.",
+  "Organization:Messages:MembershipAccessHasChanged": "تغيّر وصول العضو. أعد التحميل ومعاينة التغيير."
 }

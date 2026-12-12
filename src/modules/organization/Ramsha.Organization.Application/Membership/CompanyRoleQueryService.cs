@@ -1,0 +1,26 @@
+using Ramsha.Common.Domain;
+using Ramsha.Organization.Contracts;
+using Ramsha.Organization.Shared;
+
+namespace Ramsha.Organization.Application;
+
+public class CompanyRoleQueryService(IRoleFinder<Guid> roles, ICompanyMembershipQueryService members,
+    IOrganizationScopeAccessValidator access, IOrganizationManagementAuthorizer authorizer) : ICompanyRoleQueryService
+{
+    public virtual async Task<IReadOnlyList<RoleInfo<Guid>>> SearchRolesAsync(Guid companyId, string? search = null,
+        int take = 25, CancellationToken cancellationToken = default)
+    {
+        await authorizer.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, companyId, cancellationToken: cancellationToken);
+        if (take is < 1 or > 100 || search?.Length > 250)
+            throw new RamshaErrorException(RamshaResultStatus.Invalid)
+                .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidMembershipQuery);
+        if (await access.GetCompanyAsync(companyId, cancellationToken) is null)
+            throw new RamshaErrorException(RamshaResultStatus.NotFound)
+                .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.CompanyWasNotFound);
+        return await roles.SearchAsync(search?.Trim(), take, cancellationToken);
+    }
+
+    public virtual Task<CompanyMemberPageDto> GetMembersAsync(Guid companyId, Guid roleId, Guid? branchId = null,
+        int pageNumber = 1, int pageSize = 25, CancellationToken cancellationToken = default)
+        => members.GetMembersAsync(companyId, new(pageNumber, pageSize, RoleId: roleId, BranchId: branchId, IncludeUsersWithoutMembership: true), cancellationToken);
+}

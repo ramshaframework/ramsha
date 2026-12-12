@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.EntityFrameworkCore;
 using Ramsha.Organization.Domain;
 namespace Ramsha.Organization.Persistence;
@@ -8,6 +9,7 @@ public class OrganizationPersistenceModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.AddOrganizationDataIsolation();
+        context.Services.TryAddTransient<ICompanyMembershipReader, CompanyMembershipReader>();
         // Bind built-in repositories to the replaceable contract, not the concrete
         // default context. AppOrganizationDbContext can then own this entire model.
         context.Services.AddRamshaDbContext<IOrganizationDbContext, OrganizationDbContext>(

@@ -39,38 +39,14 @@ public class InMemoryPermissionDefinitionStore : IPermissionDefinitionStore
         foreach (var provider in providers)
             provider?.Define(context);
 
+        context.ApplyConfigurations();
         return context.Groups;
     }
 
 
     private Dictionary<string, PermissionDefinition> CreatePermission()
     {
-        var permissions = new Dictionary<string, PermissionDefinition>();
-        foreach (var group in GroupDefinitions.Values)
-        {
-            foreach (var permission in group.Permissions)
-            {
-                AddPermissionRecurve(permission, permissions);
-            }
-        }
-
-        return permissions;
-    }
-
-    private void AddPermissionRecurve(PermissionDefinition permission, Dictionary<string, PermissionDefinition> permissions)
-    {
-        var name = permission.Name;
-        if (permissions.ContainsKey(name))
-        {
-            throw new Exception("duplicate permission");
-        }
-
-        permissions[name] = permission;
-
-        foreach (var child in permission.Children)
-        {
-            AddPermissionRecurve(child, permissions);
-        }
+        return PermissionDefinitionContext.BuildPermissionIndex(GroupDefinitions.Values);
     }
 
     public Task<PermissionGroupDefinition?> GetGroupAsync(string groupName)

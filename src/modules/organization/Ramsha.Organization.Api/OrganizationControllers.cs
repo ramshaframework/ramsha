@@ -25,6 +25,21 @@ public class CompaniesController(IOrganizationService service) : RamshaApiContro
     [HttpDelete("{companyId:guid}/branches/{branchId:guid}")] public Task DeleteBranch(Guid companyId, Guid branchId, CancellationToken ct) => service.DeleteBranchAsync(companyId, branchId, ct);
     [Authorize(Policy = OrganizationPermissions.Companies.AssignGroup)]
     [HttpPut("{companyId:guid}/group")] public Task AssignGroup(Guid companyId, Guid groupId, CancellationToken ct) => service.AssignGroupAsync(companyId, groupId, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.Update)]
+    [HttpPut("{id:guid}")] public Task<CompanyDto> Update(Guid id, UpdateCompanyInput input, CancellationToken ct) => service.UpdateCompanyAsync(id, input, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.SetActive)]
+    [HttpPut("{id:guid}/status")] public Task<CompanyDto> SetActive(Guid id, SetOrganizationActiveInput input, CancellationToken ct) => service.SetCompanyActiveAsync(id, input.IsActive, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.AssignGroup)]
+    [HttpDelete("{companyId:guid}/group")] public Task RemoveGroup(Guid companyId, CancellationToken ct) => service.RemoveGroupAsync(companyId, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.Default)]
+    [HttpGet("{companyId:guid}/branches")] public Task<IReadOnlyList<BranchDto>> GetBranches(Guid companyId, CancellationToken ct) => service.GetBranchesAsync(companyId, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.Default)]
+    [HttpGet("{companyId:guid}/branches/{branchId:guid}")] public Task<BranchDto> GetBranch(Guid companyId, Guid branchId, CancellationToken ct) => service.GetBranchAsync(companyId, branchId, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.UpdateBranch)]
+    [HttpPut("{companyId:guid}/branches/{branchId:guid}")] public Task<BranchDto> UpdateBranch(Guid companyId, Guid branchId, UpdateBranchInput input, CancellationToken ct) => service.UpdateBranchAsync(companyId, branchId, input, ct);
+    [Authorize(Policy = OrganizationPermissions.Companies.SetBranchActive)]
+    [HttpPut("{companyId:guid}/branches/{branchId:guid}/status")] public Task<BranchDto> SetBranchActive(Guid companyId, Guid branchId, SetOrganizationActiveInput input, CancellationToken ct) => service.SetBranchActiveAsync(companyId, branchId, input.IsActive, ct);
+
 }
 [Authorize]
 [Route("/api/organization/companyGroups")]
@@ -37,6 +52,12 @@ public class CompanyGroupsController(IOrganizationService service) : RamshaApiCo
     [HttpPost] public Task<CompanyGroupDto> Create(CreateCompanyGroupInput input, CancellationToken ct) => service.CreateGroupAsync(input, ct);
     [Authorize(Policy = OrganizationPermissions.CompanyGroups.Delete)]
     [HttpDelete("{id:guid}")] public Task Delete(Guid id, CancellationToken ct) => service.DeleteGroupAsync(id, ct);
+    [Authorize(Policy = OrganizationPermissions.CompanyGroups.Default)]
+    [HttpGet("{id:guid}")] public Task<CompanyGroupDto> Get(Guid id, CancellationToken ct) => service.GetGroupAsync(id, ct);
+    [Authorize(Policy = OrganizationPermissions.CompanyGroups.Update)]
+    [HttpPut("{id:guid}")] public Task<CompanyGroupDto> Update(Guid id, UpdateCompanyGroupInput input, CancellationToken ct) => service.UpdateGroupAsync(id, input, ct);
+    [Authorize(Policy = OrganizationPermissions.CompanyGroups.SetActive)]
+    [HttpPut("{id:guid}/status")] public Task<CompanyGroupDto> SetActive(Guid id, SetOrganizationActiveInput input, CancellationToken ct) => service.SetGroupActiveAsync(id, input.IsActive, ct);
 }
 [Authorize]
 [Route("/api/organization/organizationAccess")]

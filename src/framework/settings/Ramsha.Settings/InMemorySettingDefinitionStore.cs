@@ -14,6 +14,7 @@ public class InMemorySettingDefinitionStore : ISettingDefinitionStore
             var context = new SettingDefinitionContext();
             foreach (var type in options.Value.DefinitionProviders.Distinct())
                 ((ISettingDefinitionProvider)scope.ServiceProvider.GetRequiredService(type)).Define(context);
+            context.ApplyConfigurations();
             foreach (var group in context.Groups.Values)
                 if (string.IsNullOrWhiteSpace(group.Name) || group.Name.Length > 192)
                     throw new InvalidOperationException("Setting group names must contain 1 to 192 characters.");

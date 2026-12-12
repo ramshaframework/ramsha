@@ -27,5 +27,11 @@
   "organization.globalAccess": "وصول تنظيمي عام",
   "organization.roleAssignments": "إسنادات الأدوار النطاقية",
   "organization.company": "الشركة",
-  "organization.branch": "الفرع"
+  "organization.branch": "الفرع",
+  "organization:companies:update": "تعديل الشركات",
+  "organization:companies:setActive": "تفعيل الشركات أو تعطيلها",
+  "organization:companies:updateBranch": "تعديل الفروع",
+  "organization:companies:setBranchActive": "تفعيل الفروع أو تعطيلها",
+  "organization:companyGroups:update": "تعديل مجموعات الشركات",
+  "organization:companyGroups:setActive": "تفعيل مجموعات الشركات أو تعطيلها"
 }

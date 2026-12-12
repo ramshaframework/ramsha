@@ -1,27 +1,9 @@
-using Ramsha.Organization.Shared;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Ramsha.Authorization;
-using Ramsha.Common.Application;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
-using Ramsha.Organization.Domain;
-using Ramsha.Security.Claims;
 using Ramsha.UnitOfWork.Abstractions;
-using System.Security.Claims;
+
 namespace Ramsha.Organization.Application;
 
-public class OrganizationManagementAuthorizer(IPrincipalAccessor principal, IPermissionChecker checker) : IOrganizationManagementAuthorizer
-{
-    public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
-    {
-        cancellationToken.ThrowIfCancellationRequested();
-        if (principal.Principal?.Identities.Any(i => i.IsAuthenticated) != true)
-            throw new RamshaErrorException((RamshaResultStatus)401).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.AuthenticationIsRequired);
-        if (!await checker.IsAssignedAsync(principal.Principal, permissionName))
-            throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.OrganizationManagementIsNotAllowed);
-    }
-}
 public abstract class OrganizationApplicationServiceBase(IOrganizationManagementAuthorizer authorizer,
     IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
 {
@@ -59,15 +41,4 @@ public abstract class OrganizationApplicationServiceBase(IOrganizationManagement
         => new((RamshaResultStatus)404, what is null ? null : what + " was not found.");
     protected static RamshaErrorException Invalid(string? message = null) => new((RamshaResultStatus)400, message);
     protected static RamshaErrorException Conflict(string? message = null) => new((RamshaResultStatus)409, message);
-}
-public class OrganizationApplicationModule : RamshaModule
-{
-    public override void Register(RegisterContext context) => context.DependsOn<OrganizationDomainModule>().DependsOn<CommonApplicationModule>();
-    public override void BuildServices(BuildServicesContext context)
-    {
-        context.Services.TryAddTransient<IOrganizationManagementAuthorizer, OrganizationManagementAuthorizer>();
-        context.Services.TryAddTransient<IOrganizationService, OrganizationService>();
-        context.Services.TryAddTransient<IOrganizationAccessService, OrganizationAccessService>();
-        context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();
-    }
 }

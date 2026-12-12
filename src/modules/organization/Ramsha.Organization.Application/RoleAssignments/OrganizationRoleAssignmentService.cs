@@ -3,6 +3,7 @@ using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Domain;
 using Ramsha.UnitOfWork.Abstractions;
+
 namespace Ramsha.Organization.Application;
 
 public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment> companies, IRepository<RoleBranchAssignment> branches,
@@ -23,6 +24,7 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             ? (await branches.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId && x.BranchId == branchId.Value, cancellationToken: cancellationToken)).Select(Dto).ToArray()
             : (await companies.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId, cancellationToken: cancellationToken)).Select(Dto).ToArray();
     }
+
     public virtual async Task<OrganizationRoleAssignmentDto> CreateAsync(CreateOrganizationRoleAssignment input, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.RoleAssignments.Manage, cancellationToken, input.CompanyId, input.BranchId);
@@ -45,9 +47,11 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
                 var row = new RoleCompanyAssignment(input.UserId, input.RoleId, input.CompanyId, input.ExpiresAtUtc);
                 await companies.AddAsync(row, cancellationToken: cancellationToken); dto = Dto(row);
             }
-            Notify("RoleAccess.Create", dto); return dto;
+            Notify("RoleAccess.Create", dto);
+            return dto;
         }, cancellationToken, input.UserId, input.CompanyId);
     }
+
     public virtual async Task<OrganizationRoleAssignmentDto> UpdateAsync(Guid id, UpdateOrganizationRoleAssignment input, CancellationToken cancellationToken = default)
     {
         // Read target only; it is not returned or mutated before authorization.
@@ -61,16 +65,20 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             if (target.BranchId.HasValue)
             {
                 var row = await branches.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleAssignmentWasNotFound);
-                row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
+                row.Update(input.IsActive, input.ExpiresAtUtc);
+                dto = Dto(row);
             }
             else
             {
                 var row = await companies.FindAsync(x => x.Id == id, cancellationToken: cancellationToken) ?? throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.RoleAssignmentWasNotFound);
-                row.Update(input.IsActive, input.ExpiresAtUtc); dto = Dto(row);
+                row.Update(input.IsActive, input.ExpiresAtUtc);
+                dto = Dto(row);
             }
-            Notify("RoleAccess.Update", dto); return dto;
+            Notify("RoleAccess.Update", dto);
+            return dto;
         }, cancellationToken, target.UserId, target.CompanyId);
     }
+
     public virtual async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var target = await Find(id, cancellationToken);
@@ -84,10 +92,12 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             return true;
         }, cancellationToken, target.UserId, target.CompanyId);
     }
+
     private async Task AuthorizePolicies(Guid user, Guid role, Guid company, Guid? branch, bool activating, CancellationToken ct)
     {
         foreach (var policy in policies ?? []) await policy.AuthorizeWriteAsync(user, role, company, branch, activating, ct);
     }
+
     private void Notify(string operation, OrganizationRoleAssignmentDto dto)
     {
         work.Current!.OnCompleted(async () =>
@@ -95,6 +105,7 @@ public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment
             foreach (var policy in policies ?? []) await policy.OnCommittedAsync(operation, dto, CancellationToken.None);
         });
     }
+
     private async Task ValidateTarget(Guid userId, Guid roleId, Guid companyId, Guid? branchId, DateTimeOffset? expiresAtUtc, CancellationToken ct)
     {
         if (companyId == Guid.Empty || branchId == Guid.Empty || await users.FindAsync(userId, ct) is not { IsLockedOut: false }) throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidOrLockedTargetUser);

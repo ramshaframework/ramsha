@@ -2,6 +2,7 @@ namespace Ramsha.Organization.Shared;
 
 public static class OrganizationMessageKeys
 {
+    public const string SelectAnotherMainBranchBeforeChangingThisOne = "Organization:Messages:SelectAnotherMainBranchBeforeChangingThisOne";
     public const string ASingleValidXCompanyIdIsRequired = "Organization:Messages:ASingleValidXCompanyIdIsRequired";
     public const string ActiveBranchWasNotFound = "Organization:Messages:ActiveBranchWasNotFound";
     public const string ActiveCompanyWasNotFound = "Organization:Messages:ActiveCompanyWasNotFound";
@@ -39,4 +40,8 @@ public static class OrganizationMessageKeys
     public const string CodeMustContain1To50Characters = "Organization:Messages:CodeMustContain1To50Characters";
     public const string DisplayNameMustContain1To250Characters = "Organization:Messages:DisplayNameMustContain1To250Characters";
     public const string InvalidRoleAssignment = "Organization:Messages:InvalidRoleAssignment";
+    public const string InvalidMembershipQuery = "Organization:Messages:InvalidMembershipQuery";
+    public const string ExistingRoleRequiresExplicitUpdate = "Organization:Messages:ExistingRoleRequiresExplicitUpdate";
+    public const string AccessPreviewIsRequired = "Organization:Messages:AccessPreviewIsRequired";
+    public const string MembershipAccessHasChanged = "Organization:Messages:MembershipAccessHasChanged";
 }

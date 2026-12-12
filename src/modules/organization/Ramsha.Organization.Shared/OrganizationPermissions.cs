@@ -7,6 +7,10 @@ public static class OrganizationPermissions
     {
         public const string Default = "organization:companies";
         public const string Create = "organization:companies:create";
+        public const string Update = "organization:companies:update";
+        public const string SetActive = "organization:companies:setActive";
+        public const string UpdateBranch = "organization:companies:updateBranch";
+        public const string SetBranchActive = "organization:companies:setBranchActive";
         public const string CreateBranch = "organization:companies:createBranch";
         public const string DeleteBranch = "organization:companies:deleteBranch";
         public const string SetMainBranch = "organization:companies:setMainBranch";
@@ -16,6 +20,8 @@ public static class OrganizationPermissions
     {
         public const string Default = "organization:companyGroups";
         public const string Create = "organization:companyGroups:create";
+        public const string Update = "organization:companyGroups:update";
+        public const string SetActive = "organization:companyGroups:setActive";
         public const string Delete = "organization:companyGroups:delete";
     }
     public static class Access

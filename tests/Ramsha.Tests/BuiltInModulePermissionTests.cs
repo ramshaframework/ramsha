@@ -81,7 +81,8 @@ public sealed class BuiltInModulePermissionTests
             .SelectMany(ModulePermissionTestPolicies.Names).ToHashSet(StringComparer.Ordinal);
         var controllers = new[] { typeof(RamshaIdentityUserController<,,,>), typeof(RamshaIdentityRoleController<,,,>),
             typeof(LanguagesController), typeof(TranslationsController), typeof(CompaniesController), typeof(CompanyGroupsController),
-            typeof(OrganizationAccessController), typeof(OrganizationRoleAssignmentsController) };
+            typeof(OrganizationAccessController), typeof(OrganizationRoleAssignmentsController),
+            typeof(CompanyMembershipsController), typeof(CompanyRolesController) };
         foreach (var controller in controllers)
             foreach (var method in controller.GetMethods().Where(m => m.GetCustomAttributes<HttpMethodAttribute>().Any()))
             {
@@ -113,7 +114,8 @@ public sealed class BuiltInModulePermissionTests
     public void All_organization_controllers_disable_response_caching()
     {
         foreach (var controller in new[] { typeof(CompaniesController), typeof(CompanyGroupsController), typeof(OrganizationAccessController),
-            typeof(MyOrganizationAccessController), typeof(OrganizationRoleAssignmentsController) })
+            typeof(MyOrganizationAccessController), typeof(OrganizationRoleAssignmentsController),
+            typeof(CompanyMembershipsController), typeof(CompanyRolesController) })
         {
             var cache = controller.GetCustomAttribute<ResponseCacheAttribute>();
             Assert.NotNull(cache); Assert.True(cache.NoStore); Assert.Equal(ResponseCacheLocation.None, cache.Location);

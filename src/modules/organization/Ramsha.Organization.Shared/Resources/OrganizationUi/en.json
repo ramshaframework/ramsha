@@ -27,5 +27,11 @@
   "organization.globalAccess": "Global organization access",
   "organization.roleAssignments": "Scoped role assignments",
   "organization.company": "Company",
-  "organization.branch": "Branch"
+  "organization.branch": "Branch",
+  "organization:companies:update": "Update companies",
+  "organization:companies:setActive": "Activate or deactivate companies",
+  "organization:companies:updateBranch": "Update branches",
+  "organization:companies:setBranchActive": "Activate or deactivate branches",
+  "organization:companyGroups:update": "Update company groups",
+  "organization:companyGroups:setActive": "Activate or deactivate company groups"
 }

@@ -13,6 +13,17 @@ public record BranchDto(Guid Id, Guid CompanyId, string Code, string DisplayName
 public record CreateCompanyGroupInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName);
 public record CreateBranchInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName, BranchType Type = BranchType.Standard, bool IsMain = false);
 public record CreateCompanyInput([LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code, [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName, Guid? GroupId = null, List<CreateBranchInput>? Branches = null);
+public record UpdateCompanyInput(
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code,
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName);
+public record UpdateBranchInput(
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code,
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName,
+    [property: System.Text.Json.Serialization.JsonRequired] BranchType Type);
+public record UpdateCompanyGroupInput(
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(50)] string Code,
+    [LocalizedRequired<RamshaOrganizationResource>, LocalizedMaxLength<RamshaOrganizationResource>(250)] string DisplayName);
+public record SetOrganizationActiveInput([property: System.Text.Json.Serialization.JsonRequired] bool IsActive);
 public record CompanyDetailDto(Guid Id, string Code, string DisplayName, bool IsActive, CompanyGroupDto? Group, List<BranchDto> Branches);
 public record SetCompanyAccessRequest(BranchAccessMode BranchAccessMode, IReadOnlyList<Guid>? BranchIds);
 
@@ -28,6 +39,28 @@ public interface IOrganizationService
     Task<IReadOnlyList<CompanyGroupDto>> GetGroupsAsync(CancellationToken cancellationToken = default);
     Task<CompanyGroupDto> CreateGroupAsync(CreateCompanyGroupInput input, CancellationToken cancellationToken = default);
     Task DeleteGroupAsync(Guid id, CancellationToken cancellationToken = default);
+
+    // Default implementations preserve existing custom service implementations.
+    Task<CompanyDto> UpdateCompanyAsync(Guid id, UpdateCompanyInput input, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<CompanyDto> SetCompanyActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task RemoveGroupAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<IReadOnlyList<BranchDto>> GetBranchesAsync(Guid companyId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<BranchDto> GetBranchAsync(Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<BranchDto> UpdateBranchAsync(Guid companyId, Guid branchId, UpdateBranchInput input, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<BranchDto> SetBranchActiveAsync(Guid companyId, Guid branchId, bool isActive, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<CompanyGroupDto> GetGroupAsync(Guid id, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<CompanyGroupDto> UpdateGroupAsync(Guid id, UpdateCompanyGroupInput input, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<CompanyGroupDto> SetGroupActiveAsync(Guid id, bool isActive, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
 }
 public interface IOrganizationAccessService
 {

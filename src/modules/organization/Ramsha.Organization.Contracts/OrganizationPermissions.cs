@@ -21,8 +21,11 @@ public sealed class OrganizationPermissionDefinitionProvider : IPermissionDefini
             }
             Define(OrganizationPermissions.Companies.Default, OrganizationPermissions.Companies.Create,
                 OrganizationPermissions.Companies.CreateBranch, OrganizationPermissions.Companies.DeleteBranch,
-                OrganizationPermissions.Companies.SetMainBranch, OrganizationPermissions.Companies.AssignGroup);
-            Define(OrganizationPermissions.CompanyGroups.Default, OrganizationPermissions.CompanyGroups.Create, OrganizationPermissions.CompanyGroups.Delete);
+                OrganizationPermissions.Companies.SetMainBranch, OrganizationPermissions.Companies.AssignGroup,
+                OrganizationPermissions.Companies.Update, OrganizationPermissions.Companies.SetActive,
+                OrganizationPermissions.Companies.UpdateBranch, OrganizationPermissions.Companies.SetBranchActive);
+            Define(OrganizationPermissions.CompanyGroups.Default, OrganizationPermissions.CompanyGroups.Create, OrganizationPermissions.CompanyGroups.Delete,
+                OrganizationPermissions.CompanyGroups.Update, OrganizationPermissions.CompanyGroups.SetActive);
             Define(OrganizationPermissions.Access.Default, OrganizationPermissions.Access.Manage, OrganizationPermissions.Access.ManageGlobal);
             Define(OrganizationPermissions.RoleAssignments.Default, OrganizationPermissions.RoleAssignments.Manage);
         });
