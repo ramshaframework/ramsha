@@ -23,6 +23,14 @@ public sealed class DefaultUserFinder<TId> : IUserFinder<TId> where TId : IEquat
         cancellationToken.ThrowIfCancellationRequested();
         return Task.FromResult<IReadOnlyList<UserInfo<TId>>>([]);
     }
+    public Task<PagedResultDto<UserInfo<TId>>> QueryAsync(string? search = null,
+        IReadOnlyCollection<TId>? includeUserIds = null, IReadOnlyCollection<TId>? excludeUserIds = null,
+        int pageNumber = 1, int pageSize = 25, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult(new PagedResultDto<UserInfo<TId>>(0, Math.Clamp(pageNumber, 1, int.MaxValue / 100), Math.Clamp(pageSize, 1, 100), []));
+    }
+
     public Task<bool> HasRoleAsync(TId userId, TId roleId, CancellationToken cancellationToken = default)
     {
         cancellationToken.ThrowIfCancellationRequested();

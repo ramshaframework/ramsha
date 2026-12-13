@@ -8,9 +8,18 @@ namespace Ramsha.Organization.Application;
 
 public class OrganizationRoleAssignmentService(IRepository<RoleCompanyAssignment> companies, IRepository<RoleBranchAssignment> branches,
     IUserFinder<Guid> users, IRoleFinder<Guid> roles, IOrganizationScopeAccessValidator access,
-    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
+    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationRoleAssignmentPolicy>? policies = null, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null, OrganizationRoleAssignmentQueryService? queries = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions, changeHandlers), IOrganizationRoleAssignmentService
 {
+    public virtual async Task<PagedResultDto<OrganizationRoleAssignmentListItemDto>> QueryAsync(OrganizationRoleAssignmentQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        // All-company reads require unscoped authority; optional filters never bypass authorization.
+        await Authorize(OrganizationPermissions.RoleAssignments.Default, cancellationToken, query.CompanyId, query.BranchId);
+        query = query with { PageNumber = Math.Clamp(query.PageNumber, 1, int.MaxValue / 100), PageSize = Math.Clamp(query.PageSize, 1, 100) };
+        return await (queries ?? throw new NotSupportedException()).QueryAsync(query, cancellationToken);
+    }
+
     private static OrganizationRoleAssignmentDto Dto(RoleCompanyAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, null, x.IsActive, x.ExpiresAtUtc);
     private static OrganizationRoleAssignmentDto Dto(RoleBranchAssignment x) => new(x.Id, x.UserId, x.RoleId, x.CompanyId, x.BranchId, x.IsActive, x.ExpiresAtUtc);
     private async Task<OrganizationRoleAssignmentDto> Find(Guid id, CancellationToken ct)

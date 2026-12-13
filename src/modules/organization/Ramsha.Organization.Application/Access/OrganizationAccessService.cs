@@ -11,9 +11,23 @@ namespace Ramsha.Organization.Application;
 public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> global, IRepository<UserCompanyAccess> memberships,
     IRepository<UserBranchAccess> branchMemberships, IUserFinder<Guid> users,
     IOrganizationScopeAccessValidator access, IPrincipalAccessor principal,
-    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null)
+    IOrganizationManagementAuthorizer authorizer, IUnitOfWorkManager work, IPermissionRevisionInvalidator revisions, IEnumerable<IOrganizationChangeHandler>? changeHandlers = null, OrganizationAccessQueryService? queries = null)
     : OrganizationApplicationServiceBase(authorizer, work, revisions, changeHandlers), IOrganizationAccessService
 {
+    public virtual async Task<PagedResultDto<UserOrganizationAccessSummaryDto>> GetUsersAsync(UserOrganizationAccessQuery query, CancellationToken cancellationToken = default)
+    {
+        await Authorize(OrganizationPermissions.Access.Default, cancellationToken);
+        ArgumentNullException.ThrowIfNull(query);
+        query = query with { PageNumber = Math.Clamp(query.PageNumber, 1, int.MaxValue / 100), PageSize = Math.Clamp(query.PageSize, 1, 100) };
+        return await (queries ?? throw new NotSupportedException()).GetUsersAsync(query, cancellationToken);
+    }
+
+    public virtual async Task<UserOrganizationAccessDetailDto> GetUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        await Authorize(OrganizationPermissions.Access.Default, cancellationToken);
+        return await (queries ?? throw new NotSupportedException()).GetUserAsync(userId, cancellationToken);
+    }
+
     public virtual async Task GrantGlobalAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.ManageGlobal, cancellationToken);

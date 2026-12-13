@@ -21,7 +21,7 @@ using IdentityContext = Ramsha.Identity.Persistence.IdentityDbContext<Ramsha.Ide
 
 namespace Ramsha.Tests;
 
-public class IdentityRoleFlagsTests
+public partial class IdentityRoleFlagsTests
 {
     [Fact]
     public async Task System_role_survives_reload_and_rejects_manager_and_http_rename_delete_but_allows_default_changes()
@@ -173,12 +173,17 @@ public class IdentityRoleFlagsTests
     private sealed class Host(WebApplication app, SqliteConnection connection) : IAsyncDisposable
     {
         public WebApplication App => app;
-        public static async Task<Host> Create(bool configurePolicy = true, bool allowRoleAssignment = true)
+        public static async Task<Host> Create(bool configurePolicy = true, bool allowRoleAssignment = true, Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? interceptor = null)
         {
             var connection = new SqliteConnection("Data Source=:memory:"); await connection.OpenAsync();
             var builder = WebApplication.CreateBuilder(); builder.WebHost.UseTestServer();
             builder.Configuration["ConnectionStrings:Default"] = "Data Source=:memory:";
-            builder.Services.AddScoped(_ => new DbContextOptionsBuilder<IdentityContext>().UseSqlite(connection).Options);
+            builder.Services.AddScoped(_ =>
+            {
+                var options = new DbContextOptionsBuilder<IdentityContext>().UseSqlite(connection);
+                if (interceptor is not null) options.AddInterceptors(interceptor);
+                return options.Options;
+            });
             builder.Services.AddRamsha(r => r.AddIdentity());
             builder.Services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TestAuth>("test", _ => { });
             if (configurePolicy) builder.Services.AddAuthorization(o =>

@@ -126,6 +126,7 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
             PhoneNumberConfirmed = user.PhoneNumberConfirmed,
             LockoutEnabled = user.LockoutEnabled,
             LockoutEnd = user.LockoutEnd,
+            IsLockedOut = user.LockoutEnabled && user.LockoutEnd.HasValue && user.LockoutEnd.Value > DateTimeOffset.UtcNow,
             AccessFailedCount = user.AccessFailedCount
         };
     }
@@ -179,16 +180,39 @@ where TUpdateDto : UpdateRamshaIdentityUserDto, new()
             return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoUserWithThisId);
         }
 
-        return ToDto(user);
+        return (await EnrichUsers([user])).Single();
     }
 
     public virtual async Task<RamshaResult<List<TDto>>> GetList()
     {
         var users = await repository.GetListAsync();
-        return users.Select(u => ToDto(u)).ToList();
+        return await EnrichUsers(users);
     }
 
 
+
+    public virtual async Task<RamshaResult<PagedResultDto<TDto>>> QueryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+        query = query with { PageNumber = Math.Clamp(query.PageNumber, 1, int.MaxValue / 100), PageSize = Math.Clamp(query.PageSize, 1, 100) };
+        var page = await repository.QueryDirectoryAsync(query, cancellationToken);
+        return new PagedResultDto<TDto>(page.TotalCount, page.PageNumber, page.PageSize,
+            await EnrichUsers(page.Items, cancellationToken));
+    }
+
+    private async Task<List<TDto>> EnrichUsers(IReadOnlyList<TUser> users, CancellationToken ct = default)
+    {
+        var roles = (await repository.GetRoleNamesAsync(users.Select(x => x.Id).Distinct().ToArray(), ct))
+            .ToLookup(x => x.UserId, x => x.RoleName);
+        var now = DateTimeOffset.UtcNow;
+        return users.Select(user =>
+        {
+            var dto = ToDto(user);
+            dto.IsLockedOut = user.LockoutEnabled && user.LockoutEnd.HasValue && user.LockoutEnd.Value > now;
+            dto.Roles = roles[user.Id].Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToArray();
+            return dto;
+        }).ToList();
+    }
 
     //role management
     public virtual async Task<IRamshaResult> AddToRoleAsync(TId id, string roleName)

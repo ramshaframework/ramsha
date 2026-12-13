@@ -12,6 +12,9 @@ public class OrganizationApplicationModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.TryAddTransient<IOrganizationManagementAuthorizer, OrganizationManagementAuthorizer>();
+        context.Services.TryAddTransient<OrganizationAccessQueryService>();
+        context.Services.TryAddTransient<OrganizationRoleAssignmentQueryService>();
+        context.Services.TryAddTransient<OrganizationAssignmentEnricher>();
         context.Services.TryAddTransient<IOrganizationService, OrganizationService>();
         context.Services.TryAddTransient<IOrganizationAccessService, OrganizationAccessService>();
         context.Services.TryAddTransient<IOrganizationRoleAssignmentService, OrganizationRoleAssignmentService>();

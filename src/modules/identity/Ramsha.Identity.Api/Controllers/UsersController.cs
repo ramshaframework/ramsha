@@ -17,6 +17,12 @@ where TUpdateDto : UpdateRamshaIdentityUserDto
 where TDto : RamshaIdentityUserDto
 {
     [Authorize(Policy = IdentityPermissions.Users.Default)]
+  [HttpGet("query")]
+  [HttpGet("~/api/identity/users/query")]
+  public async Task<ActionResult<PagedResultDto<TDto>>> Query([FromQuery] IdentityUserQuery query, CancellationToken cancellationToken)
+    => RamshaResult(await UnitOfWork(() => userService.QueryAsync(query, cancellationToken)));
+
+    [Authorize(Policy = IdentityPermissions.Users.Default)]
 
   [HttpGet("{id}")]
   public async Task<ActionResult<TDto>> Get(TId id)

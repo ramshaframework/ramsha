@@ -9,6 +9,7 @@ public class OrganizationPersistenceModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.AddOrganizationDataIsolation();
+        context.Services.TryAddTransient<IOrganizationRoleAssignmentQueryReader, OrganizationRoleAssignmentQueryReader>();
         context.Services.TryAddTransient<ICompanyMembershipReader, CompanyMembershipReader>();
         // Bind built-in repositories to the replaceable contract, not the concrete
         // default context. AppOrganizationDbContext can then own this entire model.

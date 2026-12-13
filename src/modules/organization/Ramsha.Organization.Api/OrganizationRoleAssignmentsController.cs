@@ -11,6 +11,10 @@ namespace Ramsha.Organization.Api;
 public class OrganizationRoleAssignmentsController(IOrganizationRoleAssignmentService service) : RamshaApiController
 {
     [Authorize(Policy = OrganizationPermissions.RoleAssignments.Default)]
+    [HttpGet("query")]
+    public Task<PagedResultDto<OrganizationRoleAssignmentListItemDto>> Query([FromQuery] OrganizationRoleAssignmentQuery query, CancellationToken ct)
+        => service.QueryAsync(query, ct);
+    [Authorize(Policy = OrganizationPermissions.RoleAssignments.Default)]
     [HttpGet] public Task<IReadOnlyList<OrganizationRoleAssignmentDto>> Get(Guid userId, Guid companyId, Guid? branchId, CancellationToken ct) => service.GetAsync(userId, companyId, branchId, ct);
     [Authorize(Policy = OrganizationPermissions.RoleAssignments.Manage)]
     [HttpPost] public Task<OrganizationRoleAssignmentDto> Create(CreateOrganizationRoleAssignment input, CancellationToken ct) => service.CreateAsync(input, ct);

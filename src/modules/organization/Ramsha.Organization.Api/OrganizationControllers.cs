@@ -64,6 +64,14 @@ public class CompanyGroupsController(IOrganizationService service) : RamshaApiCo
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class OrganizationAccessController(IOrganizationAccessService service) : RamshaApiController
 {
+    [Authorize(Policy = OrganizationPermissions.Access.Default)]
+    [HttpGet("users")]
+    public Task<PagedResultDto<UserOrganizationAccessSummaryDto>> GetUsers([FromQuery] UserOrganizationAccessQuery query, CancellationToken ct)
+        => service.GetUsersAsync(query, ct);
+    [Authorize(Policy = OrganizationPermissions.Access.Default)]
+    [HttpGet("users/{userId:guid}")]
+    public Task<UserOrganizationAccessDetailDto> GetUser(Guid userId, CancellationToken ct)
+        => service.GetUserAsync(userId, ct);
     [Authorize(Policy = OrganizationPermissions.Access.ManageGlobal)]
     [HttpPut("global")] public Task GrantGlobal(Guid targetUserId, CancellationToken ct) => service.GrantGlobalAsync(targetUserId, ct);
     [Authorize(Policy = OrganizationPermissions.Access.ManageGlobal)]

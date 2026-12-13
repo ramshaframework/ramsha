@@ -32,7 +32,7 @@ public partial class OrganizationTests
         public ICompanyMembershipService Members => Services.GetRequiredService<ICompanyMembershipService>();
         public ICompanyMembershipQueryService Queries => Services.GetRequiredService<ICompanyMembershipQueryService>();
 
-        public MembershipDatabase(IOrganizationRoleAssignmentPolicy? policy = null)
+        public MembershipDatabase(IOrganizationRoleAssignmentPolicy? policy = null, Microsoft.EntityFrameworkCore.Diagnostics.DbCommandInterceptor? interceptor = null)
         {
             UserFinder.Setup(x => x.FindAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((Guid id, CancellationToken _) => Users.GetValueOrDefault(id));
@@ -62,7 +62,12 @@ public partial class OrganizationTests
             builder.Services.AddSingleton(Authorizer.Object);
             builder.Services.AddSingleton(Revisions.Object);
             if (policy is not null) builder.Services.AddSingleton(policy);
-            builder.Services.AddScoped(_ => new DbContextOptionsBuilder<ReplacementOrganizationContext>().UseSqlite(connection).Options);
+            builder.Services.AddScoped(_ =>
+            {
+                var options = new DbContextOptionsBuilder<ReplacementOrganizationContext>().UseSqlite(connection);
+                if (interceptor is not null) options.AddInterceptors(interceptor);
+                return options.Options;
+            });
             builder.Services.AddRamshaDbContext<ReplacementOrganizationContext>(o => o.ReplaceDbContext<IOrganizationDbContext>());
             app = builder.Build(); scope = app.Services.CreateScope();
         }

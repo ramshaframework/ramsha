@@ -23,6 +23,9 @@ public abstract class RamshaIdentityUserServiceBase<TDto, TCreateDto, TUpdateDto
     public virtual Task<RamshaResult<List<TDto>>> GetList()
         => Implementation.GetList();
 
+    public virtual Task<RamshaResult<PagedResultDto<TDto>>> QueryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
+        => Implementation.QueryAsync(query, cancellationToken);
+
     public virtual Task<RamshaResult<string>> Create(TCreateDto createDto)
         => Implementation.Create(createDto);
 

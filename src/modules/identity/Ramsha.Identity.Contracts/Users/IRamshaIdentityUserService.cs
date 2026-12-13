@@ -9,6 +9,8 @@ where TUpdateDto : UpdateRamshaIdentityUserDto
 {
     Task<RamshaResult<TDto>> Get(TId id);
     Task<RamshaResult<List<TDto>>> GetList();
+    Task<RamshaResult<PagedResultDto<TDto>>> QueryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     Task<RamshaResult<string>> Create(TCreateDto createDto);
     Task<IRamshaResult> Update(TId id, TUpdateDto updateDto);
     Task<IRamshaResult> Delete(TId id);

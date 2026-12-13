@@ -64,6 +64,10 @@ public interface IOrganizationService
 }
 public interface IOrganizationAccessService
 {
+    Task<PagedResultDto<UserOrganizationAccessSummaryDto>> GetUsersAsync(UserOrganizationAccessQuery query, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<UserOrganizationAccessDetailDto> GetUserAsync(Guid userId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     Task GrantGlobalAsync(Guid userId, CancellationToken cancellationToken = default);
     Task RevokeGlobalAsync(Guid userId, CancellationToken cancellationToken = default);
     Task SetCompanyAccessAsync(Guid userId, Guid companyId, SetCompanyAccessRequest input, CancellationToken cancellationToken = default);

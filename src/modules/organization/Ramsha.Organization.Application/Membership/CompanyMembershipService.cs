@@ -1,5 +1,3 @@
-using System.Security.Cryptography;
-using System.Text;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Domain;
@@ -100,8 +98,7 @@ public partial class CompanyMembershipService(IRepository<UserCompanyAccess> mem
 
     private sealed record AccessState(BranchAccessMode? Mode, Guid[] BranchIds, bool HasGlobalAccess)
     {
-        public string Version => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(
-            $"{Mode}:{HasGlobalAccess}:" + string.Join(",", BranchIds.OrderBy(x => x)))));
+        public string Version => OrganizationAccessVersion.ForCompany(Mode, HasGlobalAccess, BranchIds);
     }
 
     private async Task<AccessState> ReadAccess(Guid companyId, Guid userId, CancellationToken ct)
