@@ -431,6 +431,34 @@ public class PermissionManagementTests
         Assert.Equal(403, (int)error.Status);
     }
 
+    [Fact]
+    public async Task Frozen_provider_rejects_new_grants_and_denial_removal_but_allows_safe_cleanup()
+    {
+        var policy = PermissionPolicySnapshot.Default with { BranchOverrideManagement = false };
+        await using var database = new WorkspaceDatabase(scoped: true, policy: policy); await database.Initialize();
+        await database.GrantGlobalManagement();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Access.Setup(x => x.GetCompanyAsync(company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeCompanyInfo(company, "C", "Company", true));
+        database.Access.Setup(x => x.GetBranchAsync(company, branch, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true));
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.OtherId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var service = database.Services.GetRequiredService<IPermissionsService>();
+        var manager = database.Services.GetRequiredService<IPermissionManager>();
+        var key = ScopedPermissionKey.BuildUserCompanyBranch(database.OtherId, company, branch);
+        await Assert.ThrowsAsync<RamshaErrorException>(() => service.AssignAsync("test:read", "UCB", key));
+        await manager.AssignAsync("test:read", "UC", ScopedPermissionKey.BuildUserCompany(database.OtherId, company));
+        await manager.UpdateAsync("UCB", key, [new("test:read", false) { OverrideState = PermissionOverrideState.Deny }]);
+        await Assert.ThrowsAsync<RamshaErrorException>(() => service.RevokeAsync("test:read", "UCB", key));
+        Assert.DoesNotContain("UCB", (await database.Services.GetRequiredService<IPermissionManagementAccess>()
+            .EvaluateActorCapabilitiesAsync(database.Actor, database.ActorId)).ManageableProviders);
+        Assert.False((await service.GetProvidersAsync()).Single(x => x.Name == "UCB").IsManagementEnabled);
+        Assert.False((await database.Services.GetRequiredService<IPermissionTargetResolverService>()
+            .ResolveAsync(new() { ProviderName = "UCB", UserId = database.OtherId, CompanyId = company, BranchId = branch })).Value!.CanUpdate);
+        await manager.AssignAsync("test:read", "UCB", key);
+        Assert.True((await service.RevokeAsync("test:read", "UCB", key)).Succeeded);
+    }
+
     public sealed class Definitions : IPermissionDefinitionProvider
     {
         public void Define(IPermissionDefinitionContext context) => context.Group("workspaceTests",group=>group.Permission("test:read"));
@@ -449,13 +477,19 @@ public class PermissionManagementTests
         public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
         public Mock<IRoleFinder<Guid>> Roles { get; } = new();
         public Mock<IScopedRoleAssignmentReader> Assignments { get; } = new();
-        public WorkspaceDatabase(bool scoped = false, string? permissionName = null, bool organization = true)
+        public WorkspaceDatabase(bool scoped = false, string? permissionName = null, bool organization = true,
+            PermissionPolicySnapshot? policy = null)
         {
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
             var builder = WebApplication.CreateBuilder();
             builder.Configuration["ConnectionStrings:Permissions"] = "Data Source=:memory:";
             builder.Services.AddScoped(_=>new DbContextOptionsBuilder<PermissionsDbContext>().UseSqlite(connection).Options);
             builder.Services.AddRamsha(r=>r.AddPermissions());
+            if (policy is not null)
+            {
+                var policies = new Mock<IPermissionPolicyAccessor>(); policies.Setup(x => x.GetAsync()).ReturnsAsync(policy);
+                builder.Services.Replace(ServiceDescriptor.Singleton(policies.Object));
+            }
             if(permissionName is not null) builder.Services.Configure<PermissionManagementOptions>(o=>{o.PermissionName=permissionName;o.GlobalOnlyPermissions.Clear();});
             if(scoped)
             {

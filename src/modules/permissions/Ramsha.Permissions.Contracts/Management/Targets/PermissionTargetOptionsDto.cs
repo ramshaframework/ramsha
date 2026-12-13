@@ -1,3 +1,5 @@
+using Ramsha.Permissions.Shared;
+
 namespace Ramsha.Permissions.Contracts;
 
 public sealed record PermissionTargetOptionsDto(
@@ -5,4 +7,7 @@ public sealed record PermissionTargetOptionsDto(
     IReadOnlyList<PermissionTargetRoleOptionDto> Roles,
     IReadOnlyList<PermissionTargetCompanyOptionDto> Companies,
     IReadOnlyList<string> ManageableProviders,
-    bool HasGlobalPermissionManagement);
+    bool HasGlobalPermissionManagement)
+{
+    public PermissionPolicySnapshot? Policy { get; init; }
+}

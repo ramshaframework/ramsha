@@ -1,3 +1,5 @@
+using Ramsha.Permissions.Shared;
+
 namespace Ramsha.Permissions.Contracts;
 
 public sealed record EffectivePermissionsSnapshotDto(
@@ -12,4 +14,7 @@ public sealed record EffectivePermissionsSnapshotDto(
     IReadOnlyList<string> EffectiveRoles,
     bool CanManagePermissions,
     IReadOnlyList<string> ManageableProviders,
-    IReadOnlyList<string> DeclaredPermissions);
+    IReadOnlyList<string> DeclaredPermissions)
+{
+    public PermissionPolicySnapshot? Policy { get; init; }
+}

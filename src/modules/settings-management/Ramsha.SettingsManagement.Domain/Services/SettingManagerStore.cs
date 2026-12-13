@@ -25,8 +25,13 @@ public interface IBatchSettingManagerStore
 }
 
 public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector,
-    ISettingOptionsService? settingOptions, IEnumerable<ISettingValueValidator> validators) : ISettingManagerStore, IBatchSettingManagerStore
+    ISettingOptionsService? settingOptions, IEnumerable<ISettingValueValidator> validators,
+    IEnumerable<ISettingChangeObserver>? observers = null) : ISettingManagerStore, IBatchSettingManagerStore
 {
+    public SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector,
+        ISettingOptionsService? settingOptions, IEnumerable<ISettingValueValidator> validators)
+        : this(repository, work, protector, settingOptions, validators, []) { }
+
     // Preserve the original constructor for directly constructed consumers.
     public SettingManagerStore(ISettingRepository repository, IUnitOfWorkManager work, ISettingValueProtector protector)
         : this(repository, work, protector, null, []) { }
@@ -54,11 +59,25 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
         await unit.CompleteAsync();
     }
 
+    private void Notify(SettingChange change)
+    {
+        var listeners = observers?.ToArray() ?? [];
+        if (listeners.Length == 0) return;
+        work.Current!.OnCompleted(async () =>
+        {
+            foreach (var listener in listeners) await listener.OnCommittedAsync(change);
+        });
+    }
+
     public Task DeleteAsync(string settingName, string providerName, string? providerKey) => Mutate(async () =>
     {
         var key = providerKey ?? string.Empty;
         var setting = await repository.FindAsync(x => x.Name == settingName && x.ProviderName == providerName && x.ProviderKey == key);
-        if (setting is not null) await repository.DeleteAsync(setting, autoSave: false);
+        if (setting is not null)
+        {
+            await repository.DeleteAsync(setting, autoSave: false);
+            Notify(new(settingName, providerName, providerKey, true, null));
+        }
     });
 
     public async Task<List<SettingValue>> GetAllAsync(IEnumerable<SettingDefinition> definitions, string providerName, string? providerKey)
@@ -140,7 +159,11 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
             if (setting is not null && !replaceExist) return;
             if (parsed is null)
             {
-                if (setting is not null) await repository.DeleteAsync(setting, autoSave: false);
+                if (setting is not null)
+                {
+                    await repository.DeleteAsync(setting, autoSave: false);
+                    Notify(new(def.Name, providerName, providerKey, true, null));
+                }
                 return;
             }
             var value = SettingValues.Serialize(parsed, def);
@@ -152,6 +175,7 @@ public class SettingManagerStore(ISettingRepository repository, IUnitOfWorkManag
                 setting.Value = value;
                 setting.ConcurrencyStamp = Guid.NewGuid().ToString("N");
             }
+            Notify(new(def.Name, providerName, providerKey, false, def.IsEncrypted ? null : SettingValues.Serialize(parsed, def)));
         });
     }
 

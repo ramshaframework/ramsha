@@ -1,3 +1,5 @@
+using Ramsha.Permissions.Shared;
+using Ramsha.Settings;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -14,6 +16,10 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddPermissionsDomainServices(this IServiceCollection services)
     {
+        services.TryAddScoped<IPermissionPolicyAccessor, PermissionPolicyAccessor>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingMutationGuard, PermissionPolicyMutationGuard>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingChangeObserver, PermissionPolicyChangeObserver>());
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingValueValidator, PermissionPolicySettingValidator>());
         services.AddRamshaDomainManager<IPermissionManager, PermissionManager>();
         services.Replace(ServiceDescriptor.Transient(typeof(IPermissionStore), typeof(PersistPermissionStore)));
         return services;

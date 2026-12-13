@@ -9,6 +9,8 @@ public class PermissionDefinitionConfigurationTests
     private sealed class DefinitionProvider(Action<IPermissionDefinitionContext> define)
         : IPermissionDefinitionProvider
     {
+        // Integration hosts conventionally discover fixtures from the loaded test assembly.
+        public DefinitionProvider() : this(_ => { }) { }
         public void Define(IPermissionDefinitionContext context) => define(context);
     }
 
@@ -35,6 +37,7 @@ public class PermissionDefinitionConfigurationTests
     private sealed class CompositeProvider(DefinitionProvider[] providers)
         : IPermissionDefinitionProvider
     {
+        public CompositeProvider() : this([]) { }
         public void Define(IPermissionDefinitionContext context)
         {
             foreach (var provider in providers) provider.Define(context);

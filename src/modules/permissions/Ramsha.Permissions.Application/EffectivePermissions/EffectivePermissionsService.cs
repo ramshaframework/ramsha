@@ -31,7 +31,8 @@ public sealed class EffectivePermissionsService(
     ScopedPermissionEvaluationCache evaluationCache,
     IPermissionBatchPreloader batchPreloader,
     IPermissionRevisionReader revisionReader,
-    IPermissionManagementAccess authorizer)
+    IPermissionManagementAccess authorizer,
+    IPermissionPolicyAccessor? policyAccessor = null)
     : IEffectivePermissionsService
 {
     public async Task<RamshaResult<EffectivePermissionsSnapshotDto>> GetForCurrentUserAsync(
@@ -125,19 +126,20 @@ companyId.Value, branchId.Value)));
             }
         }
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(principal!, userId, cancellationToken);
+        var policy = policyAccessor is null ? PermissionPolicySnapshot.Default : await policyAccessor.GetAsync();
         var revision = await revisionReader.GetRevisionAsync(userId, companyId, cancellationToken);
         return new EffectivePermissionsSnapshotDto(
             UserId: ScopedPermissionKey.BuildUser(userId),
             CompanyId: companyId,
             BranchId: branchId,
             ScopeMode: scopeMode,
-            Revision: revision,
+            Revision: $"{revision}:policy:{policy.Revision}",
             GeneratedAtUtc: DateTime.UtcNow,
             EvaluatedPermissions: candidateNames,
             GrantedPermissions: granted,
             EffectiveRoles: effectiveRoles,
             CanManagePermissions: capabilities.CanReadCatalog || capabilities.ManageableProviders.Count > 0,
             ManageableProviders: capabilities.ManageableProviders,
-            DeclaredPermissions: declaredSet.OrderBy(n => n, StringComparer.Ordinal).ToArray());
+            DeclaredPermissions: declaredSet.OrderBy(n => n, StringComparer.Ordinal).ToArray()) { Policy = policy };
     }
 }

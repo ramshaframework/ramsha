@@ -28,6 +28,10 @@ public abstract class ScopedRolePermissionValueResolver(IServiceProvider service
         if (!await cache.IsActiveUserAsync(userId) || (scope.BranchId.HasValue
             ? !await cache.HasScopeAccessAsync(userId, companyId, scope.BranchId)
             : !await cache.HasAllBranchesAccessAsync(userId, companyId))) return PermissionStatus.None;
+        var policy = services.GetService<IPermissionPolicyAccessor>() is { } policies
+            ? await policies.GetAsync() : PermissionPolicySnapshot.Default;
+        if (!branchRequired && scope.BranchId.HasValue && !policy.RoleCompanyInheritance)
+            return PermissionStatus.None;
         IReadOnlyList<string> names;
         if (scope.BranchId is { } branchId)
         {

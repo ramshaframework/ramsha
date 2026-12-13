@@ -15,7 +15,8 @@ public sealed class PermissionTargetResolverService(
     IUserFinder<Guid> userFinder, IRoleFinder<Guid> roleFinder,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
-    IPermissionManagementAccess authorizer, IPermissionManagementAuthorizer managementAuthorizer)
+    IPermissionManagementAccess authorizer, IPermissionManagementAuthorizer managementAuthorizer,
+    IPermissionPolicyAccessor? policyAccessor = null)
     : IPermissionTargetResolverService
 {
     public async Task<RamshaResult<PermissionTargetOptionsDto>> GetOptionsAsync(
@@ -78,7 +79,8 @@ public sealed class PermissionTargetResolverService(
             Roles: roles,
             Companies: companyOptions,
             ManageableProviders: capabilities.ManageableProviders,
-            HasGlobalPermissionManagement: capabilities.HasManageGlobal);
+            HasGlobalPermissionManagement: capabilities.HasManageGlobal)
+        { Policy = policyAccessor is null ? PermissionPolicySnapshot.Default : await policyAccessor.GetAsync() };
     }
     public async Task<RamshaResult<IReadOnlyList<PermissionTargetBranchOptionDto>>> GetBranchesAsync(
         Guid companyId,
@@ -116,6 +118,7 @@ public sealed class PermissionTargetResolverService(
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken);
         if (!capabilities.CanReadCatalog)
             return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToAccessThePermissionsWorkspace);
+        var policy = policyAccessor is null ? PermissionPolicySnapshot.Default : await policyAccessor.GetAsync();
         var provider = request.ProviderName?.Trim() ?? string.Empty;
         switch (provider)
         {
@@ -153,7 +156,7 @@ public sealed class PermissionTargetResolverService(
 
                         IsSharedRole: false,
                         CanRead: true,
-                        CanUpdate: capabilities.HasManageGlobal);
+                        CanUpdate: capabilities.HasManageGlobal && policy.CanManage(provider));
                 }
             case PermissionProviderNames.Role:
                 {
@@ -200,7 +203,7 @@ public sealed class PermissionTargetResolverService(
                         IsGlobalScope: false,
                         IsSharedRole: true,
                         CanRead: true,
-                        CanUpdate: capabilities.HasManageGlobal);
+                        CanUpdate: capabilities.HasManageGlobal && policy.CanManage(provider));
                 }
             case PermissionProviderNames.RoleCompany:
             case PermissionProviderNames.RoleCompanyBranch:
@@ -220,7 +223,7 @@ public sealed class PermissionTargetResolverService(
                 var key = branchRequired ? ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, companyId, request.BranchId!.Value)
                     : ScopedPermissionKey.BuildRoleCompany(role.Name, companyId);
                 await managementAuthorizer.AuthorizeAsync(new(PermissionManagementOperation.ReadAssignments, provider, key), cancellationToken);
-                var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, companyId, request.BranchId, cancellationToken);
+                var canUpdate = policy.CanManage(provider) && await authorizer.CanUpdateScopeAsync(actor, actorId, companyId, request.BranchId, cancellationToken);
                 return new ResolvedPermissionTargetDto(provider, key, role.Name, role.Id.ToString("D"), null, role.Id, role.Name,
                     role.IsDefault, role.IsSystem, null, null, companyId, company.Code, company.DisplayName, branch?.Id, branch?.Code, branch?.DisplayName,
                     !branchRequired, false, true, true, canUpdate);
@@ -244,7 +247,7 @@ public sealed class PermissionTargetResolverService(
                     await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompany, key),
                         cancellationToken);
-                    var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, null, cancellationToken);
+                    var canUpdate = policy.CanManage(provider) && await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, null, cancellationToken);
                     var targetHasMembership = await evaluationCache.HasScopeAccessAsync(user.Id, company.Id, null, cancellationToken);
                     return new ResolvedPermissionTargetDto(
                         ProviderName: PermissionProviderNames.UserCompany,
@@ -291,7 +294,7 @@ public sealed class PermissionTargetResolverService(
                     await managementAuthorizer.AuthorizeAsync(
                         new(PermissionManagementOperation.ReadAssignments, PermissionProviderNames.UserCompanyBranch, key),
                         cancellationToken);
-                    var canUpdate = await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, branch.Id, cancellationToken);
+                    var canUpdate = policy.CanManage(provider) && await authorizer.CanUpdateScopeAsync(actor, actorId, company.Id, branch.Id, cancellationToken);
                     var targetHasMembership = await evaluationCache.HasScopeAccessAsync(user.Id, company.Id, branch.Id, cancellationToken);
 
                     return new ResolvedPermissionTargetDto(

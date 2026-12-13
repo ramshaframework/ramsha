@@ -1,4 +1,5 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Ramsha.Permissions.Contracts;
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Shared;
@@ -12,6 +13,7 @@ public class PermissionsDomainModule : RamshaModule
         base.Register(context);
         context
         .DependsOn<PermissionsSharedModule>()
+        .DependsOn<PermissionsContractsModule>()
         .DependsOn<CommonDomainModule>()
         .DependsOn<AuthorizationModule>();
     }

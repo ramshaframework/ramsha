@@ -2,6 +2,9 @@ namespace Ramsha.Permissions.Shared;
 
 public static class PermissionsMessageKeys
 {
+    public const string InvalidPolicySetting = "Permissions:Messages:InvalidPolicySetting";
+    public const string PolicyRequiresGlobalManagement = "Permissions:Messages:PolicyRequiresGlobalManagement";
+    public const string ProviderManagementDisabled = "Permissions:Messages:ProviderManagementDisabled";
     public const string InvalidBranchOverride = "Permissions:Messages:InvalidBranchOverride";
     public const string ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective = "Permissions:Messages:ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective";
     public const string ARegisteredProviderAndNonEmptyProviderKeyAreRequired = "Permissions:Messages:ARegisteredProviderAndNonEmptyProviderKeyAreRequired";

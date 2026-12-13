@@ -9,6 +9,9 @@ public class SettingDefinitionConfigurationTests
 {
     private sealed class Provider(Action<ISettingDefinitionContext>[] definitions) : ISettingDefinitionProvider
     {
+        // Convention discovery sees this fixture in integration hosts too. Only explicitly
+        // registered instances carry callbacks; discovered instances must be harmless.
+        public Provider() : this([]) { }
         public void Define(ISettingDefinitionContext context)
         {
             foreach (var define in definitions) define(context);

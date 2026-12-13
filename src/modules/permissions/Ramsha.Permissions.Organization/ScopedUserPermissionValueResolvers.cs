@@ -39,6 +39,11 @@ public abstract class ScopedUserPermissionValueResolver(IServiceProvider service
         if (branchId.HasValue ? !await evaluation.HasScopeAccessAsync(userId, companyId, branchId)
             : !await evaluation.HasAllBranchesAccessAsync(userId, companyId)) return PermissionStatus.None;
 
+        var policy = services.GetService<IPermissionPolicyAccessor>() is { } policies
+            ? await policies.GetAsync() : PermissionPolicySnapshot.Default;
+        if (!branchRequired && branchId.HasValue && !policy.UserCompanyInheritance)
+            return PermissionStatus.None;
+
         var key = branchRequired
             ? ScopedPermissionKey.BuildUserCompanyBranch(userId, companyId, branchId!.Value)
             : ScopedPermissionKey.BuildUserCompany(userId, companyId);

@@ -27,9 +27,13 @@ public sealed class PermissionManagementAuthorizer(
     ICurrentOrganization currentOrganization,
     IOrganizationScopeAccessValidator orgAccessValidator,
     ScopedPermissionEvaluationCache evaluationCache,
-    IPermissionBatchPreloader batchPreloader)
+    IPermissionBatchPreloader batchPreloader,
+    IPermissionPolicyAccessor? policyAccessor = null)
     : IPermissionManagementAuthorizer, IScopedRoleAssignmentAuthorizer, IPermissionManagementAccess
 {
+    private Task<PermissionPolicySnapshot> PolicyAsync()
+        => policyAccessor?.GetAsync() ?? Task.FromResult(PermissionPolicySnapshot.Default);
+
     public async Task AuthorizeAsync(
         PermissionManagementResource resource,
         CancellationToken cancellationToken = default)
@@ -114,14 +118,15 @@ cancellationToken
         CancellationToken cancellationToken = default)
     {
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
+        var policy = await PolicyAsync();
         var registeredProviders = resolversManager.PermissionResolvers
             .Select(r => r.GetProviderName())
             .ToHashSet(StringComparer.Ordinal);
         if (hasManageGlobal)
         {
             var all = PermissionProviderNames.StandardOrder
-                .Where(registeredProviders.Contains)
-                .Concat(registeredProviders.Where(p => !PermissionProviderNames.StandardOrder.Contains(p)))
+                .Where(p => registeredProviders.Contains(p) && policy.CanManage(p))
+                .Concat(registeredProviders.Where(p => !PermissionProviderNames.StandardOrder.Contains(p) && policy.CanManage(p)))
                 .ToArray();
             return new ActorPermissionCapabilities(actorId, false, true, true, all);
         }
@@ -191,7 +196,7 @@ cancellationToken)))
             false,
             HasManageGlobal: false,
             CanReadCatalog: canReadScoped,
-            ManageableProviders: providers);
+            ManageableProviders: providers.Where(policy.CanManage).ToArray());
     }
     public async Task<bool> CanReadScopeAsync(
         ClaimsPrincipal actor,
@@ -281,10 +286,12 @@ cancellationToken);
     private async Task EnsureRoleDelegationAsync(ClaimsPrincipal actor, Guid actorId, string roleName,
         Guid companyId, Guid? branchId, CancellationToken ct)
     {
+        var policy = await PolicyAsync();
+        var includeCompany = !branchId.HasValue || policy.RoleCompanyInheritance;
         var companyKey = ScopedPermissionKey.BuildRoleCompany(roleName, companyId);
         var branchKey = branchId.HasValue ? ScopedPermissionKey.BuildRoleCompanyBranch(roleName, companyId, branchId.Value) : null;
         var rows = await grants.ReadOnlyListAsync(p =>
-            (p.ProviderName == PermissionProviderNames.RoleCompany && p.ProviderKey == companyKey) ||
+            (includeCompany && p.ProviderName == PermissionProviderNames.RoleCompany && p.ProviderKey == companyKey) ||
             (branchKey != null && p.ProviderName == PermissionProviderNames.RoleCompanyBranch && p.ProviderKey == branchKey),
             cancellationToken: ct);
         var denied = rows.Where(p => p.IsDenied).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
@@ -345,6 +352,14 @@ cancellationToken);
         var enablingNames = isUpdate
             ? await GetEnablingNamesAsync(providerName, providerKey, changes, cancellationToken)
             : [];
+        var policy = await PolicyAsync();
+        if (isUpdate && !policy.CanManage(providerName))
+        {
+            var safeCleanup = changes is { Count: > 0 } && enablingNames.Length == 0 &&
+                changes.All(c => c is not null && c.RemovesDirectState);
+            if (!safeCleanup)
+                throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ProviderManagementDisabled);
+        }
         switch (providerName)
         {
             case PermissionProviderNames.User:

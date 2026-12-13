@@ -2,11 +2,17 @@ using Ramsha.Permissions.Shared;
 
 namespace Ramsha.Permissions.Contracts;
 
-public sealed record PermissionProviderDto(string Name, int PermissionCount);
+public sealed record PermissionProviderDto(string Name, int PermissionCount)
+{
+    public bool IsManagementEnabled { get; init; } = true;
+}
 
 /// <summary>Direct state and optional company baseline for ONE provider/key; not all sources of a target user's effective access.</summary>
 public sealed record PermissionEditorDto(string ProviderName, string ProviderKey,
-    IReadOnlyList<PermissionEditorGroupDto> Groups);
+    IReadOnlyList<PermissionEditorGroupDto> Groups)
+{
+    public PermissionPolicySnapshot? Policy { get; init; }
+}
 
 public sealed record PermissionEditorGroupDto(string Name, string? DisplayName, string? Description,
     IReadOnlyList<PermissionEditorItemDto> Permissions);

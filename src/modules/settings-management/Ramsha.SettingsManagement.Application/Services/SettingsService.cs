@@ -90,9 +90,15 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         return (access.IsPrivileged, normalized!, resolver);
     }
 
-    private Task<SettingManagementAccess> ItemAccess(SettingDefinition d, string provider, string key,
+    private async Task<SettingManagementAccess> ItemAccess(SettingDefinition d, string provider, string key,
         SettingManagementOperation operation)
-        => Access.AuthorizeAsync(new(operation, provider, key, d.Name, d.GroupName, d.IsEncrypted, d.IsUserEditable));
+    {
+        var result = await Access.AuthorizeAsync(new(operation, provider, key, d.Name, d.GroupName, d.IsEncrypted, d.IsUserEditable));
+        if (operation is SettingManagementOperation.Write or SettingManagementOperation.Reset)
+            foreach (var guard in services.GetServices<ISettingMutationGuard>())
+                await guard.AuthorizeAsync(d, provider, key, operation == SettingManagementOperation.Reset);
+        return result;
+    }
 
     private async Task<bool> Visible(SettingDefinition d, string provider, string key, bool admin)
     {

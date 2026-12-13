@@ -1,5 +1,7 @@
 # Company baselines and branch overrides
 
+Policy switches and administrative protections are documented in [permission-policy-settings.md](permission-policy-settings.md). Inheritance defaults to enabled, but can now be restricted by host limits and global settings. Management switches never ignore existing runtime states.
+
 ## Evaluation contract
 
 - `UC → UCB`: the same user's company baseline, overridden in one exact branch.

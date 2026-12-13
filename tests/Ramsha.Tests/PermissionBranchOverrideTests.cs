@@ -102,6 +102,35 @@ public sealed class PermissionBranchOverrideTests
         }
     }
 
+    [Fact]
+    public async Task Inheritance_can_be_disabled_without_disabling_explicit_branch_states()
+    {
+        using var fixture = new Fixture(PermissionPolicySnapshot.Default with
+            { RoleCompanyInheritance = false, UserCompanyInheritance = false, BranchOverrideManagement = false });
+        fixture.Store.Set("RC", ScopedPermissionKey.BuildRoleCompany("Accountant", fixture.Company), PermissionStatus.Allow);
+        fixture.Store.Set("UC", ScopedPermissionKey.BuildUserCompany(fixture.User, fixture.Company), PermissionStatus.Allow);
+        using var scope = fixture.Current.Change(fixture.Company, fixture.Branch);
+        Assert.Equal(PermissionStatus.None, await new RoleCompanyPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+        Assert.Equal(PermissionStatus.None, await new UserCompanyPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+        fixture.Store.Set("RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Accountant", fixture.Company, fixture.Branch), PermissionStatus.Allow);
+        fixture.Store.Set("UCB", ScopedPermissionKey.BuildUserCompanyBranch(fixture.User, fixture.Company, fixture.Branch), PermissionStatus.Allow);
+        Assert.Equal(PermissionStatus.Allow, await new RoleCompanyBranchPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+        Assert.Equal(PermissionStatus.Allow, await new UserCompanyBranchPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+    }
+
+    [Fact]
+    public async Task Freezing_branch_management_does_not_ignore_stored_denials()
+    {
+        using var fixture = new Fixture(PermissionPolicySnapshot.Default with { BranchOverrideManagement = false });
+        fixture.Store.Set("RC", ScopedPermissionKey.BuildRoleCompany("Accountant", fixture.Company), PermissionStatus.Allow);
+        fixture.Store.Set("RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Accountant", fixture.Company, fixture.Branch), PermissionStatus.Deny);
+        fixture.Store.Set("UC", ScopedPermissionKey.BuildUserCompany(fixture.User, fixture.Company), PermissionStatus.Allow);
+        fixture.Store.Set("UCB", ScopedPermissionKey.BuildUserCompanyBranch(fixture.User, fixture.Company, fixture.Branch), PermissionStatus.Deny);
+        using var scope = fixture.Current.Change(fixture.Company, fixture.Branch);
+        Assert.Equal(PermissionStatus.None, await new RoleCompanyPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+        Assert.Equal(PermissionStatus.None, await new UserCompanyPermissionValueResolver(fixture.Services).ResolveAsync(fixture.Context));
+    }
+
     private sealed class Fixture : IDisposable
     {
         public Guid User { get; } = Guid.NewGuid();
@@ -112,7 +141,7 @@ public sealed class PermissionBranchOverrideTests
         public Mock<IScopedPermissionEvaluation> Evaluation { get; } = new();
         public ServiceProvider Services { get; }
         public PermissionResolveContext Context { get; }
-        public Fixture()
+        public Fixture(PermissionPolicySnapshot? policy = null)
         {
             Evaluation.Setup(x => x.IsActiveUserAsync(User, default)).ReturnsAsync(true);
             Evaluation.Setup(x => x.HasScopeAccessAsync(User, Company, Branch, default)).ReturnsAsync(true);
@@ -120,8 +149,15 @@ public sealed class PermissionBranchOverrideTests
             Evaluation.Setup(x => x.GetCompanyRolesForBranchAsync(User, Company, Branch, default)).ReturnsAsync(Array.Empty<string>());
             Evaluation.Setup(x => x.GetCompanyRoleNamesAsync(User, Company, default)).ReturnsAsync(Array.Empty<string>());
             Evaluation.Setup(x => x.GetBranchRoleNamesAsync(User, Company, Branch, default)).ReturnsAsync(new[] { "Accountant" });
-            Services = new ServiceCollection().AddSingleton(Evaluation.Object).AddSingleton<ICurrentOrganization>(Current)
-                .AddSingleton<IPermissionStore>(Store).BuildServiceProvider();
+            var services = new ServiceCollection().AddSingleton(Evaluation.Object).AddSingleton<ICurrentOrganization>(Current)
+                .AddSingleton<IPermissionStore>(Store);
+            if (policy is not null)
+            {
+                var policies = new Mock<IPermissionPolicyAccessor>();
+                policies.Setup(x => x.GetAsync()).ReturnsAsync(policy);
+                services.AddSingleton(policies.Object);
+            }
+            Services = services.BuildServiceProvider();
             Context = new(new PermissionDefinition { Name = "Invoices:Create" }, new ClaimsPrincipal(new ClaimsIdentity(
                 [new Claim(ClaimTypes.NameIdentifier, User.ToString("D"))], "test")));
         }
