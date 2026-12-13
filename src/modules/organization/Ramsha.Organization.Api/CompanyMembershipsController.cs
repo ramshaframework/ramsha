@@ -1,7 +1,6 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Ramsha.AspNetCore.Mvc;
-using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Shared;
 
@@ -15,7 +14,7 @@ public class CompanyMembershipsController(ICompanyMembershipQueryService queries
 {
     [Authorize(Policy = OrganizationPermissions.Access.Manage)]
     [HttpGet("candidates")]
-    public Task<IReadOnlyList<UserInfo<Guid>>> Candidates(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
+    public Task<IReadOnlyList<CompanyMemberUserDto>> Candidates(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
         => queries.SearchUsersAsync(companyId, search, take, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]
@@ -61,7 +60,7 @@ public class CompanyRolesController(ICompanyRoleQueryService roles) : RamshaApiC
 {
     [Authorize(Policy = OrganizationPermissions.RoleAssignments.Default)]
     [HttpGet]
-    public Task<IReadOnlyList<RoleInfo<Guid>>> Search(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
+    public Task<IReadOnlyList<CompanyRoleOptionDto>> Search(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
         => roles.SearchRolesAsync(companyId, search, take, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]

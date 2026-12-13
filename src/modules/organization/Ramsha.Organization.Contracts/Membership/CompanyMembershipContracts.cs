@@ -1,5 +1,3 @@
-using Ramsha.Common.Domain;
-
 namespace Ramsha.Organization.Contracts;
 
 /// <summary>Explicit memberships by default. IncludeUsersWithoutMembership is allowed only with RoleId, for retained role assignees.
@@ -10,7 +8,7 @@ public sealed record CompanyMemberQuery(int PageNumber = 1, int PageSize = 25,
 
 public sealed record CompanyMemberRoleDto(OrganizationRoleAssignmentDto Assignment, string? RoleName);
 public sealed record CompanyMemberBranchDto(Guid Id, string Code, string DisplayName, bool IsActive);
-public sealed record CompanyMemberDto(Guid CompanyId, Guid UserId, UserInfo<Guid>? User, bool HasExplicitMembership,
+public sealed record CompanyMemberDto(Guid CompanyId, Guid UserId, CompanyMemberUserDto? User, bool HasExplicitMembership,
     bool HasGlobalAccess, BranchAccessMode? BranchAccessMode,
     IReadOnlyList<CompanyMemberBranchDto> Branches, IReadOnlyList<CompanyMemberRoleDto> Roles);
 public sealed record CompanyMemberPageDto(int TotalCount, int PageNumber, int PageSize,
@@ -34,7 +32,7 @@ public sealed record CompanyMemberAccessPreviewDto(string AccessVersion, bool Ha
 public interface ICompanyMembershipQueryService
 {
     /// <summary>Bounded directory search for the add-member picker; requires access-management authority.</summary>
-    Task<IReadOnlyList<UserInfo<Guid>>> SearchUsersAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CompanyMemberUserDto>> SearchUsersAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CompanyMemberBranchDto>> GetBranchesAsync(Guid companyId, CancellationToken cancellationToken = default);
     Task<CompanyMemberPageDto> GetMembersAsync(Guid companyId, CompanyMemberQuery query, CancellationToken cancellationToken = default);
     /// <summary>Also returns access/retained roles for a known user without explicit membership.</summary>
@@ -54,7 +52,7 @@ public interface ICompanyMembershipService
 public interface ICompanyRoleQueryService
 {
     /// <summary>Shared role definitions, NOT roles owned by this company. Bounded search, not a full catalog.</summary>
-    Task<IReadOnlyList<RoleInfo<Guid>>> SearchRolesAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<CompanyRoleOptionDto>> SearchRolesAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
     /// <summary>Users holding this exact assignment scope, including retained assignments without membership and inactive/expired assignments.</summary>
     Task<CompanyMemberPageDto> GetMembersAsync(Guid companyId, Guid roleId, Guid? branchId = null,
         int pageNumber = 1, int pageSize = 25, CancellationToken cancellationToken = default);

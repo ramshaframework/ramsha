@@ -7,7 +7,7 @@ namespace Ramsha.Organization.Application;
 public class CompanyRoleQueryService(IRoleFinder<Guid> roles, ICompanyMembershipQueryService members,
     IOrganizationScopeAccessValidator access, IOrganizationManagementAuthorizer authorizer) : ICompanyRoleQueryService
 {
-    public virtual async Task<IReadOnlyList<RoleInfo<Guid>>> SearchRolesAsync(Guid companyId, string? search = null,
+    public virtual async Task<IReadOnlyList<CompanyRoleOptionDto>> SearchRolesAsync(Guid companyId, string? search = null,
         int take = 25, CancellationToken cancellationToken = default)
     {
         await authorizer.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, companyId, cancellationToken: cancellationToken);
@@ -17,7 +17,9 @@ public class CompanyRoleQueryService(IRoleFinder<Guid> roles, ICompanyMembership
         if (await access.GetCompanyAsync(companyId, cancellationToken) is null)
             throw new RamshaErrorException(RamshaResultStatus.NotFound)
                 .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.CompanyWasNotFound);
-        return await roles.SearchAsync(search?.Trim(), take, cancellationToken);
+        return (await roles.SearchAsync(search?.Trim(), take, cancellationToken))
+            .Select(role => new CompanyRoleOptionDto(role.Id, role.Name, role.IsDefault, role.IsSystem))
+            .ToArray();
     }
 
     public virtual Task<CompanyMemberPageDto> GetMembersAsync(Guid companyId, Guid roleId, Guid? branchId = null,

@@ -316,4 +316,45 @@ public partial class OrganizationTests
         Assert.False((await f.Queries.GetMemberAsync(company.Id, user)).HasExplicitMembership);
     }
 
+    [Fact]
+    public void Membership_public_contracts_use_organization_DTOs_instead_of_domain_read_models()
+    {
+        Assert.Equal(typeof(CompanyMemberUserDto), typeof(CompanyMemberDto).GetProperty(nameof(CompanyMemberDto.User))!.PropertyType);
+        Assert.Equal(typeof(Task<IReadOnlyList<CompanyMemberUserDto>>),
+            typeof(ICompanyMembershipQueryService).GetMethod(nameof(ICompanyMembershipQueryService.SearchUsersAsync))!.ReturnType);
+        Assert.Equal(typeof(Task<IReadOnlyList<CompanyRoleOptionDto>>),
+            typeof(ICompanyRoleQueryService).GetMethod(nameof(ICompanyRoleQueryService.SearchRolesAsync))!.ReturnType);
+        Assert.Same(typeof(ICompanyMembershipQueryService).Assembly, typeof(CompanyMemberUserDto).Assembly);
+        Assert.Same(typeof(ICompanyRoleQueryService).Assembly, typeof(CompanyRoleOptionDto).Assembly);
+        Assert.DoesNotContain(typeof(ICompanyMembershipQueryService).Assembly.GetReferencedAssemblies(),
+            reference => reference.Name == "Ramsha.Common.Domain");
+        Assert.Equal(typeof(Task<IReadOnlyList<CompanyMemberUserDto>>),
+            typeof(Ramsha.Organization.Api.CompanyMembershipsController).GetMethod("Candidates")!.ReturnType);
+        Assert.Equal(typeof(Task<IReadOnlyList<CompanyRoleOptionDto>>),
+            typeof(Ramsha.Organization.Api.CompanyRolesController).GetMethod("Search")!.ReturnType);
+    }
+
+    [Fact]
+    public async Task Membership_user_and_role_mapping_preserves_the_public_metadata_fields()
+    {
+        await using var f = new MembershipDatabase(); await f.Initialize();
+        var company = new Company("dto", "DTO"); var userId = f.AddUser("MappedUser"); var roleId = f.AddRole("MappedRole");
+        f.Users[userId] = f.Users[userId] with { IsLockedOut = true };
+        f.Roles[roleId] = f.Roles[roleId] with { IsDefault = true, IsSystem = true };
+        await f.InDatabase(db =>
+        {
+            db.AddRange(company, new UserCompanyAccess(userId, company.Id, BranchAccessMode.AllBranches));
+            return Task.CompletedTask;
+        });
+        var expectedUser = new CompanyMemberUserDto(userId, "MappedUser", "MappedUser@example.com", true);
+        Assert.Equal(System.Text.Json.JsonSerializer.Serialize(f.Users[userId]),
+            System.Text.Json.JsonSerializer.Serialize(expectedUser));
+        Assert.Equal(expectedUser, Assert.Single(await f.Queries.SearchUsersAsync(company.Id, "MappedUser")));
+        Assert.Equal(expectedUser, (await f.Queries.GetMemberAsync(company.Id, userId)).User);
+        Assert.Equal(expectedUser, Assert.Single((await f.Queries.GetMembersAsync(company.Id, new())).Items).User);
+        var roleQueries = f.Services.GetRequiredService<ICompanyRoleQueryService>();
+        Assert.Equal(new CompanyRoleOptionDto(roleId, "MappedRole", true, true),
+            Assert.Single(await roleQueries.SearchRolesAsync(company.Id, "MappedRole")));
+    }
+
 }

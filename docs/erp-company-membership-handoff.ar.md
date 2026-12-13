@@ -13,6 +13,8 @@
 - `ICompanyMembershipService`: إضافة وصول وأدوار، معاينة استبدال الوصول، حفظه، وإزالة الوصول الصريح.
 - `ICompanyRoleQueryService`: البحث في تعريفات الأدوار المشتركة، وقراءة أعضاء الدور ضمن نطاق محدد.
 
+أنواع النقل العامة هي `CompanyMemberUserDto` لبيانات المستخدم و`CompanyRoleOptionDto` لخيارات الدور، داخل Organization.Contracts. لا تستخدم `UserInfo` أو `RoleInfo` في API clients؛ هذه نماذج داخلية لخدمات البحث. أسماء حقول JSON لم تتغير.
+
 ## خريطة الشاشات
 
 المسارات التالية تابعة إلى `/api/organization/companies/{companyId}`:

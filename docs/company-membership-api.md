@@ -20,6 +20,11 @@ and `IRoleFinder<Guid>` with bulk lookups. `AddOrganizationIdentity()` supplies 
 Identity adapters; other applications can supply their own. There is no Identity
 assembly dependency in Organization.Application or Persistence.
 
+Public responses use `CompanyMemberUserDto` and `CompanyRoleOptionDto`, both declared
+in Organization.Contracts. Application maps the internal `UserInfo<Guid>` /
+`RoleInfo<Guid>` finder models into these DTOs. Domain finder models are never
+exposed by membership contracts or controllers; existing JSON field names are unchanged.
+
 `ICompanyMembershipReader` in Domain is the replaceable database paging boundary.
 The EF implementation resolves `IOrganizationDbContext`, honoring an application's
 replacement context. Count, filters, stable ordering and paging run in SQL; metadata

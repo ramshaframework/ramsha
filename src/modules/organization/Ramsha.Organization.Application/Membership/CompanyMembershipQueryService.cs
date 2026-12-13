@@ -12,13 +12,13 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
     IRepository<RoleBranchAssignment> branchRoles, IUserFinder<Guid> users, IRoleFinder<Guid> roles,
     IOrganizationManagementAuthorizer authorizer) : ICompanyMembershipQueryService
 {
-    public virtual async Task<IReadOnlyList<UserInfo<Guid>>> SearchUsersAsync(Guid companyId, string? search = null,
+    public virtual async Task<IReadOnlyList<CompanyMemberUserDto>> SearchUsersAsync(Guid companyId, string? search = null,
         int take = 25, CancellationToken cancellationToken = default)
     {
         await authorizer.AuthorizeAsync(OrganizationPermissions.Access.Manage, companyId, cancellationToken: cancellationToken);
         if (take is < 1 or > 100 || search?.Length > 250) throw InvalidQuery();
         await RequireCompany(companyId, cancellationToken);
-        return await users.SearchAsync(search?.Trim(), take, cancellationToken);
+        return (await users.SearchAsync(search?.Trim(), take, cancellationToken)).Select(MapUser).ToArray();
     }
 
     public virtual async Task<IReadOnlyList<CompanyMemberBranchDto>> GetBranchesAsync(Guid companyId, CancellationToken cancellationToken = default)
@@ -83,7 +83,7 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
         var branchRows = await branchRoles.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
         var roleIds = companyRows.Select(x => x.RoleId).Concat(branchRows.Select(x => x.RoleId)).Distinct().ToArray();
         var roleNames = (await roles.FindByIdsAsync(roleIds, ct)).ToDictionary(x => x.Id, x => x.Name);
-        var userInfo = (await users.FindByIdsAsync(ids, ct)).ToDictionary(x => x.Id);
+        var userInfo = (await users.FindByIdsAsync(ids, ct)).ToDictionary(x => x.Id, MapUser);
         var branchIds = accessRows.Select(x => x.BranchId).Distinct().ToArray();
         var branchInfo = (await branches.ReadOnlyListAsync(x => x.CompanyId == companyId && branchIds.Contains(x.Id), cancellationToken: ct))
             .ToDictionary(x => x.Id);
@@ -106,6 +106,9 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
                 globalIds.Contains(id), member?.BranchAccessMode, selected, assigned);
         }).ToArray();
     }
+
+    private static CompanyMemberUserDto MapUser(UserInfo<Guid> user)
+        => new(user.Id, user.UserName, user.Email, user.IsLockedOut);
 
     private static RamshaErrorException InvalidQuery() => new RamshaErrorException(RamshaResultStatus.Invalid)
         .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidMembershipQuery);
