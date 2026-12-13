@@ -21,7 +21,7 @@
 
   <PropertyGroup>
     <UseLocalRamsha Condition="'$(UseLocalRamsha)' == ''">true</UseLocalRamsha>
-    <RamshaSourceRoot Condition="'$(RamshaSourceRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../ramsha'))</RamshaSourceRoot>
+    <RamshaSourceRoot Condition="'$(RamshaSourceRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../ramshaframework/ramsha'))</RamshaSourceRoot>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(UseLocalRamsha)' == 'true'">
