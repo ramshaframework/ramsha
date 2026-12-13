@@ -1,0 +1,486 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!--
+    Local-only Ramsha source references for ERP development.
+
+    Copy this file to the ERP repository root as Ramsha.Local.targets.
+    Add Ramsha.Local.targets to the ERP .gitignore.
+    Import it from the ERP Directory.Build.targets:
+
+      <Import Project="$(MSBuildThisFileDirectory)Ramsha.Local.targets"
+              Condition="Exists('$(MSBuildThisFileDirectory)Ramsha.Local.targets')" />
+
+    Keep existing PackageReference entries in every ERP .csproj unchanged.
+    Set UseLocalRamsha=false to use the original NuGet references again.
+    Override RamshaSourceRoot below if the repositories are not siblings.
+    This file requires no .sln/.slnx changes.
+
+    Mapping covers all 76 current Ramsha library projects under src/.
+    Add a mapping here when introducing a new Ramsha package later.
+  -->
+
+  <PropertyGroup>
+    <UseLocalRamsha Condition="'$(UseLocalRamsha)' == ''">true</UseLocalRamsha>
+    <RamshaSourceRoot Condition="'$(RamshaSourceRoot)' == ''">$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)../ramsha'))</RamshaSourceRoot>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(UseLocalRamsha)' == 'true'">
+    <!-- Ramsha.Account -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account/Ramsha.Account.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account'))' != ''" />
+
+    <!-- Ramsha.Account.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Api/Ramsha.Account.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Api'))' != ''" />
+
+    <!-- Ramsha.Account.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Application/Ramsha.Account.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Application'))' != ''" />
+
+    <!-- Ramsha.Account.Auth.ApiAuth -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Auth.ApiAuth/Ramsha.Account.Auth.ApiAuth.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Auth.ApiAuth'))' != ''" />
+
+    <!-- Ramsha.Account.Auth.JwtAuth -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Auth.JwtAuth'))' != ''" />
+
+    <!-- Ramsha.Account.Auth.JwtAuth.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Auth.JwtAuth.Contracts/Ramsha.Account.Auth.JwtAuth.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Auth.JwtAuth.Contracts'))' != ''" />
+
+    <!-- Ramsha.Account.Auth.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Auth.Shared/Ramsha.Account.Auth.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Auth.Shared'))' != ''" />
+
+    <!-- Ramsha.Account.Auth.WebAuth -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Auth.WebAuth/Ramsha.Account.Auth.WebAuth.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Auth.WebAuth'))' != ''" />
+
+    <!-- Ramsha.Account.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Contracts/Ramsha.Account.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Contracts'))' != ''" />
+
+    <!-- Ramsha.Account.Web -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/account/Ramsha.Account.Web/Ramsha.Account.Web.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Account.Web'))' != ''" />
+
+    <!-- Ramsha.AspNetCore -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/aspnetcore/Ramsha.AspNetCore/Ramsha.AspNetCore.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.AspNetCore'))' != ''" />
+
+    <!-- Ramsha.AspNetCore.Authentication.Jwt -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/aspnetcore/Ramsha.AspNetCore.Authentication.Jwt/Ramsha.AspNetCore.Authentication.Jwt.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.AspNetCore.Authentication.Jwt'))' != ''" />
+
+    <!-- Ramsha.AspNetCore.Mvc -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/aspnetcore/Ramsha.AspNetCore.Mvc/Ramsha.AspNetCore.Mvc.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.AspNetCore.Mvc'))' != ''" />
+
+    <!-- Ramsha.Authorization -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Authorization'))' != ''" />
+
+    <!-- Ramsha.Autofac -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/dependency-injection/Ramsha.Autofac/Ramsha.Autofac.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Autofac'))' != ''" />
+
+    <!-- Ramsha.Caching -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/caching/Ramsha.Caching/Ramsha.Caching.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Caching'))' != ''" />
+
+    <!-- Ramsha.Caching.Redis -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/caching/Ramsha.Caching.Redis/Ramsha.Caching.Redis.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Caching.Redis'))' != ''" />
+
+    <!-- Ramsha.Common.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/common/Ramsha.Common.Application/Ramsha.Common.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Common.Application'))' != ''" />
+
+    <!-- Ramsha.Common.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Common.Contracts'))' != ''" />
+
+    <!-- Ramsha.Common.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Common.Domain'))' != ''" />
+
+    <!-- Ramsha.Core -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/Ramsha.Core/Ramsha.Core.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Core'))' != ''" />
+
+    <!-- Ramsha.EntityFrameworkCore -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/entity-framework-core/Ramsha.EntityFrameworkCore/Ramsha.EntityFrameworkCore.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.EntityFrameworkCore'))' != ''" />
+
+    <!-- Ramsha.EntityFrameworkCore.PostgreSql -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.PostgreSql/Ramsha.EntityFrameworkCore.PostgreSql.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.EntityFrameworkCore.PostgreSql'))' != ''" />
+
+    <!-- Ramsha.EntityFrameworkCore.Sqlite -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.Sqlite/Ramsha.EntityFrameworkCore.Sqlite.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.EntityFrameworkCore.Sqlite'))' != ''" />
+
+    <!-- Ramsha.EntityFrameworkCore.SqlServer -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.SqlServer/Ramsha.EntityFrameworkCore.SqlServer.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.EntityFrameworkCore.SqlServer'))' != ''" />
+
+    <!-- Ramsha.Files -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/files/Ramsha.Files/Ramsha.Files.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Files'))' != ''" />
+
+    <!-- Ramsha.Identity -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity'))' != ''" />
+
+    <!-- Ramsha.Identity.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Api/Ramsha.Identity.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Api'))' != ''" />
+
+    <!-- Ramsha.Identity.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Application/Ramsha.Identity.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Application'))' != ''" />
+
+    <!-- Ramsha.Identity.AspNetCore -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.AspNetCore/Ramsha.Identity.AspNetCore.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.AspNetCore'))' != ''" />
+
+    <!-- Ramsha.Identity.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Contracts/Ramsha.Identity.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Contracts'))' != ''" />
+
+    <!-- Ramsha.Identity.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Domain'))' != ''" />
+
+    <!-- Ramsha.Identity.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Persistence'))' != ''" />
+
+    <!-- Ramsha.Identity.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/identity/Ramsha.Identity.Shared/Ramsha.Identity.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Identity.Shared'))' != ''" />
+
+    <!-- Ramsha.Jwt.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/jwt/Ramsha.Jwt.Domain/Ramsha.Jwt.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Jwt.Domain'))' != ''" />
+
+    <!-- Ramsha.Jwt.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/jwt/Ramsha.Jwt.Persistence/Ramsha.Jwt.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Jwt.Persistence'))' != ''" />
+
+    <!-- Ramsha.Localization -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/localization/Ramsha.Localization/Ramsha.Localization.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Localization'))' != ''" />
+
+    <!-- Ramsha.Localization.Abstractions -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Localization.Abstractions'))' != ''" />
+
+    <!-- Ramsha.LocalMessaging -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/messaging/Ramsha.LocalMessaging/Ramsha.LocalMessaging.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.LocalMessaging'))' != ''" />
+
+    <!-- Ramsha.LocalMessaging.Abstractions -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/messaging/Ramsha.LocalMessaging.Abstractions/Ramsha.LocalMessaging.Abstractions.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.LocalMessaging.Abstractions'))' != ''" />
+
+    <!-- Ramsha.Organization -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization/Ramsha.Organization.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization'))' != ''" />
+
+    <!-- Ramsha.Organization.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Api/Ramsha.Organization.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Api'))' != ''" />
+
+    <!-- Ramsha.Organization.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Application/Ramsha.Organization.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Application'))' != ''" />
+
+    <!-- Ramsha.Organization.AspNetCore -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.AspNetCore/Ramsha.Organization.AspNetCore.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.AspNetCore'))' != ''" />
+
+    <!-- Ramsha.Organization.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Contracts'))' != ''" />
+
+    <!-- Ramsha.Organization.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Domain'))' != ''" />
+
+    <!-- Ramsha.Organization.Identity -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Identity'))' != ''" />
+
+    <!-- Ramsha.Organization.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Persistence/Ramsha.Organization.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Persistence'))' != ''" />
+
+    <!-- Ramsha.Organization.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Shared/Ramsha.Organization.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Shared'))' != ''" />
+
+    <!-- Ramsha.Permissions -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions'))' != ''" />
+
+    <!-- Ramsha.Permissions.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Api/Ramsha.Permissions.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Api'))' != ''" />
+
+    <!-- Ramsha.Permissions.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Application'))' != ''" />
+
+    <!-- Ramsha.Permissions.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Contracts'))' != ''" />
+
+    <!-- Ramsha.Permissions.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Domain/Ramsha.Permissions.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Domain'))' != ''" />
+
+    <!-- Ramsha.Permissions.Organization -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Organization/Ramsha.Permissions.Organization.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Organization'))' != ''" />
+
+    <!-- Ramsha.Permissions.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Persistence'))' != ''" />
+
+    <!-- Ramsha.Permissions.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Shared/Ramsha.Permissions.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Shared'))' != ''" />
+
+    <!-- Ramsha.Security -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/security/Ramsha.Security/Ramsha.Security.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Security'))' != ''" />
+
+    <!-- Ramsha.Settings -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/settings/Ramsha.Settings/Ramsha.Settings.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Settings'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Api/Ramsha.SettingsManagement.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Api'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Application/Ramsha.SettingsManagement.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Application'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.AspNetCore -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.AspNetCore/Ramsha.SettingsManagement.AspNetCore.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.AspNetCore'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Contracts/Ramsha.SettingsManagement.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Contracts'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Domain/Ramsha.SettingsManagement.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Domain'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Persistence/Ramsha.SettingsManagement.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Persistence'))' != ''" />
+
+    <!-- Ramsha.SettingsManagement.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/settings-management/Ramsha.SettingsManagement.Shared/Ramsha.SettingsManagement.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.SettingsManagement.Shared'))' != ''" />
+
+    <!-- Ramsha.Translations -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations/Ramsha.Translations.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations'))' != ''" />
+
+    <!-- Ramsha.Translations.Api -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Api/Ramsha.Translations.Api.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Api'))' != ''" />
+
+    <!-- Ramsha.Translations.Application -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Application/Ramsha.Translations.Application.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Application'))' != ''" />
+
+    <!-- Ramsha.Translations.Contracts -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Contracts/Ramsha.Translations.Contracts.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Contracts'))' != ''" />
+
+    <!-- Ramsha.Translations.Domain -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Domain/Ramsha.Translations.Domain.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Domain'))' != ''" />
+
+    <!-- Ramsha.Translations.Persistence -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Persistence'))' != ''" />
+
+    <!-- Ramsha.Translations.Shared -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/translations/Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Translations.Shared'))' != ''" />
+
+    <!-- Ramsha.UnitOfWork -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/infrastructure/Ramsha.UnitOfWork/Ramsha.UnitOfWork.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.UnitOfWork'))' != ''" />
+
+    <!-- Ramsha.UnitOfWork.Abstractions -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/framework/infrastructure/Ramsha.UnitOfWork.Abstractions/Ramsha.UnitOfWork.Abstractions.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.UnitOfWork.Abstractions'))' != ''" />
+
+    <!-- Remove only package IDs mapped above, after evaluating all replacements. -->
+    <PackageReference Remove="Ramsha.Account" />
+    <PackageReference Remove="Ramsha.Account.Api" />
+    <PackageReference Remove="Ramsha.Account.Application" />
+    <PackageReference Remove="Ramsha.Account.Auth.ApiAuth" />
+    <PackageReference Remove="Ramsha.Account.Auth.JwtAuth" />
+    <PackageReference Remove="Ramsha.Account.Auth.JwtAuth.Contracts" />
+    <PackageReference Remove="Ramsha.Account.Auth.Shared" />
+    <PackageReference Remove="Ramsha.Account.Auth.WebAuth" />
+    <PackageReference Remove="Ramsha.Account.Contracts" />
+    <PackageReference Remove="Ramsha.Account.Web" />
+    <PackageReference Remove="Ramsha.AspNetCore" />
+    <PackageReference Remove="Ramsha.AspNetCore.Authentication.Jwt" />
+    <PackageReference Remove="Ramsha.AspNetCore.Mvc" />
+    <PackageReference Remove="Ramsha.Authorization" />
+    <PackageReference Remove="Ramsha.Autofac" />
+    <PackageReference Remove="Ramsha.Caching" />
+    <PackageReference Remove="Ramsha.Caching.Redis" />
+    <PackageReference Remove="Ramsha.Common.Application" />
+    <PackageReference Remove="Ramsha.Common.Contracts" />
+    <PackageReference Remove="Ramsha.Common.Domain" />
+    <PackageReference Remove="Ramsha.Core" />
+    <PackageReference Remove="Ramsha.EntityFrameworkCore" />
+    <PackageReference Remove="Ramsha.EntityFrameworkCore.PostgreSql" />
+    <PackageReference Remove="Ramsha.EntityFrameworkCore.Sqlite" />
+    <PackageReference Remove="Ramsha.EntityFrameworkCore.SqlServer" />
+    <PackageReference Remove="Ramsha.Files" />
+    <PackageReference Remove="Ramsha.Identity" />
+    <PackageReference Remove="Ramsha.Identity.Api" />
+    <PackageReference Remove="Ramsha.Identity.Application" />
+    <PackageReference Remove="Ramsha.Identity.AspNetCore" />
+    <PackageReference Remove="Ramsha.Identity.Contracts" />
+    <PackageReference Remove="Ramsha.Identity.Domain" />
+    <PackageReference Remove="Ramsha.Identity.Persistence" />
+    <PackageReference Remove="Ramsha.Identity.Shared" />
+    <PackageReference Remove="Ramsha.Jwt.Domain" />
+    <PackageReference Remove="Ramsha.Jwt.Persistence" />
+    <PackageReference Remove="Ramsha.Localization" />
+    <PackageReference Remove="Ramsha.Localization.Abstractions" />
+    <PackageReference Remove="Ramsha.LocalMessaging" />
+    <PackageReference Remove="Ramsha.LocalMessaging.Abstractions" />
+    <PackageReference Remove="Ramsha.Organization" />
+    <PackageReference Remove="Ramsha.Organization.Api" />
+    <PackageReference Remove="Ramsha.Organization.Application" />
+    <PackageReference Remove="Ramsha.Organization.AspNetCore" />
+    <PackageReference Remove="Ramsha.Organization.Contracts" />
+    <PackageReference Remove="Ramsha.Organization.Domain" />
+    <PackageReference Remove="Ramsha.Organization.Identity" />
+    <PackageReference Remove="Ramsha.Organization.Persistence" />
+    <PackageReference Remove="Ramsha.Organization.Shared" />
+    <PackageReference Remove="Ramsha.Permissions" />
+    <PackageReference Remove="Ramsha.Permissions.Api" />
+    <PackageReference Remove="Ramsha.Permissions.Application" />
+    <PackageReference Remove="Ramsha.Permissions.Contracts" />
+    <PackageReference Remove="Ramsha.Permissions.Domain" />
+    <PackageReference Remove="Ramsha.Permissions.Organization" />
+    <PackageReference Remove="Ramsha.Permissions.Persistence" />
+    <PackageReference Remove="Ramsha.Permissions.Shared" />
+    <PackageReference Remove="Ramsha.Security" />
+    <PackageReference Remove="Ramsha.Settings" />
+    <PackageReference Remove="Ramsha.SettingsManagement" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Api" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Application" />
+    <PackageReference Remove="Ramsha.SettingsManagement.AspNetCore" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Contracts" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Domain" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Persistence" />
+    <PackageReference Remove="Ramsha.SettingsManagement.Shared" />
+    <PackageReference Remove="Ramsha.Translations" />
+    <PackageReference Remove="Ramsha.Translations.Api" />
+    <PackageReference Remove="Ramsha.Translations.Application" />
+    <PackageReference Remove="Ramsha.Translations.Contracts" />
+    <PackageReference Remove="Ramsha.Translations.Domain" />
+    <PackageReference Remove="Ramsha.Translations.Persistence" />
+    <PackageReference Remove="Ramsha.Translations.Shared" />
+    <PackageReference Remove="Ramsha.UnitOfWork" />
+    <PackageReference Remove="Ramsha.UnitOfWork.Abstractions" />
+  </ItemGroup>
+</Project>
