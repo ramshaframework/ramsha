@@ -161,7 +161,7 @@ public class PermissionRoleLifecycleTests
         var grants = services.GetRequiredService<IPermissionManager>();
         Assert.True((await grants.AssignAsync("test:company", "RC", ScopedPermissionKey.BuildRoleCompany(role.Name, a.Id))).Succeeded);
         Assert.True((await grants.AssignAsync("test:scoped", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch(role.Name, b.Id, b1.Id))).Succeeded);
-        // Same role name, wrong grant family or membership source must not leak.
+        // Global R stays independent. A branch assignment now inherits the same role's company RC baseline.
         await grants.AssignAsync("test:read", "R", role.Name);
         await grants.AssignAsync("test:read", "RC", ScopedPermissionKey.BuildRoleCompany(role.Name, b.Id));
         var checker = services.GetRequiredService<IPermissionChecker>(); var current = services.GetRequiredService<ICurrentOrganization>();
@@ -175,7 +175,8 @@ public class PermissionRoleLifecycleTests
             using var scope = current.Change(company, branch);
             Assert.Equal(companyPermission, await checker.IsAssignedAsync(actor, "test:company"));
             Assert.Equal(branchPermission, await checker.IsAssignedAsync(actor, "test:scoped"));
-            Assert.False(await checker.IsAssignedAsync(actor, "test:read"));
+            Assert.Equal(user == bob.Id && company == b.Id && branch == b1.Id,
+                await checker.IsAssignedAsync(actor, "test:read"));
             var snapshot = await services.GetRequiredService<IEffectivePermissionsService>().GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch });
             Assert.True(snapshot.Succeeded); Assert.NotNull(snapshot.Value);
             Assert.Equal(companyPermission, snapshot.Value.GrantedPermissions.Contains("test:company"));

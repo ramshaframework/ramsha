@@ -106,7 +106,7 @@ cancellationToken
         CancellationToken cancellationToken = default)
     {
         // ManageGlobal is defined with provider ["U"] only, so scoped grants can never satisfy it.
-        return await grants.AnyAsync(p => p.ProviderName == PermissionProviderNames.User && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName, cancellationToken);
+        return await grants.AnyAsync(p => p.ProviderName == PermissionProviderNames.User && p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == options.Value.ManageGlobalPermissionName && !p.IsDenied, cancellationToken);
     }
     public async Task<ActorPermissionCapabilities> EvaluateActorCapabilitiesAsync(
         ClaimsPrincipal actor,
@@ -265,21 +265,69 @@ cancellationToken);
         // assigning a role that carries permissions they do not effectively hold in this scope.
         if (isActivatingOrCreating && !hasManageGlobal)
         {
-            var roleProvider = branchId.HasValue ? PermissionProviderNames.RoleCompanyBranch : PermissionProviderNames.RoleCompany;
-            var roleKey = branchId.HasValue ? ScopedPermissionKey.BuildRoleCompanyBranch(exactRoleName, companyId, branchId.Value)
-                : ScopedPermissionKey.BuildRoleCompany(exactRoleName, companyId);
-            var rolePermissions = (await grants.ReadOnlyListAsync(
-                p => p.ProviderName == roleProvider && p.ProviderKey == roleKey,
-                cancellationToken: cancellationToken)).Select(p => p.Name).Distinct(StringComparer.Ordinal).ToArray();
-            await EnsureActorHoldsAllPermissionsInScopeAsync(
-                actor,
-                actorId,
-                companyId,
-                branchId,
-                rolePermissions,
-                cancellationToken);
+            if (branchId.HasValue)
+            {
+                await EnsureRoleDelegationAsync(actor, actorId, exactRoleName, companyId, branchId, cancellationToken);
+            }
+            else
+            {
+                await EnsureRoleDelegationAsync(actor, actorId, exactRoleName, companyId, null, cancellationToken);
+                // A company assignment also consumes existing overrides in each accessible branch.
+                foreach (var branch in await orgAccessValidator.GetAccessibleBranchesAsync(targetUserId, companyId, cancellationToken))
+                    await EnsureRoleDelegationAsync(actor, actorId, exactRoleName, companyId, branch.Id, cancellationToken);
+            }
         }
     }
+    private async Task EnsureRoleDelegationAsync(ClaimsPrincipal actor, Guid actorId, string roleName,
+        Guid companyId, Guid? branchId, CancellationToken ct)
+    {
+        var companyKey = ScopedPermissionKey.BuildRoleCompany(roleName, companyId);
+        var branchKey = branchId.HasValue ? ScopedPermissionKey.BuildRoleCompanyBranch(roleName, companyId, branchId.Value) : null;
+        var rows = await grants.ReadOnlyListAsync(p =>
+            (p.ProviderName == PermissionProviderNames.RoleCompany && p.ProviderKey == companyKey) ||
+            (branchKey != null && p.ProviderName == PermissionProviderNames.RoleCompanyBranch && p.ProviderKey == branchKey),
+            cancellationToken: ct);
+        var denied = rows.Where(p => p.IsDenied).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var allowed = rows.Where(p => !p.IsDenied && !denied.Contains(p.Name))
+            .Select(p => p.Name).Distinct(StringComparer.Ordinal).ToArray();
+        await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, allowed, ct);
+    }
+
+    private async Task<string[]> GetEnablingNamesAsync(string provider, string key,
+        IReadOnlyList<PermissionInput>? changes, CancellationToken ct)
+    {
+        if (changes is null) return [];
+        var inputs = changes.Where(c => c is not null && !string.IsNullOrWhiteSpace(c.Name)).ToArray();
+        var enabling = inputs.Where(c => c.IsEnabled).Select(c => c.Name).ToHashSet(StringComparer.Ordinal);
+        string? parentProvider = null, parentKey = null;
+        if (provider == PermissionProviderNames.UserCompanyBranch &&
+            ScopedPermissionKey.TryParseUserCompanyBranch(key, out var user, out var company, out _))
+        {
+            parentProvider = PermissionProviderNames.UserCompany;
+            parentKey = ScopedPermissionKey.BuildUserCompany(user, company);
+        }
+        else if (provider == PermissionProviderNames.RoleCompanyBranch &&
+            ScopedPermissionKey.TryParseRoleCompanyBranch(key, out var role, out company, out _))
+        {
+            parentProvider = PermissionProviderNames.RoleCompany;
+            parentKey = ScopedPermissionKey.BuildRoleCompany(role, company);
+        }
+        if (parentProvider is not null)
+        {
+            var removed = inputs.Where(c => c.RemovesDirectState).Select(c => c.Name).ToArray();
+            if (removed.Length > 0)
+            {
+                var denials = (await grants.ReadOnlyListAsync(p => p.ProviderName == provider && p.ProviderKey == key &&
+                    p.IsDenied && removed.Contains(p.Name), cancellationToken: ct)).Select(p => p.Name).ToArray();
+                if (denials.Length > 0)
+                    enabling.UnionWith((await grants.ReadOnlyListAsync(p => p.ProviderName == parentProvider && p.ProviderKey == parentKey &&
+                        !p.IsDenied && denials.Contains(p.Name), cancellationToken: ct)).Select(p => p.Name));
+            }
+        }
+        // Restoring inheritance can be a privilege increase, including through legacy DELETE/false.
+        return enabling.ToArray();
+    }
+
     private async Task AuthorizeTargetAsync(
         ClaimsPrincipal actor,
         Guid actorId,
@@ -294,11 +342,8 @@ cancellationToken);
         if (!resolversManager.PermissionResolvers.Any(r => string.Equals(r.GetProviderName(), providerName, StringComparison.Ordinal)))
             throw Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnknownPermissionProvider, providerName);
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
-        var enablingNames = isUpdate && changes is not null
-            ? changes.Where(c => c is not null && c.IsEnabled && !string.IsNullOrWhiteSpace(c.Name))
-                .Select(c => c.Name)
-                .Distinct(StringComparer.Ordinal)
-                .ToArray()
+        var enablingNames = isUpdate
+            ? await GetEnablingNamesAsync(providerName, providerKey, changes, cancellationToken)
             : [];
         switch (providerName)
         {
@@ -391,9 +436,13 @@ cancellationToken);
                 }
                 if (!await CanUpdateScopeAsync(actor, actorId, companyId, branchId, cancellationToken)) throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotManageThisScope);
                 if (enablingNames.Length == 0) return;
-                var actorRoles = branchId.HasValue
-                    ? await roleAssignments.FindBranchRoleIdsAsync(actorId, companyId, branchId.Value, cancellationToken)
-                    : await roleAssignments.FindCompanyRoleIdsAsync(actorId, companyId, cancellationToken);
+                var actorRoles = (await roleAssignments.FindCompanyRoleIdsAsync(actorId, companyId, cancellationToken)).ToHashSet();
+                if (branchId.HasValue)
+                    actorRoles.UnionWith(await roleAssignments.FindBranchRoleIdsAsync(actorId, companyId, branchId.Value, cancellationToken));
+                else
+                    // RC changes also affect a role held through a branch assignment.
+                    foreach (var branch in await orgAccessValidator.GetAccessibleBranchesAsync(actorId, companyId, cancellationToken))
+                        actorRoles.UnionWith(await roleAssignments.FindBranchRoleIdsAsync(actorId, companyId, branch.Id, cancellationToken));
                 if (actorRoles.Contains(role.Id)) throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.CannotAddPermissionsToYourOwnScopedRoleAccess);
                 if (!hasManageGlobal) await EnsureActorHoldsAllPermissionsInScopeAsync(actor, actorId, companyId, branchId, enablingNames, cancellationToken);
                 return;
@@ -463,7 +512,7 @@ cancellationToken);
     {
         var key = ScopedPermissionKey.BuildUser(actorId);
         return await grants.AnyAsync(p => p.ProviderName == "U" && p.ProviderKey == key &&
-            (p.Name == options.Value.PermissionName || p.Name == options.Value.ManagePermissionName), cancellationToken);
+            !p.IsDenied && (p.Name == options.Value.PermissionName || p.Name == options.Value.ManagePermissionName), cancellationToken);
     }
     private async Task<bool> HasScopedPermissionAsync(
         ClaimsPrincipal actor,

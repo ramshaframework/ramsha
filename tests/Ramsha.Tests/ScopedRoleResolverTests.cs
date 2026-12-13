@@ -20,7 +20,9 @@ public class ScopedRoleResolverTests
         evaluation.Setup(x => x.IsActiveUserAsync(user, default)).ReturnsAsync(true);
         evaluation.Setup(x => x.HasScopeAccessAsync(user, company, branch, default)).ReturnsAsync(true);
         evaluation.Setup(x => x.GetCompanyRolesForBranchAsync(user, company, branch, default)).ReturnsAsync(new[] { "Exact:دور" });
+        evaluation.Setup(x => x.GetBranchRoleNamesAsync(user, company, branch, default)).ReturnsAsync(Array.Empty<string>());
         var store = new Mock<IPermissionStore>(MockBehavior.Strict);
+        store.Setup(x => x.IsAssignedAsync("test:read", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Exact:دور", company, branch))).ReturnsAsync(false);
         store.Setup(x => x.IsAssignedAsync("test:read", "RC", ScopedPermissionKey.BuildRoleCompany("Exact:دور", company))).ReturnsAsync(true);
         var current = new CurrentOrganization();
         var services = new ServiceCollection(); services.AddSingleton(evaluation.Object); services.AddSingleton(store.Object); services.AddSingleton<ICurrentOrganization>(current);
@@ -58,6 +60,6 @@ public class ScopedRoleResolverTests
         using (current.Change(company, branch))
             Assert.Equal(PermissionStatus.None, await new RoleCompanyBranchPermissionValueResolver(root).ResolveAsync(context));
         store.Verify(x => x.IsAssignedAsync("Read", "R", It.IsAny<string>()), Times.Never);
-        store.Verify(x => x.IsAssignedAsync("Read", "RCB", It.IsAny<string>()), Times.Never);
+        store.Verify(x => x.IsAssignedAsync("Read", "RCB", It.IsAny<string>()), Times.AtLeastOnce);
     }
 }

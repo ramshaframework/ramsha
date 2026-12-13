@@ -42,7 +42,12 @@ public abstract class ScopedUserPermissionValueResolver(IServiceProvider service
         var key = branchRequired
             ? ScopedPermissionKey.BuildUserCompanyBranch(userId, companyId, branchId!.Value)
             : ScopedPermissionKey.BuildUserCompany(userId, companyId);
-        return await services.GetRequiredService<IPermissionStore>().IsAssignedAsync(context.Permission.Name, GetProviderName(), key)
+        var store = services.GetRequiredService<IPermissionStore>();
+        if (!branchRequired && branchId.HasValue &&
+            await store.GetDirectStateAsync(context.Permission.Name, PermissionProviderNames.UserCompanyBranch,
+                ScopedPermissionKey.BuildUserCompanyBranch(userId, companyId, branchId.Value)) == PermissionStatus.Deny)
+            return PermissionStatus.None; // Suppress UC only; never veto a role or global grant.
+        return await store.GetDirectStateAsync(context.Permission.Name, GetProviderName(), key) == PermissionStatus.Allow
             ? PermissionStatus.Allow : PermissionStatus.None;
     }
 }

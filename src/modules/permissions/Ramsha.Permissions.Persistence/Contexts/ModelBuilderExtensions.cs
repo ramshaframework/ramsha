@@ -11,6 +11,7 @@ public static class ModelBuilderExtensions
         modelBuilder.Entity<Permission>(entity =>
         {
             entity.ToTable("Permissions");
+            entity.Property(x => x.IsDenied).HasDefaultValue(false);
             entity.HasKey(x => x.Id);
         });
 

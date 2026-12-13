@@ -11,7 +11,8 @@ public sealed class RoleCompanyPermissionValueResolver(IServiceProvider services
 public sealed class RoleCompanyBranchPermissionValueResolver(IServiceProvider services)
     : ScopedRolePermissionValueResolver(services, PermissionProviderNames.RoleCompanyBranch, true);
 
-/// <summary>RC/RCB read only their own memberships and grant keys; never fall back to R or UserRole.</summary>
+/// <summary>Company/branch role assignments share a company baseline with per-role branch
+/// overrides. Never fall back to R/UserRole; a denial suppresses only the same role's RC.</summary>
 public abstract class ScopedRolePermissionValueResolver(IServiceProvider services, string provider, bool branchRequired) : PermissionValueResolver(provider)
 {
     public override async Task<PermissionStatus> ResolveAsync(PermissionResolveContext context)
@@ -27,15 +28,25 @@ public abstract class ScopedRolePermissionValueResolver(IServiceProvider service
         if (!await cache.IsActiveUserAsync(userId) || (scope.BranchId.HasValue
             ? !await cache.HasScopeAccessAsync(userId, companyId, scope.BranchId)
             : !await cache.HasAllBranchesAccessAsync(userId, companyId))) return PermissionStatus.None;
-        var names = branchRequired ? await cache.GetBranchRoleNamesAsync(userId, companyId, scope.BranchId!.Value)
-            : scope.BranchId.HasValue ? await cache.GetCompanyRolesForBranchAsync(userId, companyId, scope.BranchId.Value)
-            : await cache.GetCompanyRoleNamesAsync(userId, companyId);
+        IReadOnlyList<string> names;
+        if (scope.BranchId is { } branchId)
+        {
+            var companyNames = await cache.GetCompanyRolesForBranchAsync(userId, companyId, branchId);
+            var branchNames = await cache.GetBranchRoleNamesAsync(userId, companyId, branchId);
+            names = companyNames.Concat(branchNames).Distinct(StringComparer.Ordinal).ToArray();
+        }
+        else names = await cache.GetCompanyRoleNamesAsync(userId, companyId);
         var store = services.GetRequiredService<IPermissionStore>();
         foreach (var name in names)
         {
             var key = branchRequired ? ScopedPermissionKey.BuildRoleCompanyBranch(name, companyId, scope.BranchId!.Value)
                 : ScopedPermissionKey.BuildRoleCompany(name, companyId);
-            if (await store.IsAssignedAsync(context.Permission.Name, GetProviderName(), key)) return PermissionStatus.Allow;
+            if (!branchRequired && scope.BranchId is { } selectedBranch &&
+                await store.GetDirectStateAsync(context.Permission.Name, PermissionProviderNames.RoleCompanyBranch,
+                    ScopedPermissionKey.BuildRoleCompanyBranch(name, companyId, selectedBranch)) == PermissionStatus.Deny)
+                continue;
+            if (await store.GetDirectStateAsync(context.Permission.Name, GetProviderName(), key) == PermissionStatus.Allow)
+                return PermissionStatus.Allow;
         }
         return PermissionStatus.None;
     }

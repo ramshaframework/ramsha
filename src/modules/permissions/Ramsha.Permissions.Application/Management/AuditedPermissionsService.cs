@@ -74,7 +74,7 @@ public sealed class AuditedPermissionsService(
             if (!result.Succeeded)
             {
                 await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
-                    changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(), false,
+                    changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(), false,
                     result.Error?.Code ?? result.Status.ToString(), result.Error?.ToString()), CancellationToken.None);
             }
             return result;
@@ -82,7 +82,7 @@ public sealed class AuditedPermissionsService(
         catch (RamshaErrorException ex)
         {
             await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
-                changes.Select(c => new { c.Name, c.IsEnabled }).ToArray(), false,
+                changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(), false,
                 ex.ToResult().Code, ex.LocalizationKey ?? ex.Message), CancellationToken.None);
             throw;
         }

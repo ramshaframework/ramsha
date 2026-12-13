@@ -20,8 +20,8 @@ public class PermissionManager(
             var permissions = await definitionManager.GetPermissionsAsync();
             var rows = await assignmentRepository.GetListAsync(
                 p => p.ProviderName == providerName && p.ProviderKey == providerKey);
-            var granted = rows.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-            var lines = permissions.Select(p => new PermissionInfo(p.Name, granted.Contains(p.Name))).ToList();
+            var byName = rows.ToLookup(p => p.Name, StringComparer.Ordinal);
+            var lines = permissions.Select(p => Info(p.Name, providerName, byName[p.Name])).ToList();
 
             return lines;
          });
@@ -46,15 +46,28 @@ public class PermissionManager(
     private async Task<PermissionInfo> GetPermission(string permissionName, string providerName, string providerKey)
     {
 
-        var assignment = await assignmentRepository
-     .FindAsync(x =>
+        var assignments = await assignmentRepository
+     .GetListAsync(x =>
       x.Name == permissionName &&
       x.ProviderName == providerName &&
       x.ProviderKey == providerKey);
 
-        return new PermissionInfo(permissionName, assignment is null ? false : true);
+        return Info(permissionName, providerName, assignments);
     }
 
+
+    private static PermissionInfo Info(string name, string provider, IEnumerable<Permission> rows)
+    {
+        var states = rows.ToArray();
+        var denied = states.Any(p => p.IsDenied);
+        var allowed = !denied && states.Length > 0;
+        return new(name, allowed)
+        {
+            OverrideState = provider is PermissionProviderNames.RoleCompanyBranch or PermissionProviderNames.UserCompanyBranch
+                ? denied ? PermissionOverrideState.Deny : allowed ? PermissionOverrideState.Allow : PermissionOverrideState.Inherit
+                : null
+        };
+    }
 
     public Task<IRamshaResult> AssignAsync(string name, string providerName, string providerKey)
         => UpdateAsync(providerName, providerKey, [new(name, true)]);
@@ -79,6 +92,11 @@ public class PermissionManager(
         {
             if (input is null || string.IsNullOrWhiteSpace(input.Name))
                 return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.EveryPermissionMustHaveAName);
+            if (input.OverrideState is { } state &&
+                (!Enum.IsDefined(state) ||
+                 providerName is not (PermissionProviderNames.RoleCompanyBranch or PermissionProviderNames.UserCompanyBranch) ||
+                 input.IsEnabled != (state == PermissionOverrideState.Allow)))
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidBranchOverride);
             if (!names.Add(input.Name))
                 return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.DuplicatePermission, input.Name);
         }
@@ -109,14 +127,19 @@ public class PermissionManager(
             foreach (var input in inputs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (input.IsEnabled)
+                if (!input.RemovesDirectState)
                 {
-                    if (!byName.Contains(input.Name))
+                    // Replace conflicting/duplicate legacy rows rather than allowing ambiguity.
+                    var matches = byName[input.Name].ToArray();
+                    if (matches.Length != 1 || matches[0].IsDenied != input.StoresDenial)
                     {
+                        if (matches.Length > 0)
+                            await assignmentRepository.DeleteRangeAsync(matches, cancellationToken: cancellationToken);
                         await assignmentRepository.AddAsync(new Permission
                         {
                             Id = Guid.NewGuid(),
                             Name = input.Name,
+                            IsDenied = input.StoresDenial,
                             ProviderName = providerName,
                             ProviderKey = providerKey
                         }, cancellationToken: cancellationToken);

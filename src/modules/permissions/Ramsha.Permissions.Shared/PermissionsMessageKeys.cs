@@ -2,6 +2,7 @@ namespace Ramsha.Permissions.Shared;
 
 public static class PermissionsMessageKeys
 {
+    public const string InvalidBranchOverride = "Permissions:Messages:InvalidBranchOverride";
     public const string ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective = "Permissions:Messages:ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective";
     public const string ARegisteredProviderAndNonEmptyProviderKeyAreRequired = "Permissions:Messages:ARegisteredProviderAndNonEmptyProviderKeyAreRequired";
     public const string AccountIsInactiveOrLocked = "Permissions:Messages:AccountIsInactiveOrLocked";

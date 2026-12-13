@@ -1,22 +1,20 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Ramsha.Authorization;
-using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Permissions.Domain.Services;
 
-public class PersistPermissionStore(IPermissionRepository assignmentRepository) : IPermissionStore
+/// <summary>Non-caching store for domain-only hosts; shares the application's direct-state semantics.</summary>
+public class PersistPermissionStore(IPermissionRepository assignmentRepository) : IPermissionStore, IPermissionStateStore
 {
     public async Task<bool> IsAssignedAsync(string permissionName, string providerName, string providerKey)
+        => await GetStateAsync(permissionName, providerName, providerKey) == PermissionStatus.Allow;
+
+    public async Task<PermissionStatus> GetStateAsync(string permissionName, string providerName, string providerKey)
     {
-        return await assignmentRepository
-        .FindAsync(x =>
-         x.Name == permissionName &&
-         x.ProviderName == providerName &&
-        x.ProviderKey == providerKey) is not null;
+        if (string.IsNullOrWhiteSpace(permissionName) || string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey))
+            return PermissionStatus.None;
+        var rows = await assignmentRepository.ReadOnlyListAsync(x =>
+            x.Name == permissionName && x.ProviderName == providerName && x.ProviderKey == providerKey);
+        return rows.Any(x => x.IsDenied) ? PermissionStatus.Deny
+            : rows.Count > 0 ? PermissionStatus.Allow : PermissionStatus.None;
     }
-
-
 }

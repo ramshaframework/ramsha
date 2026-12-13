@@ -105,15 +105,49 @@ public class PermissionsService(
         ValidateScope(providerName, providerKey);
         var groups = await definitionManager.GetGroupsAsync();
         // Manager reads exact provider/key assignments in one query, not one query per permission.
-        var grants = (await permissionManager.GetAllAsync(providerName, providerKey))
-            .Where(p => p.IsAssigned).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var direct = (await permissionManager.GetAllAsync(providerName, providerKey)).ToDictionary(p => p.Name, StringComparer.Ordinal);
+        string? parentProvider = null, parentKey = null;
+        if (providerName == PermissionProviderNames.RoleCompanyBranch &&
+            ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out var role, out var company, out _))
+        {
+            parentProvider = PermissionProviderNames.RoleCompany;
+            parentKey = ScopedPermissionKey.BuildRoleCompany(role, company);
+        }
+        else if (providerName == PermissionProviderNames.UserCompanyBranch &&
+            ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var user, out company, out _))
+        {
+            parentProvider = PermissionProviderNames.UserCompany;
+            parentKey = ScopedPermissionKey.BuildUserCompany(user, company);
+        }
+        var inherited = parentProvider is null ? new HashSet<string>(StringComparer.Ordinal)
+            : (await permissionManager.GetAllAsync(parentProvider, parentKey!))
+                .Where(p => p.IsAssigned).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         cancellationToken.ThrowIfCancellationRequested();
         var services = localizationServices ?? ServiceProvider ?? NoLocalizationServices.Instance;
         string? Text(ILocalizableString? value, string? literal) => value?.Localize(services) ?? literal;
-        PermissionEditorItemDto Item(PermissionDefinition p) => new(p.Name,
-            Text(p.LocalizableDisplayName, p.DisplayName), Text(p.LocalizableDescription, p.Description),
-            grants.Contains(p.Name), p.Providers.Count == 0 || p.Providers.Contains(providerName),
-            p.Children.Select(Item).ToList());
+        PermissionEditorItemDto Item(PermissionDefinition p)
+        {
+            var state = direct.GetValueOrDefault(p.Name);
+            var allowed = p.Providers.Count == 0 || p.Providers.Contains(providerName);
+            var baseline = parentProvider is not null && inherited.Contains(p.Name) &&
+                (p.Providers.Count == 0 || p.Providers.Contains(parentProvider));
+            var localState = parentProvider is null ? (PermissionOverrideState?)null
+                : state?.OverrideState ?? (state?.IsAssigned == true ? PermissionOverrideState.Allow : PermissionOverrideState.Inherit);
+            var effective = localState switch
+            {
+                PermissionOverrideState.Deny => false,
+                PermissionOverrideState.Allow => allowed || baseline,
+                PermissionOverrideState.Inherit => baseline,
+                _ => state?.IsAssigned == true && allowed
+            };
+            return new(p.Name, Text(p.LocalizableDisplayName, p.DisplayName), Text(p.LocalizableDescription, p.Description),
+                state?.IsAssigned == true, allowed, p.Children.Select(Item).ToList())
+            {
+                OverrideState = localState,
+                IsInheritedGranted = baseline,
+                IsEffectiveGranted = effective
+            };
+        }
         return new(providerName, providerKey, groups.Select(g => new PermissionEditorGroupDto(g.Name,
             Text(g.LocalizableDisplayName, g.DisplayName), Text(g.LocalizableDescription, g.Description),
             g.Permissions.Select(Item).ToList())).ToList());

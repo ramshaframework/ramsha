@@ -303,6 +303,134 @@ public class PermissionManagementTests
         Assert.DoesNotContain(rows,p=>p.ProviderName=="R"&&p.Name==PermissionManagementPermissions.ManageGlobal);
     }
 
+    [Fact]
+    public async Task Branch_denial_is_persisted_exposed_in_editor_and_removal_restores_baseline()
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        await database.GrantGlobalManagement();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Access.Setup(x => x.GetCompanyAsync(company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeCompanyInfo(company, "C", "Company", true));
+        database.Access.Setup(x => x.GetBranchAsync(company, branch, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true));
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.OtherId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.OtherId, company, null, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var service = database.Services.GetRequiredService<IPermissionsService>();
+        var parent = ScopedPermissionKey.BuildUserCompany(database.OtherId, company);
+        var key = ScopedPermissionKey.BuildUserCompanyBranch(database.OtherId, company, branch);
+        Assert.True((await service.AssignAsync("test:read", "UC", parent)).Succeeded);
+        Assert.True((await service.UpdateAsync(new("UCB", key,
+            [new("test:read", false) { OverrideState = PermissionOverrideState.Deny }]))).Succeeded);
+        Assert.False(await database.Services.GetRequiredService<IPermissionStore>().IsAssignedAsync("test:read", "UCB", key));
+        var item = (await service.GetEditorAsync("UCB", key)).Groups.SelectMany(x => x.Permissions).Single(x => x.Name == "test:read");
+        Assert.Equal(PermissionOverrideState.Deny, item.OverrideState);
+        Assert.True(item.IsInheritedGranted); Assert.False(item.IsEffectiveGranted); Assert.False(item.IsGranted);
+        Assert.Equal(PermissionOverrideState.Deny, (await service.GetAsync("test:read", "UCB", key)).Value!.OverrideState);
+        using (database.Services.GetRequiredService<IPrincipalAccessor>().Change(new ClaimsPrincipal(new ClaimsIdentity(
+            [new Claim(ClaimTypes.NameIdentifier, database.OtherId.ToString("D"))], "test"))))
+        {
+            var snapshot = await database.Services.GetRequiredService<IEffectivePermissionsService>()
+                .GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch });
+            Assert.True(snapshot.Succeeded);
+            Assert.DoesNotContain("test:read", snapshot.Value!.GrantedPermissions);
+            // A local user denial must never become the central checker's global Deny.
+            await database.Services.GetRequiredService<IPermissionManager>()
+                .AssignAsync("test:read", "U", database.OtherId.ToString("D"));
+            snapshot = await database.Services.GetRequiredService<IEffectivePermissionsService>()
+                .GetForCurrentUserAsync(new() { CompanyId = company, BranchId = branch });
+            Assert.True(snapshot.Succeeded);
+            Assert.Contains("test:read", snapshot.Value!.GrantedPermissions);
+        }
+        var audits = await database.Services.GetRequiredService<IPermissionAuditRepository>().ReadOnlyListAsync();
+        Assert.Contains(audits, x => x.ProviderKey == key && x.Succeeded && x.ChangesJson != null && x.ChangesJson.Contains("\"OverrideState\":2"));
+        Assert.True((await service.RevokeAsync("test:read", "UCB", key)).Succeeded);
+        item = (await service.GetEditorAsync("UCB", key)).Groups.SelectMany(x => x.Permissions).Single(x => x.Name == "test:read");
+        Assert.Equal(PermissionOverrideState.Inherit, item.OverrideState);
+        Assert.True(item.IsEffectiveGranted);
+    }
+
+    [Fact]
+    public async Task Removing_own_branch_denial_cannot_bypass_self_escalation_even_via_legacy_revoke()
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        await database.GrantGlobalManagement();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Access.Setup(x => x.GetCompanyAsync(company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeCompanyInfo(company, "C", "Company", true));
+        database.Access.Setup(x => x.GetBranchAsync(company, branch, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true));
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.ActorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var manager = database.Services.GetRequiredService<IPermissionManager>();
+        var key = ScopedPermissionKey.BuildUserCompanyBranch(database.ActorId, company, branch);
+        await manager.AssignAsync("test:read", "UC", ScopedPermissionKey.BuildUserCompany(database.ActorId, company));
+        await manager.UpdateAsync("UCB", key, [new("test:read", false) { OverrideState = PermissionOverrideState.Deny }]);
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => database.Services.GetRequiredService<IPermissionsService>()
+            .RevokeAsync("test:read", "UCB", key));
+        Assert.Equal(403, (int)error.Status);
+        Assert.Equal(PermissionStatus.Deny, await ((IPermissionStateStore)database.Services.GetRequiredService<IPermissionStore>())
+            .GetStateAsync("test:read", "UCB", key));
+    }
+
+    [Fact]
+    public async Task Branch_role_assignment_checks_inherited_company_grants_against_delegation_ceiling()
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.ActorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        var manager = database.Services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync(PermissionManagementPermissions.ManageRoleAssignments, "UC", ScopedPermissionKey.BuildUserCompany(database.ActorId, company));
+        await manager.AssignAsync("test:read", "RC", ScopedPermissionKey.BuildRoleCompany("Reader", company));
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => database.Services.GetRequiredService<IScopedRoleAssignmentAuthorizer>()
+            .AuthorizeWriteAsync(database.ActorId, database.OtherId, database.RoleId, "Reader", company, branch, true));
+        Assert.Equal(403, (int)error.Status);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Role_self_escalation_checks_both_company_and_branch_membership_sources(bool branchTarget)
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        await database.GrantGlobalManagement();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Roles.Setup(x => x.FindByNameAsync("Reader", It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new RoleInfo<Guid>(database.RoleId, "Reader"));
+        database.Access.Setup(x => x.GetCompanyAsync(company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeCompanyInfo(company, "C", "Company", true));
+        database.Access.Setup(x => x.GetBranchAsync(company, branch, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true));
+        database.Access.Setup(x => x.GetAccessibleBranchesAsync(database.ActorId, company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true) });
+        if (branchTarget)
+            database.Assignments.Setup(x => x.FindCompanyRoleIdsAsync(database.ActorId, company, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { database.RoleId });
+        else
+            database.Assignments.Setup(x => x.FindBranchRoleIdsAsync(database.ActorId, company, branch, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new[] { database.RoleId });
+        var key = branchTarget ? ScopedPermissionKey.BuildRoleCompanyBranch("Reader", company, branch)
+            : ScopedPermissionKey.BuildRoleCompany("Reader", company);
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => database.Services.GetRequiredService<IPermissionsService>()
+            .AssignAsync("test:read", branchTarget ? "RCB" : "RC", key));
+        Assert.Equal(403, (int)error.Status);
+    }
+
+    [Fact]
+    public async Task Company_role_assignment_checks_existing_branch_overrides_too()
+    {
+        await using var database = new WorkspaceDatabase(scoped: true); await database.Initialize();
+        var company = Guid.NewGuid(); var branch = Guid.NewGuid();
+        database.Access.Setup(x => x.HasAllBranchesAccessAsync(database.ActorId, company, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        database.Access.Setup(x => x.HasScopeAccessAsync(database.ActorId, company, branch, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+        database.Access.Setup(x => x.GetAccessibleBranchesAsync(database.OtherId, company, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new[] { new OrganizationScopeBranchInfo(branch, company, "B", "Branch", true) });
+        var manager = database.Services.GetRequiredService<IPermissionManager>();
+        await manager.AssignAsync(PermissionManagementPermissions.ManageRoleAssignments, "UC", ScopedPermissionKey.BuildUserCompany(database.ActorId, company));
+        await manager.AssignAsync("test:read", "RCB", ScopedPermissionKey.BuildRoleCompanyBranch("Reader", company, branch));
+        var error = await Assert.ThrowsAsync<RamshaErrorException>(() => database.Services.GetRequiredService<IScopedRoleAssignmentAuthorizer>()
+            .AuthorizeWriteAsync(database.ActorId, database.OtherId, database.RoleId, "Reader", company, null, true));
+        Assert.Equal(403, (int)error.Status);
+    }
+
     public sealed class Definitions : IPermissionDefinitionProvider
     {
         public void Define(IPermissionDefinitionContext context) => context.Group("workspaceTests",group=>group.Permission("test:read"));
@@ -319,6 +447,8 @@ public class PermissionManagementTests
         public Guid RoleId { get; } = Guid.NewGuid();
         public ClaimsPrincipal Actor { get; }
         public Mock<IOrganizationScopeAccessValidator> Access { get; } = new();
+        public Mock<IRoleFinder<Guid>> Roles { get; } = new();
+        public Mock<IScopedRoleAssignmentReader> Assignments { get; } = new();
         public WorkspaceDatabase(bool scoped = false, string? permissionName = null, bool organization = true)
         {
             Actor = new(new ClaimsIdentity([new Claim(ClaimTypes.NameIdentifier,ActorId.ToString("D"))],"test"));
@@ -336,7 +466,12 @@ public class PermissionManagementTests
                 builder.Services.Configure<RamshaPermissionOptions>(o=>{o.ValueResolvers.TryAdd<UserCompanyPermissionValueResolver>();o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();});
             }
             var userFinder = new Mock<IUserFinder<Guid>>();
-            var roleFinder = new Mock<IRoleFinder<Guid>>();
+            var roleFinder = Roles;
+            Assignments.Setup(x => x.FindCompanyRoleIdsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<Guid>());
+            Assignments.Setup(x => x.FindBranchRoleIdsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(Array.Empty<Guid>());
+            if (scoped) builder.Services.Replace(ServiceDescriptor.Singleton(Assignments.Object));
             userFinder.Setup(x=>x.FindAsync(It.IsAny<Guid>(),It.IsAny<CancellationToken>())).ReturnsAsync((Guid id,CancellationToken _)=>new UserInfo<Guid>(id,"user",null,false));
 
             roleFinder.Setup(x=>x.FindByIdsAsync(It.IsAny<IReadOnlyCollection<Guid>>(),It.IsAny<CancellationToken>())).ReturnsAsync(Array.Empty<RoleInfo<Guid>>());

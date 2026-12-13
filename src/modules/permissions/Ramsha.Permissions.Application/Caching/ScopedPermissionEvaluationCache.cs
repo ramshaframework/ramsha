@@ -108,14 +108,17 @@ public sealed class ScopedPermissionEvaluationCache(
     {
         cancellationToken.ThrowIfCancellationRequested();
         var targets = new List<(string, string)>();
-        // A branch request may consume company access without requiring AllBranches on the user.
         var companyNames = branchId.HasValue
             ? await GetCompanyRolesForBranchAsync(userId, companyId, branchId.Value, cancellationToken)
             : await GetCompanyRoleNamesAsync(userId, companyId, cancellationToken);
-        targets.AddRange(companyNames.Select(name => (PermissionProviderNames.RoleCompany, ScopedPermissionKey.BuildRoleCompany(name, companyId))));
+        var names = branchId.HasValue
+            ? companyNames.Concat(await GetBranchRoleNamesAsync(userId, companyId, branchId.Value, cancellationToken))
+                .Distinct(StringComparer.Ordinal).ToArray()
+            : companyNames.ToArray();
+        targets.AddRange(names.Select(name => (PermissionProviderNames.RoleCompany, ScopedPermissionKey.BuildRoleCompany(name, companyId))));
         if (branchId.HasValue)
-            targets.AddRange((await GetBranchRoleNamesAsync(userId, companyId, branchId.Value, cancellationToken))
-                .Select(name => (PermissionProviderNames.RoleCompanyBranch, ScopedPermissionKey.BuildRoleCompanyBranch(name, companyId, branchId.Value))));
+            targets.AddRange(names.Select(name => (PermissionProviderNames.RoleCompanyBranch,
+                ScopedPermissionKey.BuildRoleCompanyBranch(name, companyId, branchId.Value))));
         return targets;
     }
     public async Task<IReadOnlyList<string>> GetCompanyRolesForBranchAsync(Guid userId, Guid companyId, Guid branchId, CancellationToken ct = default)
