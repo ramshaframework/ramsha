@@ -80,7 +80,7 @@ configured key types without silently converting int/string identities to Guid.
 ## Optional Organization layer
 
 ```csharp
-using Ramsha.Permissions.Organization;
+using Ramsha.Organization.Permissions;
 
 // Built-in Identity: explicitly enable Identity and its role-deletion hook.
 builder.Services.AddRamsha(r => r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions());

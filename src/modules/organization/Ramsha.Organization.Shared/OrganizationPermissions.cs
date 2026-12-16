@@ -2,6 +2,19 @@ namespace Ramsha.Organization.Shared;
 
 public static class OrganizationPermissions
 {
+    // Shared by definitions, endpoint gates and the target-aware application authorizer.
+    public static readonly IReadOnlyList<string> CompanyProviders = Array.AsReadOnly(new[] { "U", "RC", "UC" });
+    public static readonly IReadOnlyList<string> BranchProviders = Array.AsReadOnly(new[] { "U", "RC", "UC", "RCB", "UCB" });
+    public static readonly IReadOnlyList<string> Delegatable = Array.AsReadOnly(new[]
+    {
+        Companies.Default, Companies.Update, Companies.CreateBranch, Companies.UpdateBranch,
+        Companies.SetBranchActive, Companies.DeleteBranch, Companies.SetMainBranch,
+        Access.Default, Access.Manage, RoleAssignments.Default, RoleAssignments.Manage
+    });
+    public static bool IsGlobalOnly(string name) => !Delegatable.Contains(name, StringComparer.Ordinal);
+    public static IReadOnlyList<string> ProvidersFor(string name) => IsGlobalOnly(name) ? new[] { "U" }
+        : name is Companies.Update or Companies.CreateBranch ? CompanyProviders : BranchProviders;
+
     public const string GroupName = "organization";
     public static class Companies
     {

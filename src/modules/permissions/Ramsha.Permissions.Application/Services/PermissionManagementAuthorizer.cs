@@ -249,6 +249,12 @@ cancellationToken);
         CancellationToken cancellationToken = default)
     {
         var hasManageGlobal = await HasGlobalManagementAsync(actor, actorId, cancellationToken);
+        var organizationPermission = options.Value.OrganizationRoleAssignmentPermissionName;
+        // The optional Organization bridge preserves direct-U administrators of this exact
+        // capability without turning GlobalOrganizationAccess into permission-management authority.
+        if (!hasManageGlobal && !string.IsNullOrEmpty(organizationPermission))
+            hasManageGlobal = await grants.AnyAsync(p => p.ProviderName == PermissionProviderNames.User &&
+                p.ProviderKey == ScopedPermissionKey.BuildUser(actorId) && p.Name == organizationPermission && !p.IsDenied, cancellationToken);
         if (!hasManageGlobal)
         {
             var allowedMembership = branchId is null
@@ -261,6 +267,8 @@ cancellationToken);
 cancellationToken)
                 ||  await  HasScopedPermissionAsync(actor,  actorId,  companyId,  branchId,  options.Value.ManagePermissionName,
 cancellationToken);
+            if (!canAssign && !string.IsNullOrEmpty(organizationPermission))
+                canAssign = await HasScopedPermissionAsync(actor, actorId, companyId, branchId, organizationPermission, cancellationToken);
             if (!canAssign)
                 throw Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHavePermissionToManageScopedRoleAssignments);
         }

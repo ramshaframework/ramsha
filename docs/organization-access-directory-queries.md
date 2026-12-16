@@ -1,5 +1,7 @@
 # Access hub and user-directory queries
 
+See [delegated Organization administration](organization-delegated-administration.md) for exact-scope authorization and optional branch-aware membership pickers. All-company access hub reads remain global administrative reads.
+
 These are additive reads. They do not create memberships, change roles, or generate/apply migrations.
 Existing management routes and authorization policies are unchanged.
 

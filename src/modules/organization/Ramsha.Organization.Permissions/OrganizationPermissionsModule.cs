@@ -6,7 +6,7 @@ using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 public sealed class OrganizationPermissionsModule : RamshaModule
 {
     public override void Register(RegisterContext context) => context.DependsOn<PermissionsContractsModule>().DependsOn<OrganizationContractsModule>();
@@ -18,8 +18,7 @@ public sealed class OrganizationPermissionsModule : RamshaModule
         {
             foreach (var name in new[] { OrganizationPermissions.RoleAssignments.Default, OrganizationPermissions.RoleAssignments.Manage })
                 if (options.GetPolicy(name) is null)
-                    options.AddPolicy(name, policy => policy.RequireAuthenticatedUser()
-                        .AddRequirements(new RoleAssignmentPermissionRequirement()));
+                    options.AddPolicy(name, policy => policy.RequireAuthenticatedUser());
         });
         context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IAuthorizationHandler, RoleAssignmentPermissionHandler>());
         context.Services.AddScoped<RoleCompanyPermissionValueResolver>();
@@ -34,6 +33,15 @@ public sealed class OrganizationPermissionsModule : RamshaModule
             o.ValueResolvers.TryAdd<UserCompanyBranchPermissionValueResolver>();
         });
         context.Services.Replace(ServiceDescriptor.Transient<IOrganizationManagementAuthorizer, PermissionOrganizationManagementAuthorizer>());
+        context.Services.Configure<PermissionManagementOptions>(options =>
+        {
+            options.OrganizationRoleAssignmentPermissionName = OrganizationPermissions.RoleAssignments.Manage;
+            foreach (var permission in new[] { OrganizationPermissions.Companies.Create, OrganizationPermissions.Companies.SetActive,
+                OrganizationPermissions.Companies.AssignGroup, OrganizationPermissions.Access.ManageGlobal,
+                OrganizationPermissions.CompanyGroups.Default, OrganizationPermissions.CompanyGroups.Create,
+                OrganizationPermissions.CompanyGroups.Update, OrganizationPermissions.CompanyGroups.SetActive,
+                OrganizationPermissions.CompanyGroups.Delete }) options.GlobalOnlyPermissions.Add(permission);
+        });
         context.Services.AddScoped<IOrganizationRoleAssignmentPolicy, PermissionRoleAssignmentPolicy>();
         context.Services.TryAddEnumerable(ServiceDescriptor.Scoped<IOrganizationChangeHandler, OrganizationPermissionCacheInvalidator>());
 

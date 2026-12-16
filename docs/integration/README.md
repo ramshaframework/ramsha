@@ -123,3 +123,12 @@ dotnet build ERP.slnx -p:UseLocalRamsha=false
 - لا تضف مرجع Package ومرجع Project يدويين لنفس مكتبة Ramsha في المشروع نفسه.
 - الربط الحالي صريح. عند إضافة مكتبة Ramsha جديدة لاحقًا أضف لها `ProjectReference` مشروطًا و`PackageReference Remove` مقابلًا في الملف المركزي.
 - وُجدت المسارات الـ76 وفُحصت صحة XML. لم يُختبر Restore/Build بهذا الإعداد في بيئة التنفيذ لعدم توفر .NET SDK؛ اختبره في ERP قبل تعميمه.
+
+## Organization bridges
+
+The permission bridge package/namespace is now `Ramsha.Organization.Permissions`
+under `src/modules/organization` (replace the former inverse-order name in consumers).
+`Ramsha.Organization.Settings` is the optional Company/Branch settings bridge.
+Both are covered by `Ramsha.Local.targets`; keep ERP PackageReferences and change
+only their package names when required. See [Organization settings](../organization-settings.md)
+for module composition, target APIs and existing-key compatibility checks.

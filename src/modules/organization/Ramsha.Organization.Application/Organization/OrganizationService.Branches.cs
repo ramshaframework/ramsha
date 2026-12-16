@@ -29,7 +29,10 @@ public partial class OrganizationService
         await Mutate(async () =>
         {
             var branch = await branches.FindAsync(x => x.CompanyId == companyId && x.Id == branchId && x.IsActive, cancellationToken: cancellationToken) ?? throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.ActiveBranchWasNotFound);
-            foreach (var old in await branches.GetListAsync(x => x.CompanyId == companyId && x.Type == branch.Type && x.IsMain, cancellationToken: cancellationToken)) old.SetMain(false);
+            var previous = await branches.GetListAsync(x => x.CompanyId == companyId && x.Type == branch.Type && x.IsMain, cancellationToken: cancellationToken);
+            foreach (var old in previous.Where(x => x.Id != branchId))
+                await Authorize(OrganizationPermissions.Companies.SetMainBranch, cancellationToken, companyId, old.Id);
+            foreach (var old in previous) old.SetMain(false);
             branch.SetMain(true);
             return true;
         }, cancellationToken, companyId: companyId);

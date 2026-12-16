@@ -1,5 +1,10 @@
 # Prompt للـERP agent: موديول إعدادات مستقل وواجهات متعددة النطاقات
 
+> **تحديث التكامل:** انتقل دعم Company/Branch القابل لإعادة الاستخدام إلى
+> `Ramsha.Organization.Settings`. استخدم [دليل التكامل الحالي](organization-settings.md)
+> بدل إعادة تنفيذ providers/authorizer/targets داخل ERP. أبقِ تعريفات التطبيق وDbContext
+> وتخصيصاته فقط. الأقسام أدناه تحتفظ بسياق التصميم الأصلي، وليست أمرًا بتكرار الجسر.
+
 نفّذ تكامل SettingsManagement داخل ERP كموديول مستقل وفق تنظيم المشروع، مع صفحة إدارة من الـnav.
 أعد استخدام Ramsha.SettingsManagement وعقوده وتخزينه، ولا تبنِ جدول قيم أو كتالوج موازياً. افحص
 الموديولات الحالية وCurrentCompany/CurrentBranch والمصادقة وعزل البيانات وdesign system قبل العمل.

@@ -14,9 +14,9 @@ public sealed class OrganizationPermissionDefinitionProvider : IPermissionDefini
             group.DisplayName(L("Organization"));
             void Define(string name, params string[] children)
             {
-                group.Permission(name).DisplayName(L(name)).WithProviders(["U"]).Children(builder =>
+                group.Permission(name).DisplayName(L(name)).WithProviders(OrganizationPermissions.ProvidersFor(name).ToArray()).Children(builder =>
                 {
-                    foreach (var child in children) builder.Permission(child).DisplayName(L(child)).WithProviders(["U"]);
+                    foreach (var child in children) builder.Permission(child).DisplayName(L(child)).WithProviders(OrganizationPermissions.ProvidersFor(child).ToArray());
                 });
             }
             Define(OrganizationPermissions.Companies.Default, OrganizationPermissions.Companies.Create,

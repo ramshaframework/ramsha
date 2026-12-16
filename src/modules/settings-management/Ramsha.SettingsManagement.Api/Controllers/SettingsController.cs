@@ -29,6 +29,13 @@ public class SettingsController(ISettingsService service) : RamshaApiController
         return service.GetAllAsync(providerName, providerKey, groupName, includeChildren);
     }
 
+    [HttpGet("targets")]
+    public Task<IReadOnlyList<SettingTargetOptionDto>> GetTargetsAsync(
+        [FromServices] ISettingManagementTargetService targets, string providerName, string? search = null,
+        string? parentProviderKey = null, SettingManagementOperation operation = SettingManagementOperation.Read,
+        CancellationToken cancellationToken = default)
+        => targets.GetTargetsAsync(providerName, new(search, parentProviderKey, operation), cancellationToken);
+
     [HttpGet("providers")]
     public Task<IReadOnlyList<SettingManagementProviderDto>> GetProvidersAsync() => service.GetProvidersAsync();
 

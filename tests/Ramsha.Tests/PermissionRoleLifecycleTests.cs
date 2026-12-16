@@ -19,7 +19,7 @@ using Ramsha.Organization.Domain;
 using Ramsha.Organization.Persistence;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
-using Ramsha.Permissions.Organization;
+using Ramsha.Organization.Permissions;
 using Ramsha.Permissions.Persistence;
 using Ramsha.UnitOfWork.Abstractions;
 

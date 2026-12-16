@@ -16,7 +16,7 @@ using Ramsha.Organization.Identity;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
-using Ramsha.Permissions.Organization;
+using Ramsha.Organization.Permissions;
 
 namespace Ramsha.Tests;
 

@@ -5,7 +5,7 @@ using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
-using Ramsha.Permissions.Organization;
+using Ramsha.Organization.Permissions;
 using Ramsha.Permissions.Shared;
 
 namespace Ramsha.Tests;

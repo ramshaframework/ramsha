@@ -2,6 +2,7 @@ namespace Ramsha.Organization.Shared;
 
 public static class OrganizationMessageKeys
 {
+    public const string InvalidSettingsProviderKey = "Organization:Messages:InvalidSettingsProviderKey";
     public const string SelectAnotherMainBranchBeforeChangingThisOne = "Organization:Messages:SelectAnotherMainBranchBeforeChangingThisOne";
     public const string ASingleValidXCompanyIdIsRequired = "Organization:Messages:ASingleValidXCompanyIdIsRequired";
     public const string ActiveBranchWasNotFound = "Organization:Messages:ActiveBranchWasNotFound";

@@ -295,10 +295,15 @@
       Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Domain/Ramsha.Permissions.Domain.csproj"
       Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Domain'))' != ''" />
 
-    <!-- Ramsha.Permissions.Organization -->
+    <!-- Ramsha.Organization.Settings -->
     <ProjectReference
-      Include="$(RamshaSourceRoot)/src/modules/permissions/Ramsha.Permissions.Organization/Ramsha.Permissions.Organization.csproj"
-      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Permissions.Organization'))' != ''" />
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Settings/Ramsha.Organization.Settings.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Settings'))' != ''" />
+
+    <!-- Ramsha.Organization.Permissions -->
+    <ProjectReference
+      Include="$(RamshaSourceRoot)/src/modules/organization/Ramsha.Organization.Permissions/Ramsha.Organization.Permissions.csproj"
+      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Organization.Permissions'))' != ''" />
 
     <!-- Ramsha.Permissions.Persistence -->
     <ProjectReference
@@ -460,7 +465,8 @@
     <PackageReference Remove="Ramsha.Permissions.Application" />
     <PackageReference Remove="Ramsha.Permissions.Contracts" />
     <PackageReference Remove="Ramsha.Permissions.Domain" />
-    <PackageReference Remove="Ramsha.Permissions.Organization" />
+    <PackageReference Remove="Ramsha.Organization.Settings" />
+    <PackageReference Remove="Ramsha.Organization.Permissions" />
     <PackageReference Remove="Ramsha.Permissions.Persistence" />
     <PackageReference Remove="Ramsha.Permissions.Shared" />
     <PackageReference Remove="Ramsha.Security" />

@@ -18,8 +18,12 @@ public partial class CompanyMembershipService(IRepository<UserCompanyAccess> mem
 {
     public virtual async Task AddAsync(Guid companyId, AddCompanyMemberInput input, CancellationToken cancellationToken = default)
     {
-        await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
         ArgumentNullException.ThrowIfNull(input);
+        var requestedBranches = (input.BranchIds ?? []).Distinct().ToArray();
+        var branchAdd = input.BranchAccessMode == BranchAccessMode.SelectedBranches && requestedBranches.Length > 0;
+        if (branchAdd)
+            foreach (var branch in requestedBranches) await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId, branch);
+        else await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
         var branches = await ValidateAccess(companyId, input.UserId,
             new(input.BranchAccessMode, input.BranchIds), cancellationToken);
         var requestedRoles = (input.Roles ?? []).ToArray();
@@ -41,7 +45,18 @@ public partial class CompanyMembershipService(IRepository<UserCompanyAccess> mem
             if (!state.HasGlobalAccess && requestedRoles.Any(x => x.BranchId is null && mode != BranchAccessMode.AllBranches ||
                 x.BranchId.HasValue && mode != BranchAccessMode.AllBranches && !merged.Contains(x.BranchId.Value)))
                 throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.TargetUserDoesNotHaveAccessToThisOrganizationScope);
-            await accessService.SetCompanyAccessAsync(input.UserId, companyId, new(mode, merged), cancellationToken);
+            if (branchAdd)
+            {
+                try { await accessService.AddBranchAccessAsync(input.UserId, companyId, branches, cancellationToken); }
+                catch (NotSupportedException)
+                {
+                    // Existing custom access services can retain their company-wide setter.
+                    // Only callers authorized for the whole company may use that fallback.
+                    await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
+                    await accessService.SetCompanyAccessAsync(input.UserId, companyId, new(mode, merged), cancellationToken);
+                }
+            }
+            else await accessService.SetCompanyAccessAsync(input.UserId, companyId, new(mode, merged), cancellationToken);
             // Role validation queries the database, not pending tracked access rows.
             // Save is a flush within this transaction, never an independent commit.
             await work.Current.SaveChangesAsync(cancellationToken);

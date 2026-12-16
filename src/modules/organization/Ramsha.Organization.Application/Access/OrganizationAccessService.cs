@@ -72,6 +72,36 @@ public class OrganizationAccessService(IRepository<GlobalOrganizationAccess> glo
         }, cancellationToken, userId, companyId);
     }
 
+    public virtual async Task AddBranchAccessAsync(Guid userId, Guid companyId, IReadOnlyList<Guid> branchIds, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(branchIds);
+        var ids = branchIds.Distinct().ToArray();
+        if (ids.Length is < 1 or > 1000 || ids.Contains(Guid.Empty))
+            throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidBranchSelection);
+        // Authorization is over every requested addition, never the union of existing
+        // access (which may include branches this delegate must not inspect/manage).
+        foreach (var branch in ids) await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId, branch);
+        if (await users.FindAsync(userId, cancellationToken) is not { IsLockedOut: false })
+            throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.InvalidOrLockedTargetUser);
+        await Mutate(async () =>
+        {
+            if (await access.GetCompanyAsync(companyId, cancellationToken) is not { IsActive: true })
+                throw Missing().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.ActiveCompanyWasNotFound);
+            foreach (var branch in ids)
+                if (await access.GetBranchAsync(companyId, branch, cancellationToken) is not { IsActive: true })
+                    throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.BranchIsInactiveOrBelongsToAnotherCompany);
+            var member = await memberships.FindAsync(x => x.UserId == userId && x.CompanyId == companyId, cancellationToken: cancellationToken);
+            if (member is null) await memberships.AddAsync(new(userId, companyId, BranchAccessMode.SelectedBranches), cancellationToken: cancellationToken);
+            // This operation cannot downgrade/promote an existing membership.
+            if (member?.BranchAccessMode == BranchAccessMode.AllBranches) return true;
+            var existing = (await branchMemberships.ReadOnlyListAsync(x => x.UserId == userId && x.CompanyId == companyId, cancellationToken: cancellationToken))
+                .Select(x => x.BranchId).ToHashSet();
+            foreach (var branch in ids.Where(x => !existing.Contains(x)))
+                await branchMemberships.AddAsync(new(userId, companyId, branch), cancellationToken: cancellationToken);
+            return true;
+        }, cancellationToken, userId, companyId);
+    }
+
     public virtual async Task RevokeCompanyAccessAsync(Guid userId, Guid companyId, CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);

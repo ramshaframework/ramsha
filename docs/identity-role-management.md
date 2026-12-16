@@ -117,3 +117,10 @@ its separate permission. Omitted/empty explicit Roles remains ordinary creation;
 trusted server-configured default roles still apply without an extra client capability.
 `IdentityUserCreatedDomainEvent<TUser>` is emitted after successful creation only,
 not by ordinary updates or the cleanup update used during deletion.
+
+## Live roles on existing credentials
+
+Global Identity roles can now be refreshed after authentication without reissuing a
+JWT/cookie. See [Dynamic claims and live roles](identity-dynamic-claims.md) for the
+layered pipeline, custom-store requirements, configuration and non-HTTP usage.
+RC/RCB organization roles remain separate from global role claims.

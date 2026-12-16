@@ -130,3 +130,9 @@ loading state. Existing ordinary settings return `Options = null`.
 
 See [Option / enum settings](settings-options.md) for definitions, provider DI,
 serialization, validation, paging, stale values and UI integration.
+
+## Organization settings integration
+
+See [Organization-scoped settings](organization-settings.md) for the optional
+`Ramsha.Organization.Settings` bridge, target discovery, ERP replacement and the
+`Ramsha.Organization.Permissions` package/namespace rename.

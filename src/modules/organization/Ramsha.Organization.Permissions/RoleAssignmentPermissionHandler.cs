@@ -2,7 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Permissions.Contracts;
 
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 
 /// <summary>
 /// A coarse endpoint gate across accessible scopes. The Organization application

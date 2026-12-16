@@ -31,8 +31,8 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
 
     public virtual async Task<CompanyMemberPageDto> GetMembersAsync(Guid companyId, CompanyMemberQuery query, CancellationToken cancellationToken = default)
     {
-        await AuthorizeRead(companyId, cancellationToken);
         ArgumentNullException.ThrowIfNull(query);
+        await AuthorizeRead(companyId, cancellationToken, query.BranchId);
         if (query.PageNumber < 1 || query.PageSize is < 1 or > 100 ||
             (long)(query.PageNumber - 1) * query.PageSize > int.MaxValue ||
             query.UserId == Guid.Empty || query.RoleId == Guid.Empty || query.BranchId == Guid.Empty ||
@@ -43,7 +43,8 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
             throw new RamshaErrorException(RamshaResultStatus.NotFound)
                 .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.BranchWasNotFound);
         var page = await reader.GetPageAsync(companyId, query, cancellationToken);
-        var items = await ReadMembers(companyId, page.UserIds, cancellationToken);
+        var restricted = query.BranchId.HasValue && !await CanReadCompany(companyId, cancellationToken) ? query.BranchId : null;
+        var items = await ReadMembers(companyId, page.UserIds, cancellationToken, restricted);
         return new(page.TotalCount, query.PageNumber, query.PageSize, items);
     }
 
@@ -57,11 +58,55 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
         return (await ReadMembers(companyId, [userId], cancellationToken)).Single();
     }
 
-    private async Task AuthorizeRead(Guid companyId, CancellationToken ct)
+    private async Task<bool> CanReadCompany(Guid companyId, CancellationToken ct)
+    {
+        try { await AuthorizeRead(companyId, ct); return true; }
+        catch (RamshaErrorException error) when ((int)error.Status == 403) { return false; }
+    }
+
+    public virtual async Task<IReadOnlyList<CompanyMemberUserDto>> SearchUsersForBranchAsync(Guid companyId, Guid branchId,
+        string? search = null, int take = 25, CancellationToken cancellationToken = default)
+    {
+        await authorizer.AuthorizeAsync(OrganizationPermissions.Access.Manage, companyId, branchId, cancellationToken);
+        if (take is < 1 or > 100 || search?.Length > 250) throw InvalidQuery();
+        await RequireBranch(companyId, branchId, cancellationToken);
+        return (await users.SearchAsync(search?.Trim(), take, cancellationToken)).Select(MapUser).ToArray();
+    }
+
+    public virtual async Task<IReadOnlyList<CompanyMemberBranchDto>> GetBranchesForScopeAsync(Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
+    {
+        await authorizer.AuthorizeAsync(OrganizationPermissions.Access.Default, companyId, branchId, cancellationToken);
+        await RequireBranch(companyId, branchId, cancellationToken);
+        var branch = await branches.ReadOnlyAsync(x => x.CompanyId == companyId && x.Id == branchId, cancellationToken: cancellationToken);
+        return branch is null ? [] : [new(branch.Id, branch.Code, branch.DisplayName, branch.IsActive)];
+    }
+
+    public virtual async Task<CompanyMemberDto> GetBranchMemberAsync(Guid companyId, Guid branchId, Guid userId, CancellationToken cancellationToken = default)
+    {
+        await AuthorizeRead(companyId, cancellationToken, branchId);
+        await RequireBranch(companyId, branchId, cancellationToken);
+        // A branch reader cannot enumerate arbitrary users with no connection to this branch.
+        var member = await memberships.ReadOnlyAsync(x => x.CompanyId == companyId && x.UserId == userId, cancellationToken: cancellationToken);
+        var connected = member?.BranchAccessMode == BranchAccessMode.AllBranches ||
+            await branchAccess.AnyAsync(x => x.CompanyId == companyId && x.UserId == userId && x.BranchId == branchId, cancellationToken) ||
+            await branchRoles.AnyAsync(x => x.CompanyId == companyId && x.UserId == userId && x.BranchId == branchId, cancellationToken);
+        if (!connected || !await users.ExistsAsync(userId, cancellationToken))
+            throw new RamshaErrorException(RamshaResultStatus.NotFound).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.UserWasNotFound);
+        return (await ReadMembers(companyId, [userId], cancellationToken,
+            await CanReadCompany(companyId, cancellationToken) ? null : branchId)).Single();
+    }
+
+    private async Task RequireBranch(Guid companyId, Guid branchId, CancellationToken ct)
+    {
+        if (!await branches.AnyAsync(x => x.CompanyId == companyId && x.Id == branchId, ct))
+            throw new RamshaErrorException(RamshaResultStatus.NotFound).WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.BranchWasNotFound);
+    }
+
+    private async Task AuthorizeRead(Guid companyId, CancellationToken ct, Guid? branchId = null)
     {
         // Access and role visibility are both required: neither capability silently implies the other.
-        await authorizer.AuthorizeAsync(OrganizationPermissions.Access.Default, companyId, cancellationToken: ct);
-        await authorizer.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, companyId, cancellationToken: ct);
+        await authorizer.AuthorizeAsync(OrganizationPermissions.Access.Default, companyId, branchId, ct);
+        await authorizer.AuthorizeAsync(OrganizationPermissions.RoleAssignments.Default, companyId, branchId, ct);
     }
 
     private async Task RequireCompany(Guid id, CancellationToken ct)
@@ -71,16 +116,16 @@ public class CompanyMembershipQueryService(ICompanyMembershipReader reader,
                 .WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.CompanyWasNotFound);
     }
 
-    private async Task<IReadOnlyList<CompanyMemberDto>> ReadMembers(Guid companyId, IReadOnlyList<Guid> userIds, CancellationToken ct)
+    private async Task<IReadOnlyList<CompanyMemberDto>> ReadMembers(Guid companyId, IReadOnlyList<Guid> userIds, CancellationToken ct, Guid? restrictBranch = null)
     {
         if (userIds.Count == 0) return [];
         var ids = userIds.ToArray();
         // Sequential, bounded bulk reads: safe with a single scoped DbContext, independent of page size.
         var members = await memberships.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
-        var accessRows = await branchAccess.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
+        var accessRows = await branchAccess.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId) && (!restrictBranch.HasValue || x.BranchId == restrictBranch.Value), cancellationToken: ct);
         var globalRows = await global.ReadOnlyListAsync(x => ids.Contains(x.UserId), cancellationToken: ct);
-        var companyRows = await companyRoles.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
-        var branchRows = await branchRoles.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
+        var companyRows = restrictBranch.HasValue ? Array.Empty<RoleCompanyAssignment>() : await companyRoles.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId), cancellationToken: ct);
+        var branchRows = await branchRoles.ReadOnlyListAsync(x => x.CompanyId == companyId && ids.Contains(x.UserId) && (!restrictBranch.HasValue || x.BranchId == restrictBranch.Value), cancellationToken: ct);
         var roleIds = companyRows.Select(x => x.RoleId).Concat(branchRows.Select(x => x.RoleId)).Distinct().ToArray();
         var roleNames = (await roles.FindByIdsAsync(roleIds, ct)).ToDictionary(x => x.Id, x => x.Name);
         var userInfo = (await users.FindByIdsAsync(ids, ct)).ToDictionary(x => x.Id, MapUser);

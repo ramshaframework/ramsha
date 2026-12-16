@@ -1,4 +1,5 @@
 using Ramsha.Organization.Shared;
+using Ramsha.Organization.Domain;
 using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
@@ -6,24 +7,28 @@ using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Security.Claims;
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 public sealed class PermissionOrganizationManagementAuthorizer(IPermissionManagementAccess workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
-    IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options) : IOrganizationManagementAuthorizer
+    IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options, OrganizationScopeManagementAuthorizer? scoped = null) : IOrganizationManagementAuthorizer
 {
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {
-        if (permissionName != OrganizationPermissions.RoleAssignments.Default && permissionName != OrganizationPermissions.RoleAssignments.Manage)
+        if (scoped is not null)
         {
-            // The base organization-management policy: authenticated caller and the exact
-            // requested permission. No dependency on an Application-layer implementation.
-            cancellationToken.ThrowIfCancellationRequested();
-            if (principal.Principal?.Identities.Any(i => i.IsAuthenticated) != true)
-                throw new RamshaErrorException(RamshaResultStatus.Unauthenticated).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
-            if (!await checker.IsAssignedAsync(principal.Principal, permissionName))
-                throw new RamshaErrorException(RamshaResultStatus.Forbidden).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.OrganizationManagementIsNotAllowed);
-            return;
+            try
+            {
+                await scoped.AuthorizeAsync(permissionName, companyId, branchId, cancellationToken);
+                return;
+            }
+            catch (RamshaErrorException error) when ((int)error.Status == 403 &&
+                permissionName is OrganizationPermissions.RoleAssignments.Default or OrganizationPermissions.RoleAssignments.Manage)
+            {
+                // Preserve the pre-existing Permissions workspace delegation path for roles only.
+            }
         }
+        else if (permissionName is not (OrganizationPermissions.RoleAssignments.Default or OrganizationPermissions.RoleAssignments.Manage))
+            throw new RamshaErrorException(RamshaResultStatus.Forbidden);
         var (actor, actorId) = await workspace.RequireAuthenticatedActiveActorAsync(cancellationToken);
         if ((await workspace.EvaluateActorCapabilitiesAsync(actor, actorId, cancellationToken)).HasManageGlobal) return;
         if (!companyId.HasValue) throw new RamshaErrorException(RamshaResultStatus.Forbidden);

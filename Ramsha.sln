@@ -209,9 +209,11 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Identit
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Persistence", "src\modules\organization\Ramsha.Organization.Persistence\Ramsha.Organization.Persistence.csproj", "{2F40CE41-21FC-5BC9-B926-D6A68E03DEDD}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Permissions.Organization", "src\modules\permissions\Ramsha.Permissions.Organization\Ramsha.Permissions.Organization.csproj", "{513EDE0D-3D27-5937-93DD-645B49718BBC}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Permissions", "src\modules\organization\Ramsha.Organization.Permissions\Ramsha.Organization.Permissions.csproj", "{513EDE0D-3D27-5937-93DD-645B49718BBC}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Shared", "src\modules\organization\Ramsha.Organization.Shared\Ramsha.Organization.Shared.csproj", "{E824B263-E6E9-4509-996E-916A50984B34}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Ramsha.Organization.Settings", "src\modules\organization\Ramsha.Organization.Settings\Ramsha.Organization.Settings.csproj", "{8C81B5FB-18A0-5CAE-8DD0-6D654F5CFFFA}"
 EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
@@ -223,6 +225,10 @@ Global
 		Release|x86 = Release|x86
 	EndGlobalSection
 	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{8C81B5FB-18A0-5CAE-8DD0-6D654F5CFFFA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{8C81B5FB-18A0-5CAE-8DD0-6D654F5CFFFA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{8C81B5FB-18A0-5CAE-8DD0-6D654F5CFFFA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{8C81B5FB-18A0-5CAE-8DD0-6D654F5CFFFA}.Release|Any CPU.Build.0 = Release|Any CPU
 		{E824B263-E6E9-4509-996E-916A50984B34}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
 		{E824B263-E6E9-4509-996E-916A50984B34}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{E824B263-E6E9-4509-996E-916A50984B34}.Release|Any CPU.ActiveCfg = Release|Any CPU

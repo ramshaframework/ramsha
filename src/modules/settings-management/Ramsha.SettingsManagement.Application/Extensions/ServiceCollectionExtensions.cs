@@ -13,6 +13,7 @@ public static class ServiceCollectionExtensions
     {
         services.AddRamshaService<ISettingsService, SettingsService>();
         services.TryAddTransient<ISettingManagementAuthorizer, SettingManagementAuthorizer>();
+        services.TryAddScoped<ISettingManagementTargetService, SettingManagementTargetService>();
         return services;
     }
 }

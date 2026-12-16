@@ -49,5 +49,6 @@
   "Organization:Messages:InvalidMembershipQuery": "استعلام العضوية غير صالح. استخدم حجم صفحة من 1 إلى 100 ومعرّفات صالحة.",
   "Organization:Messages:ExistingRoleRequiresExplicitUpdate": "يوجد تعيين دور معطّل أو منتهي. عدّله صراحةً بدل إضافته مجددًا.",
   "Organization:Messages:AccessPreviewIsRequired": "عاين تغيير الوصول قبل الحفظ.",
-  "Organization:Messages:MembershipAccessHasChanged": "تغيّر وصول العضو. أعد التحميل ومعاينة التغيير."
+  "Organization:Messages:MembershipAccessHasChanged": "تغيّر وصول العضو. أعد التحميل ومعاينة التغيير.",
+  "Organization:Messages:InvalidSettingsProviderKey": "يجب تحديد مفتاح صالح لنطاق إعدادات المؤسسة."
 }

@@ -14,13 +14,14 @@ public class CompanyMembershipsController(ICompanyMembershipQueryService queries
 {
     [Authorize(Policy = OrganizationPermissions.Access.Manage)]
     [HttpGet("candidates")]
-    public Task<IReadOnlyList<CompanyMemberUserDto>> Candidates(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
-        => queries.SearchUsersAsync(companyId, search, take, ct);
+    public Task<IReadOnlyList<CompanyMemberUserDto>> Candidates(Guid companyId, string? search, int take = 25, CancellationToken ct = default, Guid? branchId = null)
+        => branchId.HasValue ? queries.SearchUsersForBranchAsync(companyId, branchId.Value, search, take, ct)
+            : queries.SearchUsersAsync(companyId, search, take, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]
     [HttpGet("branches")]
-    public Task<IReadOnlyList<CompanyMemberBranchDto>> Branches(Guid companyId, CancellationToken ct)
-        => queries.GetBranchesAsync(companyId, ct);
+    public Task<IReadOnlyList<CompanyMemberBranchDto>> Branches(Guid companyId, CancellationToken ct, Guid? branchId = null)
+        => branchId.HasValue ? queries.GetBranchesForScopeAsync(companyId, branchId.Value, ct) : queries.GetBranchesAsync(companyId, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]
     [HttpGet]
@@ -29,8 +30,8 @@ public class CompanyMembershipsController(ICompanyMembershipQueryService queries
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]
     [HttpGet("{userId:guid}")]
-    public Task<CompanyMemberDto> GetMember(Guid companyId, Guid userId, CancellationToken ct)
-        => queries.GetMemberAsync(companyId, userId, ct);
+    public Task<CompanyMemberDto> GetMember(Guid companyId, Guid userId, CancellationToken ct, Guid? branchId = null)
+        => branchId.HasValue ? queries.GetBranchMemberAsync(companyId, branchId.Value, userId, ct) : queries.GetMemberAsync(companyId, userId, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Manage)]
     [HttpPost]
@@ -60,8 +61,9 @@ public class CompanyRolesController(ICompanyRoleQueryService roles) : RamshaApiC
 {
     [Authorize(Policy = OrganizationPermissions.RoleAssignments.Default)]
     [HttpGet]
-    public Task<IReadOnlyList<CompanyRoleOptionDto>> Search(Guid companyId, string? search, int take = 25, CancellationToken ct = default)
-        => roles.SearchRolesAsync(companyId, search, take, ct);
+    public Task<IReadOnlyList<CompanyRoleOptionDto>> Search(Guid companyId, string? search, int take = 25, CancellationToken ct = default, Guid? branchId = null)
+        => branchId.HasValue ? roles.SearchRolesForBranchAsync(companyId, branchId.Value, search, take, ct)
+            : roles.SearchRolesAsync(companyId, search, take, ct);
 
     [Authorize(Policy = OrganizationPermissions.Access.Default)]
     [HttpGet("{roleId:guid}/members")]

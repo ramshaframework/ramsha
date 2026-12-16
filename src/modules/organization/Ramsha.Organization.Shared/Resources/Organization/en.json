@@ -49,5 +49,6 @@
   "Organization:Messages:InvalidMembershipQuery": "Invalid membership query. Use a page size from 1 to 100 and valid identifiers.",
   "Organization:Messages:ExistingRoleRequiresExplicitUpdate": "An existing role assignment is inactive or expired. Update it explicitly instead of adding it again.",
   "Organization:Messages:AccessPreviewIsRequired": "Preview the access change before saving.",
-  "Organization:Messages:MembershipAccessHasChanged": "The member access changed. Reload and preview the change again."
+  "Organization:Messages:MembershipAccessHasChanged": "The member access changed. Reload and preview the change again.",
+  "Organization:Messages:InvalidSettingsProviderKey": "A valid organization settings provider key is required."
 }

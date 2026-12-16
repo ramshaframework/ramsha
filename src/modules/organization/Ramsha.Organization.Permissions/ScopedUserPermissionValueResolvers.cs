@@ -5,7 +5,7 @@ using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Shared;
 
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 
 /// <summary>Company-wide direct user grants, including the selected branch when present.</summary>
 public sealed class UserCompanyPermissionValueResolver(IServiceProvider services)

@@ -315,3 +315,9 @@ A joined child UoW defers notification until its parent commits; rollback/failed
 not notify. Organization itself has no Permissions dependency. Direct repository/SQL writes
 bypass these service callbacks; custom writers must explicitly arrange equivalent postcommit
 notification. This does not invalidate arbitrary application caches or other sessions.
+
+## Organization settings integration
+
+See [Organization-scoped settings](organization-settings.md) for the optional
+`Ramsha.Organization.Settings` bridge, target discovery, ERP replacement and the
+`Ramsha.Organization.Permissions` package/namespace rename.

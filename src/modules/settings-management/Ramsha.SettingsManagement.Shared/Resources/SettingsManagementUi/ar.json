@@ -17,5 +17,6 @@
   "settingsManagement.permissions": "الإعدادات",
   "settings": "الإعدادات",
   "settings:update": "تعديل الإعدادات",
-  "settings:reset": "إعادة تعيين الإعدادات"
+  "settings:reset": "إعادة تعيين الإعدادات",
+  "settings:manageGlobal": "إدارة الإعدادات العامة وأهداف الإعدادات"
 }

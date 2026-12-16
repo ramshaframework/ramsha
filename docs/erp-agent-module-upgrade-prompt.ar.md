@@ -133,7 +133,7 @@ context.Services.AddRamshaDbContext<AppOrganizationDbContext>(options =>
 | `AuditedPermissionsService` | decorator مسجل داخل رمشة؛ لا تسجل نسخة ثانية |
 | `PermissionAuditLog` المحلي وmapping الخاص به | entity من `Ramsha.Permissions.Domain`، ضمن ConfigurePermissions الموحد |
 | `PermissionRevisionStore`, `RequestScopedPermissionStore`, `ScopedPermissionEvaluationCache` والـpreloader المحلي | احذف implementations/registrations المكررة، واستعمل عقود revision/cache/preload في Contracts حيث يحتاجها تكامل حقيقي |
-| `UserCompanyPermissionValueResolver`, `UserCompanyBranchPermissionValueResolver` | من optional `Ramsha.Permissions.Organization` |
+| `UserCompanyPermissionValueResolver`, `UserCompanyBranchPermissionValueResolver` | من optional `Ramsha.Organization.Permissions` |
 | `ScopedRolePermissionKeyProvider` الذي يستبدل المصدر العالمي | أزله؛ R عالمي مستقل، وRC/RCB resolvers مستقلان للنطاقات |
 | `DefaultAdminPermissionSeeder` | `IDefaultAdminPermissionSeeder` المدمج، نداء تثبيت موثوق صريح فقط |
 | `IPermissionIdentityDirectory` و`AppIdentityPermissionDirectory` | استخدم framework `IUserFinder<Guid>` و`IRoleFinder<Guid>`؛ Identity يزود adapters تراعي prepared type replacements |
@@ -147,7 +147,7 @@ context.Services.AddRamshaDbContext<AppOrganizationDbContext>(options =>
 ### التركيب
 
 - `AppPermissionsModule` يعتمد على `PermissionsModule`، وContracts التطبيق إن احتاجه، وshared persistence الخاص بالتطبيق.
-- مع ERP الذي يستخدم Organization فعّل `OrganizationPermissionsModule` من `Ramsha.Permissions.Organization`، وفعّل Organization root وIdentity وOrganizationIdentity صراحة من الموديولات المالكة.
+- مع ERP الذي يستخدم Organization فعّل `OrganizationPermissionsModule` من `Ramsha.Organization.Permissions`، وفعّل Organization root وIdentity وOrganizationIdentity صراحة من الموديولات المالكة.
 - `OrganizationPermissionsModule` وحده Contracts/integration فقط: لا يفعّل application/persistence/APIs/middleware أو Identity تلقائيًا.
 - مثال builder للتركيب الكامل، **لا تضفه مرة ثانية إن كنت تستخدم DependsOn**:
   `r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions()`.

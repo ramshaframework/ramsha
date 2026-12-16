@@ -9,7 +9,7 @@ using Ramsha.Organization.Contracts;
 using Ramsha.Permissions.Api;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
-using Ramsha.Permissions.Organization;
+using Ramsha.Organization.Permissions;
 
 namespace Ramsha.Tests;
 

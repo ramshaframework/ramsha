@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Identity.Shared;
 using Ramsha.Settings;
+using Ramsha.Security.Claims;
 
 namespace Ramsha.Identity.Domain;
 
@@ -16,6 +17,12 @@ public static class ServiceCollectionExtensions
 
         var entitiesTypes = typesOptions.GetRamshaIdentityEntitiesTypes();
         var keyType = typesOptions.GetIdentityIdOrBase();
+
+        services.AddOptions<RamshaIdentityDynamicClaimsOptions>();
+        var membershipReader = typeof(IdentityRoleMembershipReader<,>).MakeGenericType(entitiesTypes.UserType, keyType);
+        services.TryAddScoped(typeof(IIdentityRoleMembershipReader<>).MakeGenericType(keyType), membershipReader);
+        services.TryAddEnumerable(ServiceDescriptor.Scoped(typeof(IRamshaDynamicClaimsContributor),
+            typeof(IdentityDynamicRoleClaimsContributor<>).MakeGenericType(keyType)));
 
         services.TryAddScoped<IIdentityPolicyProvider, IdentityPolicyProvider>();
         services.TryAddScoped<IdentityPolicyExecutor>();

@@ -31,6 +31,12 @@ public sealed record CompanyMemberAccessPreviewDto(string AccessVersion, bool Ha
 
 public interface ICompanyMembershipQueryService
 {
+    Task<IReadOnlyList<CompanyMemberUserDto>> SearchUsersForBranchAsync(Guid companyId, Guid branchId, string? search = null, int take = 25, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<IReadOnlyList<CompanyMemberBranchDto>> GetBranchesForScopeAsync(Guid companyId, Guid branchId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
+    Task<CompanyMemberDto> GetBranchMemberAsync(Guid companyId, Guid branchId, Guid userId, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     /// <summary>Bounded directory search for the add-member picker; requires access-management authority.</summary>
     Task<IReadOnlyList<CompanyMemberUserDto>> SearchUsersAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<CompanyMemberBranchDto>> GetBranchesAsync(Guid companyId, CancellationToken cancellationToken = default);
@@ -51,6 +57,8 @@ public interface ICompanyMembershipService
 
 public interface ICompanyRoleQueryService
 {
+    Task<IReadOnlyList<CompanyRoleOptionDto>> SearchRolesForBranchAsync(Guid companyId, Guid branchId, string? search = null, int take = 25, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     /// <summary>Shared role definitions, NOT roles owned by this company. Bounded search, not a full catalog.</summary>
     Task<IReadOnlyList<CompanyRoleOptionDto>> SearchRolesAsync(Guid companyId, string? search = null, int take = 25, CancellationToken cancellationToken = default);
     /// <summary>Users holding this exact assignment scope, including retained assignments without membership and inactive/expired assignments.</summary>

@@ -12,6 +12,10 @@ public interface IIdentityUserRepository<TUser, TId> : IRepository<TUser, TId>
  where TId : IEquatable<TId>
  where TUser : RamshaIdentityUserBase<TId>
 {
+    /// <summary>Authoritative user liveness + global role names. Custom stores must implement this
+    /// capability before enabling dynamic roles; no empty/default fallback is permitted.</summary>
+    Task<IdentityRoleMembershipSnapshot> GetRoleMembershipAsync(TId userId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("The Identity user repository does not support live role membership.");
     Task<PagedResultDto<TUser>> QueryDirectoryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
     /// <summary>One batched join over global Identity UserRoles and Roles, never per-user manager calls.

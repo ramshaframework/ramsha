@@ -17,5 +17,6 @@
   "settingsManagement.permissions": "Settings",
   "settings": "Settings",
   "settings:update": "Update settings",
-  "settings:reset": "Reset settings"
+  "settings:reset": "Reset settings",
+  "settings:manageGlobal": "Manage global settings and settings targets"
 }

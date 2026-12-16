@@ -1,7 +1,7 @@
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 
 /// <summary>Clear the caller's scoped membership evaluation and grant preload only after commit.</summary>
 public sealed class OrganizationPermissionCacheInvalidator(IPermissionEvaluationCacheInvalidator evaluation,

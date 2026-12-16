@@ -4,7 +4,7 @@ using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Shared;
-namespace Ramsha.Permissions.Organization;
+namespace Ramsha.Organization.Permissions;
 
 public sealed class RoleCompanyPermissionValueResolver(IServiceProvider services)
     : ScopedRolePermissionValueResolver(services, PermissionProviderNames.RoleCompany, false);

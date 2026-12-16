@@ -17,7 +17,7 @@ r.AddIdentity().AddPermissions();
 r.AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions();
 ```
 
-`AddOrganizationPermissions` is in the optional `Ramsha.Permissions.Organization`
+`AddOrganizationPermissions` is in the optional `Ramsha.Organization.Permissions`
 package/namespace. It depends only on PermissionsContractsModule and
 OrganizationContractsModule plus neutral framework contracts/services. It activates neither
 Application module, either root, built-in APIs, EF contexts, middleware nor Identity. With built-in Identity explicitly add `AddIdentity()` and
@@ -256,7 +256,7 @@ so this patch itself requires **no EF migration**. ERP changes are explicit:
    Contract feature folders replace the catch-all Workspace folder; existing root Contracts namespace
    remains consistent with the rest of the module. Implementations are never placed in Contracts.
 7. Scoped assignment service namespace is now `Ramsha.Organization.Application`; UC/UCB resolvers
-   use `Ramsha.Permissions.Organization`, matching their owning assemblies. Update ERP imports.
+   use `Ramsha.Organization.Permissions`, matching their owning assemblies. Update ERP imports.
 
 The seeder is a trusted explicit operation, not an Identity startup hook. No duplicate models,
 new projects, discovery exclusions, legacy endpoints or forwarding wrappers were introduced.

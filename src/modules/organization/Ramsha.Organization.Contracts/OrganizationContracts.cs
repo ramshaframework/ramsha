@@ -68,6 +68,9 @@ public interface IOrganizationAccessService
         => throw new NotSupportedException();
     Task<UserOrganizationAccessDetailDto> GetUserAsync(Guid userId, CancellationToken cancellationToken = default)
         => throw new NotSupportedException();
+    /// <summary>Adds only the named branches, preserving every other access row and AllBranches.</summary>
+    Task AddBranchAccessAsync(Guid userId, Guid companyId, IReadOnlyList<Guid> branchIds, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     Task GrantGlobalAsync(Guid userId, CancellationToken cancellationToken = default);
     Task RevokeGlobalAsync(Guid userId, CancellationToken cancellationToken = default);
     Task SetCompanyAccessAsync(Guid userId, Guid companyId, SetCompanyAccessRequest input, CancellationToken cancellationToken = default);

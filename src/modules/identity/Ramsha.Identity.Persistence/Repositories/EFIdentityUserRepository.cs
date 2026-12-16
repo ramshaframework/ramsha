@@ -21,6 +21,32 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
 where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>
 {
+    public virtual Task<IdentityRoleMembershipSnapshot> GetRoleMembershipAsync(TId userId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+        => UnitOfWork(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var db = await DbContextProvider.GetDbContextAsync();
+            // One left-joined query also distinguishes a missing user from an existing
+            // user with no roles. Liveness is evaluated after reading to support SQLite
+            // DateTimeOffset without altering the schema or weakening its semantics.
+            var rows = await (from user in db.Users.AsNoTracking()
+                // Authorization must never revive a soft-deleted account, even in a
+                // trusted scope that has temporarily disabled general data filters.
+                where user.Id.Equals(userId) && user.DeletionDate == null
+                join membership in db.UserRoles.AsNoTracking() on user.Id equals membership.UserId into memberships
+                from membership in memberships.DefaultIfEmpty()
+                join role in db.Roles.AsNoTracking() on membership.RoleId equals role.Id into roles
+                from role in roles.DefaultIfEmpty()
+                select new { user.LockoutEnabled, user.LockoutEnd, RoleName = role == null ? null : role.Name })
+                .ToArrayAsync(cancellationToken);
+            if (rows.Length == 0) return new IdentityRoleMembershipSnapshot(false, false, []);
+            var userState = rows[0];
+            var locked = userState.LockoutEnabled && userState.LockoutEnd.HasValue && userState.LockoutEnd.Value > utcNow;
+            return new IdentityRoleMembershipSnapshot(true, locked, Array.AsReadOnly(locked ? [] : rows
+                .Where(x => !string.IsNullOrWhiteSpace(x.RoleName)).Select(x => x.RoleName!)
+                .Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToArray()));
+        });
+
     public virtual Task<PagedResultDto<TUser>> QueryDirectoryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
         => UnitOfWork(async () =>
         {
