@@ -1,4 +1,9 @@
 {
+  "settings.editorUnavailable": "This editor is not available. The value is read-only here.",
+  "settings.wholeValueOverride": "An override replaces the entire value, not individual fields inherited from another level.",
+  "settings.effectiveValue": "Effective value",
+  "settings.source": "Value source",
+  "settings.sourceUnknown": "Source unknown or not disclosed",
   "settings.title": "Settings",
   "settings.groups": "Setting groups",
   "settings.search": "Search settings…",

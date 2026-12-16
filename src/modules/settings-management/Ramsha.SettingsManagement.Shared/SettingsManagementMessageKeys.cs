@@ -2,6 +2,7 @@ namespace Ramsha.SettingsManagement.Shared;
 
 public static class SettingsManagementMessageKeys
 {
+    public const string InvalidEffectiveSettingsContext = "SettingsManagement:Messages:InvalidEffectiveSettingsContext";
     public const string AConcurrentSettingWriteConflictedReloadAndRetry = "SettingsManagement:Messages:AConcurrentSettingWriteConflictedReloadAndRetry";
     public const string AUserIdentifierIsRequired = "SettingsManagement:Messages:AUserIdentifierIsRequired";
     public const string AuthenticationIsRequired = "SettingsManagement:Messages:AuthenticationIsRequired";

@@ -51,6 +51,13 @@ public class SettingsController(ISettingsService service) : RamshaApiController
     public Task<List<SettingDefinitionDto>> GetDefinitionsAsync(string groupName, string providerName, string? providerKey, bool includeChildren = false)
         => service.GetDefinitionsAsync(groupName, providerName, providerKey, includeChildren);
 
+    [HttpGet("{settingName}/effective")]
+    public Task<SettingEffectiveValueDto> GetEffectiveAsync(string settingName, string providerName, string? providerKey,
+        string? contextProviderName = null, string? contextProviderKey = null, CancellationToken cancellationToken = default)
+        => service.GetEffectiveAsync(settingName, providerName, providerKey,
+            contextProviderName is null && contextProviderKey is null ? null
+                : new SettingEffectiveContext(contextProviderName ?? string.Empty, contextProviderKey), cancellationToken);
+
     [HttpGet("{settingName}/options")]
     public Task<SettingOptionsPageDto> GetOptionsAsync(string settingName, string providerName, string? providerKey,
         string? search = null, int skip = 0, int take = 50, CancellationToken cancellationToken = default)

@@ -5,6 +5,8 @@ namespace Ramsha.Common.Domain
 {
     public class Specification<T> : ISpecification<T>
     {
+        // Retained for source compatibility only. Fluent builders no longer read/write this field.
+        [Obsolete("Chain state is now private to each fluent builder; this field is no longer used.")]
         [ThreadStatic]
         [EditorBrowsable(EditorBrowsableState.Never)]
         public static bool IsChainDiscarded;

@@ -8,6 +8,10 @@ namespace Ramsha.SettingsManagement.Contracts;
 
 public interface ISettingsService
 {
+    Task<SettingEffectiveValueDto> GetEffectiveAsync(string settingName, string providerName, string? providerKey,
+        SettingEffectiveContext? context = null, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("Effective target reads are not supported.");
+
     Task<object?> GetValueAsync(string settingName, string providerName, string? providerKey);
 
     Task<List<SettingValueDto>> GetAllAsync(string providerName, string? providerKey);

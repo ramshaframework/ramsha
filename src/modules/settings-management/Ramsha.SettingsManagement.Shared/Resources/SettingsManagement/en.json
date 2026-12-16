@@ -1,4 +1,5 @@
 {
+  "SettingsManagement:Messages:InvalidEffectiveSettingsContext": "An explicit supported inheritance context is required for user effective settings; other targets do not accept a context.",
   "SettingsManagement:DefinitionNotFound": "Setting definition not found.",
   "SettingsManagement:GroupNotFound": "Setting group not found.",
   "SettingsManagement:ProviderNotAllowed": "Provider is not allowed for this setting.",

@@ -52,6 +52,23 @@ public class SettingDefinitionConfigurationTests
         Assert.Equal(new[] { "G" }, (await store.FindAsync("Identity:Length"))!.Providers);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Editor_metadata_can_be_configured_without_redefining_settings_or_changing_access(bool extensionFirst)
+    {
+        Action<ISettingDefinitionContext> original = c => c.Group("Ui", g =>
+            g.Setting<string>("Ui:Theme", "{}").Providers(["G", "U"]).UserEditable().ExposeToClient());
+        Action<ISettingDefinitionContext> extension = c => c.ConfigureSetting("Ui:Theme", s =>
+            s.ShowInSettingsEditor(false).Editor("theme"));
+        using var host = Create(extensionFirst ? [extension, original] : [original, extension]);
+        var definition = await host.GetRequiredService<ISettingDefinitionStore>().FindAsync("Ui:Theme");
+        Assert.NotNull(definition);
+        Assert.False(definition.ShowInSettingsEditor); Assert.Equal("theme", definition.Editor);
+        Assert.True(definition.IsVisibleToClients); Assert.True(definition.IsUserEditable);
+        Assert.Equal(new[] { "G", "U" }, definition.Providers); Assert.Equal("{}", definition.DefaultValue);
+    }
+
     [Fact]
     public async Task Nested_groups_added_by_configuration_are_indexed_before_targeted_configuration()
     {

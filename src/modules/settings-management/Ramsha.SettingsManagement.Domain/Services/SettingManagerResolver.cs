@@ -2,13 +2,23 @@ using Ramsha.Settings;
 
 namespace Ramsha.SettingsManagement.Domain;
 
+/// <summary>Optional provenance capability. Custom resolvers must opt in to known
+/// source keys; a requested target key alone does not prove where a value came from.</summary>
+public interface ISettingManagerValueSource
+{
+    Task<string?> GetSourceKeyAsync(SettingDefinition definition, string providerKey);
+}
+
 public interface IBatchSettingManagerResolver
 {
     Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(IReadOnlyList<SettingDefinition> definitions, string providerKey);
 }
 
-public abstract class SettingManagerResolver(string providerName, ISettingManagerStore store) : ISettingManagerResolver, IBatchSettingManagerResolver
+public abstract class SettingManagerResolver(string providerName, ISettingManagerStore store) : ISettingManagerResolver, IBatchSettingManagerResolver, ISettingManagerValueSource
 {
+
+    public virtual Task<string?> GetSourceKeyAsync(SettingDefinition definition, string providerKey)
+        => Task.FromResult<string?>(null);
 
     public virtual string NormalizeProviderKey(string? providerKey) => GetNormalizedProviderKey(providerKey ?? string.Empty);
 

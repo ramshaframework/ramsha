@@ -1,4 +1,5 @@
 {
+  "SettingsManagement:Messages:InvalidEffectiveSettingsContext": "يجب تحديد سياق وراثة صريح ومدعوم للقيمة الفعّالة للمستخدم؛ الأهداف الأخرى لا تقبل سياقاً إضافياً.",
   "SettingsManagement:DefinitionNotFound": "لم يتم العثور على تعريف الإعداد.",
   "SettingsManagement:GroupNotFound": "لم يتم العثور على مجموعة الإعدادات.",
   "SettingsManagement:ProviderNotAllowed": "المصدر غير مسموح لهذا الإعداد.",

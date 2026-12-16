@@ -13,7 +13,7 @@ using Ramsha.SettingsManagement.Domain;
 namespace Ramsha.SettingsManagement.Application;
 
 /// <summary>Authorizes every entry point, including non-HTTP calls. Domain managers remain trusted server APIs.</summary>
-public class SettingsService(ISettingManager manager, ISettingDefinitionStore definitions,
+public partial class SettingsService(ISettingManager manager, ISettingDefinitionStore definitions,
     ICurrentUser currentUser, IPrincipalAccessor principal, IAuthorizationService authorization,
     IOptions<SettingsManagementOptions> options, IServiceProvider services) : RamshaService, ISettingsService
 {
@@ -48,6 +48,8 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
             d.IsEncrypted, d.IsVisibleToClients, d.IsUserEditable, d.Providers.ToArray())
         {
             DisplayName = d.LocalizableDisplayName?.Localize(services) ?? d.DisplayName,
+            ShowInSettingsEditor = d.ShowInSettingsEditor,
+            Editor = d.Editor,
             Options = metadata
         };
     }
@@ -262,7 +264,8 @@ public class SettingsService(ISettingManager manager, ISettingDefinitionStore de
         if (groupName is not null) await RequireGroup(groupName);
         var selected = groupName is null ? await definitions.GetAllAsync()
             : await definitions.GetByGroupAsync(groupName, includeChildren);
-        var allowed = await Readable(selected, providerName, scope.Key, scope.Admin);
+        var allowed = (await Readable(selected, providerName, scope.Key, scope.Admin))
+            .Where(d => d.ShowInSettingsEditor).ToArray();
         var values = scope.Resolver is IBatchSettingManagerResolver batch && allowed.Length > 0
             ? await batch.GetValuesAsync(allowed, scope.Key) : null;
         var items = new List<SettingEditorItemDto>();

@@ -1,4 +1,9 @@
 {
+  "settings.editorUnavailable": "هذا المحرر غير متاح. القيمة للقراءة فقط هنا.",
+  "settings.wholeValueOverride": "التخصيص يستبدل القيمة كاملة، ولا يدمج حقولها مع القيمة الموروثة من مستوى آخر.",
+  "settings.effectiveValue": "القيمة الفعّالة",
+  "settings.source": "مصدر القيمة",
+  "settings.sourceUnknown": "المصدر غير معروف أو غير مسموح بعرضه",
   "settings.title": "الإعدادات",
   "settings.groups": "مجموعات الإعدادات",
   "settings.search": "ابحث في الإعدادات…",

@@ -1,8 +1,24 @@
 namespace Ramsha.Settings;
 
 public class SettingResolver(ISettingDefinitionStore definitionStore,
-    ISettingValueResolverManager settingValueResolver) : ISettingResolver
+    ISettingValueResolverManager settingValueResolver) : ISettingResolver, ISettingDetailedResolver
 {
+    public async Task<SettingResolutionDetails<T>> ResolveDetailsAsync<T>(string name)
+    {
+        var definition = await definitionStore.FindAsync(name);
+        if (definition is null) return new(false, default, null);
+        SettingValues.CheckType<T>(definition);
+        foreach (var resolver in settingValueResolver.Resolvers)
+        {
+            if (definition.Providers.Count > 0 && !definition.Providers.Contains(resolver.GetProviderName())) continue;
+            var result = await resolver.TryResolveAsync<T>(definition);
+            if (!result.Found) continue;
+            var key = resolver is ISettingValueSource source ? await source.GetSourceKeyAsync(definition) : null;
+            return new(true, result.Value, new(resolver.GetProviderName(), key));
+        }
+        return new(false, default, null);
+    }
+
     public async Task<T?> ResolveAsync<T>(string name)
     {
         var setting = await definitionStore.FindAsync(name);

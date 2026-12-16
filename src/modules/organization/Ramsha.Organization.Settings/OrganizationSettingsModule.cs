@@ -36,6 +36,7 @@ public static class OrganizationSettingsServiceCollectionExtensions
         services.TryAddTransient<CompanySettingManagerResolver>();
         services.TryAddTransient<BranchSettingManagerResolver>();
         services.TryAddScoped<OrganizationSettingsAccess>();
+        services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingEffectiveScopeProvider, OrganizationSettingEffectiveScopeProvider>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingManagementTargetProvider, CompanySettingTargetProvider>());
         services.TryAddEnumerable(ServiceDescriptor.Scoped<ISettingManagementTargetProvider, BranchSettingTargetProvider>());
         services.TryAddTransient<OrganizationSettingsPermissionDefinitionProvider>();

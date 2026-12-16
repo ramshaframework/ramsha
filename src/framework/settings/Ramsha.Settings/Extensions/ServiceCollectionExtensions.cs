@@ -18,6 +18,7 @@ public static class ServiceCollectionExtensions
 
         services.TryAddTransient<ISettingOptionsService, SettingOptionsService>();
         services.AddTransient<ISettingResolver, SettingResolver>();
+        services.TryAddTransient<ISettingDetailedResolver, SettingResolver>();
         services.TryAddTransient<IClientSettingsReader, ClientSettingsReader>();
         services.TryAddTransient<ISettingGroupReader, SettingGroupReader>();
 
