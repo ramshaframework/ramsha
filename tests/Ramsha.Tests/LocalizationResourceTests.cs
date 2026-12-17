@@ -151,6 +151,70 @@ public sealed class LocalizationResourceTests : IDisposable
         Assert.Contains(RamshaResourcesLoader.ResourceTagPrefix + "Second", tags);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Warm_cache_reads_still_watch_existing_and_initially_missing_resource_directories(bool missing)
+    {
+        Directory.CreateDirectory(_root);
+        var directory = Path.Combine(_root, "nested", "Ui");
+        if (!missing) Directory.CreateDirectory(directory);
+        var file = Path.Combine(directory, "ar.json");
+        if (!missing) await File.WriteAllTextAsync(file, "{\"hello\":\"before\"}");
+        var options = new RamshaLocalizationOptions();
+        var resource = options.Resources.Add("WatchedUi").SetPath(directory);
+        options.ResourcesStores.Add<JsonLocalizationResourcesStore>();
+        var invalidated = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cache = new Mock<IRamshaCache>();
+        // Deliberately never invoke the factory: simulate a warm L2 cache in a
+        // process which has not called the JSON store's FillAsync at all.
+        cache.Setup(c => c.GetOrCreateAsync<Dictionary<string, string>>(It.IsAny<string>(),
+                It.IsAny<Func<CancellationToken, ValueTask<Dictionary<string, string>>>>(),
+                It.IsAny<RamshaCacheEntryOptions>(), It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .Returns(new ValueTask<Dictionary<string, string>>(new Dictionary<string, string> { ["hello"] = "cached" }));
+        cache.Setup(c => c.RemoveByTagAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .Callback((IEnumerable<string> tags, CancellationToken _) => invalidated.TrySetResult(tags.ToArray()))
+            .Returns(ValueTask.CompletedTask);
+        using var store = new JsonLocalizationResourcesStore(Options.Create(options), NullLogger<JsonLocalizationResourcesStore>.Instance, cache.Object);
+        using var services = new ServiceCollection().AddSingleton(store).BuildServiceProvider();
+        var loader = new RamshaResourcesLoader(Options.Create(options), cache.Object,
+            Mock.Of<ILocalizationLanguagesProvider>(), services.GetRequiredService<IServiceScopeFactory>());
+        Assert.Equal("cached", (await loader.LoadAsync(resource, CultureInfo.GetCultureInfo("ar"), true))["hello"]);
+        Directory.CreateDirectory(directory);
+        await File.WriteAllTextAsync(file, "{\"hello\":\"after\"}");
+        var tags = await invalidated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Contains(RamshaResourcesLoader.ResourceTagPrefix + resource.Name, tags);
+        var values = new Dictionary<string, string>();
+        await store.FillAsync(values, resource, [resource], "ar");
+        Assert.Equal("after", values["hello"]);
+    }
+
+    [Fact]
+    public async Task Renaming_a_directory_into_a_missing_resource_path_invalidates_cached_texts()
+    {
+        Directory.CreateDirectory(_root);
+        var staging = Path.Combine(_root, "staging");
+        Directory.CreateDirectory(staging);
+        await File.WriteAllTextAsync(Path.Combine(staging, "ar.json"), "{\"hello\":\"replacement\"}");
+        var target = Path.Combine(_root, "Ui");
+        var options = new RamshaLocalizationOptions();
+        var resource = options.Resources.Add("Ui").SetPath(target);
+        var invalidated = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cache = new Mock<IRamshaCache>();
+        cache.Setup(c => c.RemoveByTagAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .Callback((IEnumerable<string> tags, CancellationToken _) =>
+            {
+                if (tags.Contains(RamshaResourcesLoader.ResourceTagPrefix + "Ui")) invalidated.TrySetResult(true);
+            }).Returns(ValueTask.CompletedTask);
+        using var store = new JsonLocalizationResourcesStore(Options.Create(options), NullLogger<JsonLocalizationResourcesStore>.Instance, cache.Object);
+        store.Watch([resource]);
+        Directory.Move(staging, target);
+        await invalidated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        var values = new Dictionary<string, string>();
+        await store.FillAsync(values, resource, [resource], "ar");
+        Assert.Equal("replacement", values["hello"]);
+    }
+
     private static RamshaResourcesLoader Loader(RamshaLocalizationOptions options, ServiceProvider services)
         => new(Options.Create(options), Mock.Of<IRamshaCache>(), Mock.Of<ILocalizationLanguagesProvider>(), services.GetRequiredService<IServiceScopeFactory>());
 

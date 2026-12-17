@@ -48,6 +48,14 @@ public class RamshaResourcesLoader : IRamshaResourcesLoader
         var cultureName = string.IsNullOrEmpty(culture.Name) ? _options.DefaultLanguage.Culture : culture.Name;
         culture = CultureInfo.GetCultureInfo(cultureName);
         IReadOnlyList<ResourceDefinition> resources = read.IncludeBases ? ResolveResourceHierarchy(resource) : [resource];
+        // Watch before the cache lookup: a warm distributed cache must not prevent
+        // this process from subscribing to physical resource changes.
+        using (var scope = _scopeFactory.CreateScope())
+        {
+            foreach (var store in GetStores(scope.ServiceProvider))
+                if ((read.IncludeDynamics || !store.IsDynamic) && store is ILocalizationResourceChangeTracker tracker)
+                    tracker.Watch(resources.Where(r => !ShouldSkipStore(store.GetName(), r.Stores.ToList())).ToArray());
+        }
         // Keep the existing default cache key, isolating non-default projections.
         var cacheKey = $"{resource.Name}-{cultureName}-{read.IncludeParents}";
         if (!read.IncludeBases || !read.IncludeDynamics)
