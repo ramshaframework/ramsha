@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.UnitOfWork;
@@ -7,6 +9,7 @@ namespace Ramsha.UnitOfWork;
 public class UnitOfWork : IUnitOfWork
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<UnitOfWork> _logger;
     private readonly List<UoWLocalEvent> _localEvents = new();
     internal Action? ReleaseScope { get; set; }
     private const int MaxLocalEventBatches = 1024;
@@ -22,6 +25,7 @@ public class UnitOfWork : IUnitOfWork
     public UnitOfWork(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
+        _logger = serviceProvider.GetService<ILogger<UnitOfWork>>() ?? NullLogger<UnitOfWork>.Instance;
         Items = [];
         _databaseApis = [];
         _transactionApis = [];
@@ -52,12 +56,32 @@ public class UnitOfWork : IUnitOfWork
 
     private bool _isCompleting;
     private bool _isRolledback;
+    public bool IsRolledBack => _isRolledback;
 
 
     private Exception? _exception;
 
     private readonly Dictionary<string, IDatabaseApi> _databaseApis;
     private readonly Dictionary<string, ITransactionApi> _transactionApis;
+
+    private bool _requiresAtomicTransaction;
+
+    public void RequireAtomicTransaction()
+    {
+        _requiresAtomicTransaction = true;
+        EnsureAtomicTransaction();
+    }
+
+    private void EnsureAtomicTransaction()
+    {
+        if (!_requiresAtomicTransaction) return;
+        if (Options?.IsTransactional != true)
+            throw new InvalidOperationException("Atomic operations require a transactional unit of work.");
+        if (_transactionApis.Count == 0 && _databaseApis.Count == 0) return;
+        if (_transactionApis.Count != 1 || _transactionApis.Values.Single() is not IAtomicTransactionApi atomic)
+            throw new InvalidOperationException("Atomic operations require a single supported physical transaction across all databases.");
+        atomic.EnsureAtomic(GetAllActiveDatabaseApis());
+    }
 
     public virtual void AddDatabaseApi(string key, IDatabaseApi api)
     {
@@ -67,6 +91,7 @@ public class UnitOfWork : IUnitOfWork
         }
 
         _databaseApis.Add(key, api);
+        EnsureAtomicTransaction();
     }
 
 
@@ -75,7 +100,9 @@ public class UnitOfWork : IUnitOfWork
         if (_databaseApis.TryGetValue(key, out var existing))
             return existing;
 
-        return _databaseApis[key] = factory();
+        var api = factory();
+        AddDatabaseApi(key, api);
+        return api;
     }
 
     public virtual ITransactionApi? FindTransactionApi(string key)
@@ -91,6 +118,7 @@ public class UnitOfWork : IUnitOfWork
         }
 
         _transactionApis.Add(key, api);
+        EnsureAtomicTransaction();
     }
 
     public IDatabaseApi? FindDatabaseApi(string key)
@@ -103,7 +131,9 @@ public class UnitOfWork : IUnitOfWork
         if (_transactionApis.TryGetValue(key, out var existing))
             return existing;
 
-        return _transactionApis[key] = factory();
+        var api = factory();
+        AddTransactionApi(key, api);
+        return api;
     }
 
 
@@ -163,6 +193,7 @@ public class UnitOfWork : IUnitOfWork
             return;
         }
 
+        EnsureAtomicTransaction();
         foreach (var databaseApi in GetAllActiveDatabaseApis())
         {
             if (databaseApi is ISupportsSavingChanges supportsSavingChangesDatabaseApi)
@@ -250,6 +281,7 @@ public class UnitOfWork : IUnitOfWork
 
     protected virtual async Task CommitTransactionsAsync(CancellationToken cancellationToken)
     {
+        EnsureAtomicTransaction();
         foreach (var transaction in GetAllActiveTransactionApis())
         {
             await transaction.CommitAsync(cancellationToken);
@@ -278,7 +310,12 @@ public class UnitOfWork : IUnitOfWork
                 {
                     await supportsRollbackDatabaseApi.RollbackAsync(cancellationToken);
                 }
-                catch { }
+                catch (Exception rollbackError)
+                {
+                    _logger.LogError(rollbackError,
+                        "Rollback failed for database participant {ParticipantType} in unit {UnitOfWorkId}; outcome may be uncertain",
+                        databaseApi.GetType().FullName, Id);
+                }
             }
         }
 
@@ -290,7 +327,12 @@ public class UnitOfWork : IUnitOfWork
                 {
                     await supportsRollbackTransactionApi.RollbackAsync(cancellationToken);
                 }
-                catch { }
+                catch (Exception rollbackError)
+                {
+                    _logger.LogError(rollbackError,
+                        "Rollback failed for transaction participant {ParticipantType} in unit {UnitOfWorkId}; outcome may be uncertain",
+                        transactionApi.GetType().FullName, Id);
+                }
             }
         }
     }

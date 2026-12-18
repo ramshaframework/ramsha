@@ -168,8 +168,18 @@ public static class ServiceCollectionExtensions
 
 }
 
-public class RamshaDbContextOptionsExtension<TDbContext> : IDbContextOptionsExtension
+// Retained for source/binary compatibility. New options use the non-generic
+// extension so the extension type does not partition EF's service-provider cache.
+public class RamshaDbContextOptionsExtension<TDbContext> : RamshaDbContextOptionsExtension
 where TDbContext : RamshaEFDbContext<TDbContext>
+{
+}
+
+/// <summary>
+/// Context-independent marker; context-specific models remain isolated by EF's
+/// model cache, not by creating a separate internal service provider per context.
+/// </summary>
+public class RamshaDbContextOptionsExtension : IDbContextOptionsExtension
 {
     public void ApplyServices(IServiceCollection services)
     {

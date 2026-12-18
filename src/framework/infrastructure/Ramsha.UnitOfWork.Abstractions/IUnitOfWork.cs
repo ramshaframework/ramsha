@@ -18,10 +18,15 @@ public interface IUnitOfWork : IDatabaseApiContainer, ITransactionApiContainer, 
     bool IsDisposed { get; }
 
     bool IsCompleted { get; }
+    /// <summary>Built-in units expose rollback-only state; default preserves custom implementations.</summary>
+    bool IsRolledBack => false;
 
     string? ReservationName { get; }
 
     void Reserve(string reservationName);
+    /// <summary>Require one physical transaction for all enlisted databases, including future
+    /// enlistments. Reject unsupported configurations before saving or committing.</summary>
+    void RequireAtomicTransaction();
     Task SaveChangesAsync(CancellationToken cancellationToken = default);
 
     Task CompleteAsync(CancellationToken cancellationToken = default);

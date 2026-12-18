@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!--
+    ERP template: copy to the ERP repository root only if Directory.Build.targets
+    does not exist. Otherwise merge this Import into the existing Project element;
+    do not replace the existing file or its imports/targets.
+
+    The optional local file controls all Ramsha package-to-project replacements.
+    Developers and CI without it continue using the original PackageReferences.
+  -->
+  <Import
+    Project="$(MSBuildThisFileDirectory)Ramsha.Local.targets"
+    Condition="Exists('$(MSBuildThisFileDirectory)Ramsha.Local.targets')" />
+</Project>

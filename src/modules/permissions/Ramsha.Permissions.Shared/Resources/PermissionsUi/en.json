@@ -1,0 +1,19 @@
+{
+  "Permissions": "Permissions",
+  "ManagePermissions": "Manage scoped permissions",
+  "ManageGlobalPermissions": "Manage global permissions",
+  "ManageRoleAssignments": "Manage scoped role assignments",
+  "permissions.page.title": "Permissions",
+  "permissions.tabs.direct": "Direct grants",
+  "permissions.tabs.audit": "Audit log",
+  "permissions.loading": "Loading permissions…",
+  "permissions.empty": "No permissions available for this provider.",
+  "permissions.search": "Search permissions…",
+  "permissions.providers.U.label": "User (Global)",
+  "permissions.providers.R.label": "Role (Global membership)",
+  "permissions.providers.UC.label": "User in Company",
+  "permissions.providers.UCB.label": "User in Branch",
+  "permissions.providers.RC.label": "Role in Company",
+  "permissions.providers.RCB.label": "Role in Branch",
+  "permissions.toasts.saved": "Saved {{count}} permission change(s)."
+}

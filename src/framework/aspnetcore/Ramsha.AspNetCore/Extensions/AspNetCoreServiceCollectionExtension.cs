@@ -21,6 +21,8 @@ namespace Microsoft.Extensions.DependencyInjection
         public static IServiceCollection AddRamshaAspNetCoreService(this IServiceCollection services)
         {
             services.AddHttpContextAccessor();
+            services.AddOptions<RamshaRequestUnitOfWorkOptions>();
+            services.AddRamshaDynamicClaimsAuthentication();
             services.AddSingleton<IPrincipalAccessor, HttpPrincipalAccessor>();
             services.TryAddSingleton<IRamshaAppPipeline<IApplicationBuilder>, RamshaAppPipeline<IApplicationBuilder>>();
             services.AddProblemDetails();
@@ -32,6 +34,10 @@ namespace Microsoft.Extensions.DependencyInjection
             {
                 services.AddScoped(pipelineContributorInterfaceType, contributor);
             }
+
+            // The core pipeline is required even if the first assembly-discovery
+            // snapshot was taken before this assembly was loaded.
+            services.TryAddEnumerable(ServiceDescriptor.Scoped<IRamshaPipelineContributor, AspNetCorePipelineContributor>());
 
             services.AddTransient<IRamshaCookieService, RamshaCookieService>();
 

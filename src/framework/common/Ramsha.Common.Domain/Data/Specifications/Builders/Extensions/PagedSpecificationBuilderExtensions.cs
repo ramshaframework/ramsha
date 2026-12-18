@@ -36,6 +36,7 @@ namespace Ramsha.Common.Domain
         {
             if (condition)
             {
+                ArgumentOutOfRangeException.ThrowIfNegative(take);
                 if (builder.Specification.Take != -1) throw new DuplicateTakeException();
                 builder.Specification.Take = take;
             }
@@ -72,6 +73,7 @@ namespace Ramsha.Common.Domain
         {
             if (condition)
             {
+                ArgumentOutOfRangeException.ThrowIfNegative(skip);
                 if (builder.Specification.Skip != -1) throw new DuplicateSkipException();
                 builder.Specification.Skip = skip;
             }

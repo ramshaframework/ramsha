@@ -388,3 +388,22 @@ services.Configure<RamshaApplicationConfigurationOptions>(o =>
 
 Each contribution can resolve scoped services from `context.Services`.
 See [ABP source review and intentional differences](abp-localization-design.md).
+
+
+## Physical JSON live reload
+
+Physical resource directories are watched before the resource cache lookup, including
+when the first read in a process is served by a warm cache. Initially missing resource
+directories are tracked through an existing ancestor; creating or renaming the directory
+into place invalidates the affected resource tags. Shared-directory and inherited
+resources retain tag-based invalidation. File events are filtered to registered paths.
+
+This refreshes subsequent server reads; it does not push new texts into an already-loaded
+browser bundle. The client must request localization again. Edit the physical path used
+by the running application, not an unrelated source/output copy. Relative paths still
+resolve against the process working directory.
+
+Embedded JSON is compiled into assemblies and is not hot-reloaded from source. Rebuild
+and reload the assembly, or configure a physical JSON override for live text changes.
+FileSystemWatcher depends on filesystem notifications; network/container mounts that do
+not deliver them are not made reliable by this change.

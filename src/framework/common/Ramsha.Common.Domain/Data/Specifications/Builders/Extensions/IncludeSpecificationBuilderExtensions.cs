@@ -56,8 +56,7 @@ namespace Ramsha.Common.Domain
                 builder.Specification.Add(expr);
             }
 
-            Specification<T>.IsChainDiscarded = !condition;
-            var includeBuilder = new IncludableSpecificationBuilder<T, TResult, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<T, TResult, TProperty>(builder.Specification, !condition);
             return includeBuilder;
         }
 
@@ -77,8 +76,7 @@ namespace Ramsha.Common.Domain
                 builder.Specification.Add(expr);
             }
 
-            Specification<T>.IsChainDiscarded = !condition;
-            var includeBuilder = new IncludableSpecificationBuilder<T, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<T, TProperty>(builder.Specification, !condition);
             return includeBuilder;
         }
 
@@ -94,17 +92,14 @@ namespace Ramsha.Common.Domain
             bool condition)
             where TEntity : class
         {
-            if (condition && !Specification<TEntity>.IsChainDiscarded)
+            var discarded = !condition || SpecificationBuilder<TEntity>.IsDiscarded(builder);
+            if (!discarded)
             {
                 var expr = new IncludeExpressionInfo(navigationSelector, typeof(TPreviousProperty));
                 builder.Specification.Add(expr);
             }
-            else
-            {
-                Specification<TEntity>.IsChainDiscarded = true;
-            }
 
-            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TResult, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TResult, TProperty>(builder.Specification, discarded);
             return includeBuilder;
         }
 
@@ -120,17 +115,14 @@ namespace Ramsha.Common.Domain
             bool condition)
             where TEntity : class
         {
-            if (condition && !Specification<TEntity>.IsChainDiscarded)
+            var discarded = !condition || SpecificationBuilder<TEntity>.IsDiscarded(builder);
+            if (!discarded)
             {
                 var expr = new IncludeExpressionInfo(navigationSelector, typeof(TPreviousProperty));
                 builder.Specification.Add(expr);
             }
-            else
-            {
-                Specification<TEntity>.IsChainDiscarded = true;
-            }
 
-            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TProperty>(builder.Specification, discarded);
             return includeBuilder;
         }
 
@@ -146,17 +138,14 @@ namespace Ramsha.Common.Domain
             bool condition)
             where TEntity : class
         {
-            if (condition && !Specification<TEntity>.IsChainDiscarded)
+            var discarded = !condition || SpecificationBuilder<TEntity>.IsDiscarded(builder);
+            if (!discarded)
             {
                 var expr = new IncludeExpressionInfo(navigationSelector, typeof(IEnumerable<TPreviousProperty>));
                 builder.Specification.Add(expr);
             }
-            else
-            {
-                Specification<TEntity>.IsChainDiscarded = true;
-            }
 
-            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TResult, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TResult, TProperty>(builder.Specification, discarded);
             return includeBuilder;
         }
 
@@ -172,17 +161,14 @@ namespace Ramsha.Common.Domain
             bool condition)
             where TEntity : class
         {
-            if (condition && !Specification<TEntity>.IsChainDiscarded)
+            var discarded = !condition || SpecificationBuilder<TEntity>.IsDiscarded(builder);
+            if (!discarded)
             {
                 var expr = new IncludeExpressionInfo(navigationSelector, typeof(IEnumerable<TPreviousProperty>));
                 builder.Specification.Add(expr);
             }
-            else
-            {
-                Specification<TEntity>.IsChainDiscarded = true;
-            }
 
-            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TProperty>(builder.Specification);
+            var includeBuilder = new IncludableSpecificationBuilder<TEntity, TProperty>(builder.Specification, discarded);
             return includeBuilder;
         }
     }

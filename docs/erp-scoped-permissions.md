@@ -1,7 +1,9 @@
 # Prompt شامل للـERP agent: صفحة إدارة الصلاحيات والأدوار المقيّدة بالنطاق
 
 انسخ التعليمات التالية إلى الـagent الذي يعمل داخل مستودع الـERP. المطلوب تنفيذ التكامل والواجهات
-هناك، وليس نقل منطق الشركات والفروع إلى Ramsha. لا توجد هنا implementation snippets للـERP.
+هناك باستخدام وحدات Ramsha الجاهزة. لا تنسخ خدمات الصلاحيات أو علاقات الوصول إلى ERP.
+راجع أولًا [التكامل الحالي](permissions-workspace.md) و[تقسيم صلاحيات الأدوار](scoped-role-access.md)؛
+هما المرجع الحالي لتوزيع المسؤوليات والترحيل. لا توجد هنا implementation snippets للـERP.
 
 ---
 
@@ -93,55 +95,139 @@
   متعارضة مع العقود أو تستنتج effective access من مجرد أسمائها.
 - PermissionsController يعرض HTTP endpoints المحمية بالمصادقة.
 - IPermissionManagementAuthorizer وPermissionManagementAuthorizer مسؤولان عن تفويض الإدارة.
-- السياسة الافتراضية Ramsha.Permissions.Manage تتطلب مستخدماً مصادقاً عليه وclaim موثوقة
-  ramsha:permissions:manage بقيمة true. يمكن ربطها بسياسة ERP أو استبدال/تزيين الـauthorizer.
+- التنفيذ الموحّد PermissionManagementAuthorizer يفحص صلاحيات permissions وإدارة الهدف والنطاق
+  وحدود التفويض. أزيل مسار claim الإداري القديم؛ يمكن استبدال/تزيين العقد لتفويض ERP.
 - PermissionManagementResource يحمل Operation وProviderName وProviderKey وChanges المقترحة للكتابة.
   العمليات ReadCatalog وReadAssignments وUpdateAssignments. استخدمها لفحص الهدف وحدود التفويض،
   ولا تجعل كل authenticated user مدير صلاحيات.
 
-## 3. حافظ على RoleName الحالي وفعّل Scoped User Roles
+## 3. حافظ على RoleName واستخدم علاقات الوصول الجاهزة
 
-لا تحوّل ProviderKey الخاص بـR من RoleName إلى RoleId تلقائياً. المنح الحالية مبنية على RoleName؛
-تغيير معنى المفتاح سيقطعها. أبقِ RoleId مرجعاً ثابتاً في علاقات إسناد الأدوار والتنقل بين الصفحات،
-لكن اجعل المصدر scoped يحل الدور ويرجع نفس RoleName الذي تستخدمه المنح الحالية بالضبط.
+يبقى R عامًا ومفتاحه RoleName المطابق تمامًا، ولا تحوّله إلى RoleId. يستخدم التنقل والإسناد
+RoleId مرجعًا ثابتًا، ويحل backend الاسم الموثوق والمفتاح الفعلي. لا توجد صيانة تلقائية لمنح
+R/RC/RCB عند إعادة تسمية الدور أو حذفه، ولا حارس تلقائي للمنح اليتيمة عند إعادة استخدام اسمه.
+راجع المنح واسحبها أو أعد منحها صراحة حسب سياسة التطبيق؛ إعادة استخدام الاسم قد تفعل منحًا قديمة.
+يبقى تنظيف RoleCompanyAssignment وRoleBranchAssignment عند حذف الدور داخل Organization.Identity مستقلًا
+عن منح الصلاحيات، ولا تنسخ هذا التنظيف داخل ERP.
 
-إذا وجدت ضرورة حقيقية للانتقال إلى RoleId، اطرحها كخطة ترحيل منفصلة تحافظ على المنح وتمنع التعارض؛
-لا تنفذ تحويل تخميني أو dual fallback غير مضبوط. انتبه لإعادة تسمية الدور: grants الحالية لا تنتقل
-تلقائياً بتغيير الاسم. عالج rename مع تحديث مفاتيح grants بشكل موثوق/معاملة مناسبة أو امنعه برسالة
-واضحة إلى حين دعمه. لا تغيّر casing/normalization للمفاتيح بصورة تكسر التطابق الحالي.
+استخدم RoleCompanyAssignment(UserId, RoleId, CompanyId) و
+RoleBranchAssignment(UserId, RoleId, CompanyId, BranchId) من Organization، مع التفعيل والانتهاء.
+هكذا يمكن إسناد نفس الدور لأحمد في شركة ألف ولسارة في فرع بشركة باء دون تداخل.
+لا تنشئ OrganizationRoleAssignment قديمة أو جدول إسناد موازٍ. يحتفظ كل من الجدولين بالمستخدم.
+خدمة/API إسناد الأدوار الموحدة تدير الجدولين حسب وجود BranchId.
 
-اربط إسناد المستخدم للدور بـUserId وRoleId وCompanyId وBranchId الاختياري داخل ERP. أعد استخدام
-العلاقة الموجودة أو طوّرها، مع منع التكرار والتحقق من صلاحية الدور وملكيته وعدم تعطيله/انتهاء إسناده.
+## 4. فعّل المصادر النطاقية من وحدات الفريمورك
 
-دلالة النطاق:
-- CompanyId محددة وBranchId فارغة في الإسناد: الدور في الشركة وجميع فروعها.
-- CompanyId وفرع محددان: الدور لذلك الفرع فقط.
-- الطلب على شركة وفرع: أدوار الشركة العامة وأدوار الفرع نفسه فقط.
-- الطلب على شركة بدون فرع: إسنادات الشركة العامة فقط. دور فرع واحد لا يجيز عملية جميع الفروع.
-- الشركة غير المحددة ليست wildcard. افصل العمليات العامة المقصودة عن عمليات ERP ذات النطاق.
+فعّل AddOrganizationPermissions أو DependsOn<OrganizationPermissionsModule> بدل إنشاء resolvers
+داخل ERP. التكامل يعتمد على Contracts فقط ولا يفعّل Application؛ فعّل OrganizationModule وPermissionsModule
+أو PermissionsApplicationModule وOrganizationApplicationModule والبنية التحتية المناسبة صراحة من موديولات التطبيق المالكة لها، ولا تعتمد على التكامل
+لتسجيل DbContexts أو middleware. التكامل لا يفعّل Identity تلقائيًا؛ مع Identity المدمج فعّل IdentityModule و
+OrganizationIdentityModule صراحة من موديولات التطبيق المالكة لهما، أو استخدم
+AddIdentity().AddOrganizationIdentity().AddPermissions().AddOrganizationPermissions(). يبقى تنظيف روابط الأدوار
+عند الحذف في OrganizationIdentityModule؛ لا تُسقط تفعيله إذا احتجت هذا التنظيف.
+مع نظام مستخدمين بديل سجّل IUserFinder<Guid>/IRoleFinder<Guid> دون موديولات Identity.
+اترك AppOrganizationDbContext مستقلًا ويستبدل IOrganizationDbContext بالطريقة المعتادة.
 
-استبدل IRolePermissionKeyProvider داخل ERP بتنفيذ scoped يستخدم principal المستهدف في الفحص
-والنطاق الموثوق؛ لا تعتمد على CurrentUser مختلف عند فحص هدف إداري. لا تسجل R ثانية، ولا تجمع
-أدوار JWT العامة أو Identity UserRoles غير المقيدة مع نتيجة الإسنادات المقيدة كـfallback.
+- U عامة للمستخدم، وR عامة لأدواره العادية عبر UserRole.
+- UC للمستخدم في الشركة وفروعها، وUCB للمستخدم في فرع محدد.
+- RC للدور المرتبط بالمستخدم عبر RoleCompanyAssignment في الشركة وفروعها.
+- RCB للدور المرتبط بالمستخدم عبر RoleBranchAssignment في ذلك الفرع فقط.
+- إسناد نطاقي لا يستهلك منح R ولا يتحول إلى UserRole عامة، وRC وRCB لا يستبدل أحدهما الآخر.
+- لا تستبدل IRolePermissionKeyProvider لتنفيذ النطاق؛ يبقى مصدر الأدوار العامة فقط.
+- مفاتيح RC/RCB يولدها backend من الاسم المطابق والنطاق، ولا يركبها frontend أو يحوّلها إلى RoleId.
+- تحقق عضوية المستخدم وملكية الفرع وعزل البيانات مستقل عن منح الصلاحيات. منح عامة لا تفتح الشركات.
+- عملية شركة بلا فرع تتطلب AllBranches؛ إسناد فرع لا يجيز عملية جميع الفروع.
 
-تحقق من عضوية المستخدم في الشركة والفرع ومن تبعية الفرع للشركة قبل فحص الصلاحيات، مستقلاً عن
-المصادر، ثم اعزل البيانات بنفس النطاق. النطاق الحالي في الشاشة لا يجيز تعديل سجل ينتمي لنطاق آخر.
-أي تفويض لمجموعة فروع أو تغيير عدة نطاقات يجب أن يتحقق من كل هدف فعلي.
+إذا كانت قاعدة البيانات تحتوي OrganizationRoleAssignments أو منح R استُخدمت قديمًا للإسنادات
+النطاقية، نفذ ترحيلًا مراجعًا في التطبيق كما في scoped-role-access.md. لا تنقل أو تنسخ المنح تلقائيًا،
+ولا تولد أو تطبق migration غير مطلوبة. أبقِ منح U وR العامة الحالية بلا تغيير صامت.
 
-## 4. أضف UC وUCB داخل ERP فقط
+### 4.1 حدود المشاريع والمسؤوليات المتفق عليها
 
-- UC: منحة مباشرة لمستخدم في شركة وجميع فروعها.
-- UCB: منحة مباشرة لمستخدم في فرع محدد داخل شركة محددة.
-- الأسماء المقترحة الرسمية هي UC وUCB بحروف كبيرة. إن وجدت Uc/Ucb بالفعل في البيانات أو التسجيل
-  فراجعها ووحّد الاستخدام بخطة توافق صريحة؛ لا تسجل أسماء متشابهة أو تغيّر البيانات بصمت.
+- في ERP اجعل وحدتي التنظيم المملوكتين للتطبيق Organization وOrganization.Contracts؛ لا تنشئ
+  OrganizationRoles أو وحدة Permissions Application ثانية أو integration project موازيًا.
+  ضع Department وسلوك الأقسام الخاص بالـERP في وحدته، مع الاستفادة من Organization للنطاق المشترك.
+- Permissions.Organization في الفريمورك يعتمد على Permissions.Contracts وOrganization.Contracts
+  فقط، وليس Application. الـhost وموديولات التطبيق المالكة تختار Application/Persistence/API صراحة.
+  يوجد PermissionsApplicationModule واحد؛ لا تعالج نقص التسجيل بإضافة اعتماد Application للتكامل.
+- IScopedRoleAssignmentReader عقد محايد في Ramsha.Common.Domain؛ Organization يوفر التنفيذ المباشر.
+  لا تنشئ عقدًا آخر أو adapter في ERP، ولا تنقله إلى Core.
+- IScopedRoleAssignmentAuthorizer في Permissions.Contracts لتفويض الكتابة فقط؛ قراءات actor/capabilities/scope
+  عبر IPermissionManagementAccess. لا تعِد DTOs مكررة أو read methods محذوفة إلى authorizer.
+- AppOrganizationDbContext وAppIdentityDbContext وAppDbContext تبقى مستقلة؛ لا تجمعها لحل المعاملات
+  أو مشاكل EF. التطبيق يملك migrations؛ لا تولد/تطبق migrations تلقائية ولا تكرر migration موجودة.
 
-استخدم العقود والتخزين الحاليين ومفاتيح مركبة حتمية غير قابلة للتعارض. وحّد بناء المفتاح وفكه والتحقق
-منه في backend للمنح والقراءة والسحب. لا يركّب frontend ProviderKey المركب ولا يثق backend في query
-parameters كإثبات ملكية. UCB لا يمنح في نطاق شركة فقط ولا في فرع آخر. عدم وجود grant يعيد None.
+### 4.2 حذف الدور: معاملة فعلية واحدة، لا مجرد UoW مشتركة
 
-احتفظ بإجراء U الحالي. U عامة وتتجاوز حدود منح الشركة/الفرع ضمن النطاقات التي يستطيع المستخدم
-دخولها؛ أبرز ذلك في الواجهة وتأكد من أن منحها محصور بالمدير المخول. لا تعطّلها أو تحول بياناتها
-تلقائياً تحت عنوان تحسين الأمان. إذا اقترحت تغيير السياسة فاذكر أثره وخطة توافقه بوضوح.
+تغيّر الفريمورك بحيث يستدعي Identity role manager واجهة IUnitOfWork.RequireAtomicTransaction عند
+وجود deletion handlers. بذلك لا يُقبل حذف Identity role وتنظيف RoleCompanyAssignment وRoleBranchAssignment
+بالتزامين مستقلين قد ينجح أحدهما ويفشل الآخر. لا تعِد تنفيذ التنظيف في ERP.
+
+المطلوب منك في إعداد ERP:
+- أبقِ DbContexts منفصلة، لكن اجعل Identity وOrganization للعملية في قاعدة علائقية واحدة واتصال
+  DbConnection فعلي واحد ومعاملة DbTransaction فعلية واحدة. تشابه connection strings وحده غير كافٍ.
+- راجع إعدادات provider وRamshaDbContextOptionsFactory؛ مسار Ramsha القياسي يمرر ExistingConnection
+  إلى سياق لاحق عند الاشتراك في transaction API نفسها. استخدم إعداد provider الذي يحترمه؛ لا تنشئ
+  اتصالًا جديدًا دائمًا داخل custom options factory، وراجع اتساق connection strings الفعلية للسياقين.
+- الحارس يفحص السياقات المسجلة والقادمة وقبل save/commit. قواعد بيانات أو اتصالات أو معاملات
+  مستقلة للعملية غير مدعومة وستُرفض؛ هذه ليست distributed transaction ولا two-phase commit.
+  إذا كان ERP يستخدم قواعد مستقلة فاذكر العائق بوضوح، ولا تتحايل بتعطيل الحارس أو حذف الدور أولًا.
+- إن وُجدت UoW transactional خارجية فالعملية تنضم إليها؛ نجاح child Complete ليس commit.
+  callbacks لا تعمل إلا بعد نجاح commit الأب، ولا تعمل عند rollback أو فشل الالتزام.
+- تنظيف assignment لا يعني تنظيف منح R/RC/RCB: قرار إبقاء المنح وعدم إعادة منحها أو ترحيلها
+  تلقائيًا عند rename/delete ما زال قائمًا. راجع التعامل الإداري مع الأسماء المعاد استخدامها.
+
+### 4.3 تغيّر الوصول: إبطال كاش الطلب بعد commit
+
+أضاف الفريمورك IOrganizationChangeHandler محايدًا في Common.Domain. خدمات Organization ومسار
+GlobalOrganizationAccessSeeder يستدعيانه بعد commit الفعلي؛ التنفيذ المسجّل من Permissions.Organization
+يمسح IPermissionEvaluationCacheInvalidator وIPermissionBatchPreloader في DI scope المستدعي.
+يشمل ذلك تغيير وصول الشركة، اختيار الفروع/AllBranches، الوصول العام، وتغييرات الكيانات التنظيمية
+والإسنادات المارة بخدمات Organization. Organization لا يعتمد على Permissions لتنفيذ ذلك.
+
+- استخدم خدمات Organization العامة بدل الكتابة المباشرة في جداول الوصول من ERP؛ الكتابة المباشرة
+  وSQL الخارجية لا تشغّل هذا المسار تلقائيًا. ابحث عن مسارات ERP القديمة وانقلها إلى الخدمات.
+- بعد نجاح commit، فحص لاحق في نفس DI scope يعيد قراءة الوصول بدل استخدام Allow مخزّن قبل السحب.
+  لا تضف Clear عشوائيًا قبل commit ولا تبطل الكاش عند rollback؛ child Complete وحده لا يكفي.
+- هذا ضمان لكاش الفريمورك scoped، وليس broadcast للجلسات الأخرى ولا إبطالًا تلقائيًا لكاش ERP
+  أو frontend. نفّذ تحديث snapshot/navigation بعد نجاح الحفظ حسب القسم 8، ولا تعتبر الواجهة مصدر تفويض.
+- لا تسجّل خدمات تقييم الصلاحيات أو هذا handler كـsingleton، ولا تحل الكاش من scope جديد داخل
+  callback: المطلوب إبطال كاش المستدعي نفسه. للمهام الخلفية أنشئ DI scope طبيعيًا.
+
+### 4.4 تحديث Identity: أدوار افتراضية وأدوار النظام
+
+راجع [تحديث Identity](identity-role-management.md) وطبّق الآتي في ERP:
+- استبدل IsBase بـIsDefault في DTOs/clients والواجهة، وIsBaseRole بـIsDefaultRole في permission
+  targets. الاسم الجديد يعني إسنادًا افتراضيًا للمستخدمين الجدد، لا دورًا إداريًا أو وراثة صلاحيات.
+- اعرض IsSystem كحالة ملكية للنظام. عطّل حذف/إعادة تسمية الدور النظامي في UI، مع بقاء حماية الخادم
+  هي المرجع. لا تمنع تعديل permission grants لمجرد IsSystem؛ اعتمد التفويض وCanUpdate.
+- لا ترسل IsSystem من create/update؛ الدور النظامي يحدده trusted bootstrap عبر MarkAsSystem.
+  IsDefault قابل للتغيير مستقلًا، ولا يضيف/يسحب عضويات المستخدمين الحاليين بأثر رجعي.
+- في migration التطبيق المراجعة احتفظ ببيانات IsBase عند rename إلى IsDefault وأضف IsSystem=false؛
+  لا تعتبر جميع الأدوار القديمة أو الافتراضية نظامية، ولا تولّد/تطبّق migration تلقائية أو مكررة.
+- GET /api/roles وGetList() لا يحتاجان id. تحديث الدور يقبل isDefault الاختيارية؛ حذفها من الطلب
+  يحافظ على القيمة. حدّث custom facades إن كانت تعيد تعريف العقد.
+- كلمات المرور وتعيين email/username/lockout تُرسل في JSON body حسب الدليل، وليس query string.
+  استخدم lockoutEnabled/lockoutEnd/accessFailedCount في عرض المستخدم بدل افتراض حالته.
+- امنح صلاحيات IdentityPermissions المناسبة لكل عملية من خلال نظام المنح؛ لا تستخدم سياسة Identity الإدارية القديمة.
+  controllers الإدارة ترفض الوصول افتراضيًا حتى تُضبط السياسة؛ لا تكتفِ RequireAuthenticatedUser.
+  هذه endpoints إدارية لأهداف تعسفية، وليست self-service للمستخدم العادي.
+
+### 4.5 موارد الترجمة الجديدة في الفريمورك
+
+راجع [دليل موارد الوحدات](builtin-module-localization.md) المستند إلى نمط الـPDF المرفق.
+كل وحدة Identity/Translations/Organization/Permissions/SettingsManagement تملك في Shared:
+- Ramsha…Resource يمتد من RamshaResource عبر Extend ويبقى server-only.
+- Ramsha…UiResource مستقل بلا آباء ومصنف ExposeToClient.
+
+فعّل AppIdentityResource بامتداد RamshaIdentityResource وAppIdentityUiResource بامتداد
+RamshaIdentityUiResource، وكرر النمط للوحدات الأخرى. سجّل ExposeToClient للـApp…Ui عند مالكه؛
+التصنيف لا يُورّث تلقائيًا. الموارد وJSON والتسجيلات تكون في Shared، وContracts تعتمد عليها؛
+استخدم namespace Ramsha.…Shared لموارد الفريمورك. لا تجعل UI يرث المورد الخلفي أو AppResource الخلفي. استخدم أسماء
+موارد فريدة وEmbeddedResource prefixes المطابقة لمشروعك. أضف مفاتيح ERP فقط أو overrides
+مقصودة، ولا تنسخ كتالوج الفريمورك كاملًا ولا تنقل مفردات Department/dashboard إلى Ramsha.
+موارد IdentitySettings/Organization/PermissionsUi السابقة للفريمورك استُبدلت بالأسماء المذكورة
+في الدليل؛ راجع الموارد والـallowlist وترجمات قاعدة البيانات دون تغيير موارد ERP المتشابهة عشوائيًا.
 
 ## 5. صفحة مستقلة من الـnavigation مع الحفاظ على الإجراءات الحالية
 
@@ -300,3 +386,14 @@ Permissions module آخر. لا تعدّل جداول framework ولا تولّ�
 كيفية الحفاظ على R/RoleName والمنح القديمة، منطق الشركة فقط مقابل الفرع، أمان تفويض الإدارة، وسياسة
 الكاش والتحديث والسحب. ميّز بوضوح بين ما كان موجوداً وما عدلته، وأي حدود متبقية دون ادعاءات أداء
 أو real-time أو تزامن غير منفذة.
+
+### Built-in definition/message ownership
+
+Import `Ramsha.Permissions.Shared` for `PermissionManagementPermissions` and
+`Ramsha.Organization.Shared` for `OrganizationPermissions`. Definition providers belong to
+the corresponding Contracts modules; no Application reference is required for definitions.
+Shared owns the resource pairs, permission-name constants and bilingual message catalogs.
+Domain/application errors carry owning-resource metadata and are translated at response
+rendering, preserving machine codes and statuses. See
+[built-in module localization](builtin-module-localization.md#actual-domainapplication-error-localization)
+for host overrides, request validation and Identity field errors.

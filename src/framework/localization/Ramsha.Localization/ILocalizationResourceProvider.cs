@@ -23,3 +23,10 @@ public abstract class LocalizationResourceStore(string name) : ILocalizationReso
     public abstract Task FillAsync(Dictionary<string, string> result, ResourceDefinition rootResource, IReadOnlyList<ResourceDefinition> resourceHierarchy, string culture, CancellationToken cancellationToken = default);
 }
 
+
+/// <summary>Optional cache-hit preparation for stores with external change signals.
+/// Called before a resource cache lookup, even when FillAsync will not run.</summary>
+public interface ILocalizationResourceChangeTracker
+{
+    void Watch(IReadOnlyList<ResourceDefinition> resources);
+}

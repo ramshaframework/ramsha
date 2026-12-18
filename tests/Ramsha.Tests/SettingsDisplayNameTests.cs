@@ -39,6 +39,10 @@ public class SettingsDisplayNameTests
                 Assert.Equal("Plain group help", groups.Single(g => g.Name == "Plain").Description);
                 Assert.Equal(label + " child", groups.Single(g => g.Name == "Names.Child").DisplayName);
                 Assert.Equal("Plain group", groups.Single(g => g.Name == "Plain").DisplayName);
+                var editor = await app.GetEditorAsync("G", null, "Names", true);
+                Assert.Equal(label, editor.Groups.Single(g => g.Name == "Names").DisplayName);
+                Assert.Equal(label + " value help", editor.Settings.Single(s => s.Definition.Name == "Names.Value").Definition.Description);
+                Assert.All(editor.Settings, s => { Assert.False(s.HasOverride); Assert.Null(s.OverrideValue); });
                 var definitions = await app.GetDefinitionsAsync("Names", "G", null, true);
                 Assert.Equal(label + " value", definitions.Single(d => d.Name == "Names.Value").DisplayName);
                 Assert.Equal(label + " value help", definitions.Single(d => d.Name == "Names.Value").Description);
@@ -144,7 +148,7 @@ public class SettingsDisplayNameTests
         services.AddSettingsServices();
         services.AddSingleton(definitions.Object);
         services.Configure<RamshaSettingsOptions>(o => { o.DefinitionProviders.Clear(); o.DefinitionProviders.Add<ISettingDefinitionProvider>(); });
-        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim(SettingsAuthorizationPolicies.ManagementClaim, "true") }, "test"));
+        var principal = new ClaimsPrincipal(new ClaimsIdentity(new[] { new Claim("settings-admin", "true") }, "test"));
         var accessor = new Mock<IPrincipalAccessor>(); accessor.SetupGet(p => p.Principal).Returns(principal);
         services.AddSingleton(accessor.Object);
         services.AddSingleton(Mock.Of<ICurrentUser>());
@@ -152,7 +156,7 @@ public class SettingsDisplayNameTests
         services.AddSingleton(Mock.Of<ISettingManagerStore>());
         services.AddTransient<GlobalSettingManagerResolver>();
         services.Configure<SettingsManagementOptions>(o => o.ManagerResolvers.Add<GlobalSettingManagerResolver>());
-        services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
+        services.AddAuthorization(ModulePermissionTestPolicies.Settings);
         services.AddTransient<ISettingsService, SettingsService>();
         if (!localized) return services.BuildServiceProvider();
         // Real Ramsha localizer/factory, with a deterministic resource loader (no database dependency).

@@ -1,8 +1,5 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Identity.Contracts;
 using Ramsha.Identity.Shared;
 
@@ -12,16 +9,33 @@ public static class ServiceCollectionExtensions
 {
     public static IServiceCollection AddRamshaIdentityApplicationServices(this IServiceCollection services)
     {
-        var typesOptions = services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
-        var userService = typesOptions.GetIdentityUserServiceOrBase();
+        var types = services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
+        var replacements = services.ExecutePreparedOptions<RamshaIdentityServiceOptions>();
+        var user = IdentityServiceRegistration.Register(services, "User", types.GetBaseUserServiceType(),
+            types.GetIdentityUserServiceOrBase(), replacements.UserServiceType, IdentityServiceKeys.User);
+        var role = IdentityServiceRegistration.Register(services, "Role", types.GetBaseRoleServiceType(),
+            types.GetIdentityRoleServiceOrBase(), replacements.RoleServiceType, IdentityServiceKeys.Role);
 
-        services.AddRamshaService(userService.ImplementationType, userService.InterfaceType);
+        // Non-generic aliases are meaningful only for the exact default public
+        // DTO/Guid contract. They dispatch through that selected contract so old
+        // replacements and custom DI bindings are not bypassed.
+        if (user.Contract == typeof(IRamshaIdentityUserService<RamshaIdentityUserDto,
+            CreateRamshaIdentityUserDto, UpdateRamshaIdentityUserDto, Guid>))
+        {
+            services.AddRamshaService(typeof(IdentityUserServiceAlias));
+            services.TryAddTransient<IRamshaIdentityUserService>(p => p.GetRequiredService<IdentityUserServiceAlias>());
+        }
+        if (role.Contract == typeof(IRamshaIdentityRoleService<RamshaIdentityRoleDto,
+            CreateRamshaIdentityRoleDto, UpdateRamshaIdentityRoleDto, Guid>))
+        {
+            services.AddRamshaService(typeof(IdentityRoleServiceAlias));
+            services.TryAddTransient<IRamshaIdentityRoleService>(p => p.GetRequiredService<IdentityRoleServiceAlias>());
+        }
 
-        var roleService = typesOptions.GetIdentityRoleServiceOrBase();
-
-        services.AddRamshaService(roleService.ImplementationType, roleService.InterfaceType);
-
-
+        services.AddSingleton(new IdentityServiceBindings([user, role]));
+        services.TryAddTransient<IdentityServiceValidationContributor>();
+        services.Configure<RamshaHooksOptions>(options =>
+            options.InitHookContributors.TryAdd<IdentityServiceValidationContributor>());
         return services;
     }
 }

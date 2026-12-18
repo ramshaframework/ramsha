@@ -9,7 +9,9 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using Ramsha.SettingsManagement.Application;
+using Ramsha.SettingsManagement.Shared;
+using Ramsha.Authorization;
+using Microsoft.AspNetCore.Authorization;
 
 namespace SimpleAppDemo.SettingsDemo;
 
@@ -26,6 +28,15 @@ public static class SettingsDemoAuthentication
         if (!environment.IsDevelopment() || !configuration.GetValue<bool>("SettingsDemo:Enabled")) return services;
         if (configuration["SettingsDemo:Key"] is not { Length: >= 32 })
             throw new InvalidOperationException("SettingsDemo:Key must contain at least 32 characters. The demo Development configuration includes a public local-only sample key; never use it on a shared or public server.");
+        // Development-only handler supplements real permission grants for the documented demo persona.
+        // Normal users still go through the framework's permission handler.
+        services.AddScoped<IAuthorizationHandler, SettingsDemoPermissionHandler>();
+        services.AddAuthorization(options =>
+        {
+            foreach (var permission in SettingsDemoPermissionHandler.Permissions)
+                options.AddPolicy(permission, policy => policy.RequireAuthenticatedUser()
+                    .AddRequirements(new PermissionAuthorizationRequirement(permission)));
+        });
         var fallback = new SettingsDemoFallback();
         services.AddSingleton(fallback);
         services.AddAuthentication().AddScheme<AuthenticationSchemeOptions, SettingsDemoAuthenticationHandler>(Scheme, _ => { });
@@ -75,7 +86,6 @@ public sealed class SettingsDemoAuthenticationHandler(IOptionsMonitor<Authentica
             return AuthenticateResult.Fail("Use one of the documented demo identities.");
         var name = persona[0]!;
         var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, "settings-demo-" + name), new(ClaimTypes.Name, name) };
-        if (name == "admin") claims.Add(new(SettingsAuthorizationPolicies.ManagementClaim, "true"));
         return AuthenticateResult.Success(new AuthenticationTicket(new ClaimsPrincipal(new ClaimsIdentity(claims, Scheme.Name)), Scheme.Name));
     }
 
@@ -92,6 +102,22 @@ public sealed class SettingsDemoAuthenticationHandler(IOptionsMonitor<Authentica
         if (!Request.Headers.ContainsKey(SettingsDemoAuthentication.KeyHeader) && fallback.Forbid is { } normal && normal != Scheme.Name)
             return Context.ForbidAsync(normal, properties);
         Response.StatusCode = StatusCodes.Status403Forbidden;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Never registered outside explicitly enabled Development demo authentication.</summary>
+public sealed class SettingsDemoPermissionHandler : AuthorizationHandler<PermissionAuthorizationRequirement>
+{
+    public static readonly string[] Permissions =
+        [SettingsManagementPermissions.Default, SettingsManagementPermissions.Update, SettingsManagementPermissions.Reset];
+
+    protected override Task HandleRequirementAsync(AuthorizationHandlerContext context, PermissionAuthorizationRequirement requirement)
+    {
+        if (context.User.Identity is { IsAuthenticated: true, AuthenticationType: SettingsDemoAuthentication.Scheme }
+            && context.User.FindFirstValue(ClaimTypes.NameIdentifier) == "settings-demo-admin"
+            && Permissions.Contains(requirement.Permission, StringComparer.Ordinal))
+            context.Succeed(requirement);
         return Task.CompletedTask;
     }
 }

@@ -70,40 +70,6 @@ public class PermissionEditorTests
             It.IsAny<CancellationToken>()), Times.Exactly(2));
     }
 
-    [Theory]
-    [InlineData(false, false, 401)]
-    [InlineData(true, false, 403)]
-    [InlineData(true, true, 200)]
-    public async Task Default_authorizer_requires_authentication_and_the_management_claim(bool authenticated, bool admin, int status)
-    {
-        var identity = new ClaimsIdentity(admin ? [new Claim(PermissionManagementPolicies.ManagementClaim, "true")] : [],
-            authenticated ? "test" : null);
-        var principal = new Mock<IPrincipalAccessor>();
-        principal.SetupGet(p => p.Principal).Returns(new ClaimsPrincipal(identity));
-        var services = new ServiceCollection().AddLogging();
-        services.AddSingleton(principal.Object);
-        services.AddAuthorizationCore(PermissionManagementPolicies.Configure);
-        services.AddTransient<PermissionManagementAuthorizer>();
-        using var root = services.BuildServiceProvider();
-        var authorizer = root.GetRequiredService<PermissionManagementAuthorizer>();
-        var resource = new PermissionManagementResource(PermissionManagementOperation.ReadAssignments, "R", "cashier");
-        if (status == 200) await authorizer.AuthorizeAsync(resource);
-        else Assert.Equal(status, (int)(await Assert.ThrowsAsync<RamshaErrorException>(() => authorizer.AuthorizeAsync(resource))).Status);
-    }
-
-    [Fact]
-    public async Task Resource_aware_policy_receives_target_and_changes_for_ERP_delegation_checks()
-    {
-        var principal = new Mock<IPrincipalAccessor>();
-        principal.SetupGet(p => p.Principal).Returns(new ClaimsPrincipal(new ClaimsIdentity([], "test")));
-        var authorization = new Mock<IAuthorizationService>();
-        var resource = new PermissionManagementResource(PermissionManagementOperation.UpdateAssignments, "UC", "user-company-key", [new("p", true)]);
-        authorization.Setup(a => a.AuthorizeAsync(It.IsAny<ClaimsPrincipal>(), resource, PermissionManagementPolicies.Manage))
-            .ReturnsAsync(AuthorizationResult.Success());
-        await new PermissionManagementAuthorizer(principal.Object, authorization.Object).AuthorizeAsync(resource);
-        authorization.Verify(a => a.AuthorizeAsync(It.IsAny<ClaimsPrincipal>(), resource, PermissionManagementPolicies.Manage), Times.Once);
-    }
-
     [Fact]
     public async Task Manual_construction_without_management_authorization_fails_closed()
     {

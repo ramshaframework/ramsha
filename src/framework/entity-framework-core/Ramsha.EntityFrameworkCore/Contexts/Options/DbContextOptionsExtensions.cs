@@ -14,7 +14,7 @@ public static class DbContextOptionsExtensions
     public static DbContextOptionsBuilder AddAbpDbContextOptionsExtension<TDbContext>(this DbContextOptionsBuilder optionsBuilder)
     where TDbContext : RamshaEFDbContext<TDbContext>
     {
-        ((IDbContextOptionsBuilderInfrastructure)optionsBuilder).AddOrUpdateExtension(new RamshaDbContextOptionsExtension<TDbContext>());
+        ((IDbContextOptionsBuilderInfrastructure)optionsBuilder).AddOrUpdateExtension(new RamshaDbContextOptionsExtension());
         return optionsBuilder;
     }
 

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
  <Import Project="..\..\..\..\common.props" />
 
   <PropertyGroup>
@@ -9,6 +9,15 @@
 
   <ItemGroup>
     <ProjectReference Include="../../../framework/Ramsha.Core/Ramsha.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Translations/*.json" LogicalName="Ramsha.Translations.Shared.Resources.Translations.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/TranslationsUi/*.json" LogicalName="Ramsha.Translations.Shared.Resources.TranslationsUi.%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>

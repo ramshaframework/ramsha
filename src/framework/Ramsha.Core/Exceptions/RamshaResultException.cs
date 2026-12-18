@@ -76,5 +76,5 @@ public class RamshaErrorException : RamshaException
                                 ],
                     },
                 }
-        ) { LocalizationArguments = LocalizationArguments };
+        ) { LocalizationArguments = LocalizationArguments, LocalizationKey = LocalizationKey, LocalizationResourceType = LocalizationResourceType };
 }

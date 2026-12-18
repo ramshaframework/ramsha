@@ -1,6 +1,7 @@
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using System.Net;
+using System.Net.Http.Json;
 using System.Text;
 using System.Text.Encodings.Web;
 using Microsoft.AspNetCore.Authentication;
@@ -37,7 +38,7 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Tests;
 
-public sealed class SettingsTests
+public sealed partial class SettingsTests
 {
     [Fact]
     public void Protection_is_owned_by_the_AspNetCore_layer_not_domain_api_or_persistence()
@@ -386,12 +387,24 @@ public sealed class SettingsTests
             app.UseEndpoints(endpoints => endpoints.MapControllers());
         }));
         using var client = server.CreateClient();
-        foreach (var path in new[] { "/api/settings?providerName=G", "/api/settings/Language?providerName=U" })
+        foreach (var path in new[] { "/api/settings?providerName=G", "/api/settings/Language?providerName=U",
+            "/api/settings/providers", "/api/settings/editor?providerName=G" })
         {
             using var response = await client.GetAsync(path);
             Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         }
         database.SignIn("alice");
+        using (var providers = await client.GetAsync("/api/settings/providers"))
+        {
+            Assert.Equal(HttpStatusCode.OK, providers.StatusCode);
+            Assert.Equal("U", Assert.Single((await providers.Content.ReadFromJsonAsync<SettingManagementProviderDto[]>())!).Name);
+            Assert.True(providers.Headers.CacheControl?.NoStore);
+        }
+        using (var editor = await client.GetAsync("/api/settings/editor?providerName=U"))
+        {
+            Assert.Equal(HttpStatusCode.OK, editor.StatusCode);
+            Assert.Equal("alice", (await editor.Content.ReadFromJsonAsync<SettingEditorDto>())!.ProviderKey);
+        }
         using (var denied = await client.GetAsync("/api/settings?providerName=G"))
             Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
         using (var saved = await client.PostAsync("/api/settings/Language", new StringContent(
@@ -685,7 +698,7 @@ public sealed class SettingsTests
         Assert.Equal(typeof(ConsumerContext), services.GetRequiredService<IEfDbContextTypeProvider>().GetDbContextType(typeof(ISettingsManagementDbContext)));
         var resolvers = services.GetRequiredService<ISettingValueResolverManager>().Resolvers;
         Assert.Equal(new[] { "U", "G", "C", "M" }, resolvers.Select(r => r.GetProviderName()).ToArray());
-        Assert.NotNull(await services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(SettingsAuthorizationPolicies.Manage));
+        Assert.NotNull(await services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(Ramsha.SettingsManagement.Shared.SettingsManagementPermissions.Default));
         Assert.Contains(services.GetRequiredService<IActionDescriptorCollectionProvider>().ActionDescriptors.Items.OfType<ControllerActionDescriptor>(),
             action => action.ControllerTypeInfo.AsType() == typeof(SettingsController));
     }
@@ -702,6 +715,110 @@ public sealed class SettingsTests
     {
         public DbSet<Setting> Settings => Set<Setting>();
         protected override void OnModelCreating(ModelBuilder builder) { base.OnModelCreating(builder); builder.ConfigureSettingsManagement(); }
+    }
+
+    [Fact]
+    public async Task Editor_and_provider_discovery_keep_self_service_and_exact_target_values_without_secret_decryption()
+    {
+        using var database = new Database();
+        foreach (var d in database.Definitions) d.GroupName = "Module";
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        await Error(401, () => app.GetProvidersAsync());
+        await Error(401, () => app.GetEditorAsync("G", null));
+        database.SignIn("admin", admin: true);
+        Assert.Equal(new[] { "U", "G" }, (await app.GetProvidersAsync()).Select(p => p.Name));
+        var unsaved = await app.GetEditorAsync("G", null, "Module");
+        Assert.Equal("", unsaved.ProviderKey);
+        var number = unsaved.Settings.Single(s => s.Definition.Name == "Number");
+        Assert.Null(number.OverrideValue); Assert.False(number.HasOverride);
+        Assert.Equal(10, number.Definition.DefaultValue); Assert.True(number.CanEdit); Assert.False(number.CanReset);
+        await app.SetAsync("Number", Value("0", "G", null));
+        await app.SetAsync("Flag", Value("false", "G", null));
+        await app.SetAsync("Language", Value("\"\"", "U", "alice"));
+        using (var db = database.Open())
+        {
+            db.Settings.Add(new Setting { Id = Guid.NewGuid(), Name = "Secret", ProviderName = "G", ProviderKey = "", Value = "corrupt-ciphertext" });
+            await db.SaveChangesAsync();
+        }
+        var saved = await app.GetEditorAsync("G", null);
+        Assert.Equal(0, saved.Settings.Single(s => s.Definition.Name == "Number").OverrideValue);
+        Assert.Equal(false, saved.Settings.Single(s => s.Definition.Name == "Flag").OverrideValue);
+        var secret = saved.Settings.Single(s => s.Definition.Name == "Secret");
+        Assert.True(secret.HasOverride); Assert.Null(secret.OverrideValue); Assert.Null(secret.Definition.DefaultValue);
+        Assert.True(secret.CanEdit); Assert.True(secret.CanReset);
+        Assert.DoesNotContain(saved.Settings, s => s.Definition.Name == "Static");
+        database.SignIn("alice");
+        Assert.Equal("U", Assert.Single(await app.GetProvidersAsync()).Name);
+        var own = Assert.Single((await app.GetEditorAsync("U", null)).Settings);
+        Assert.Equal("Language", own.Definition.Name); Assert.Equal("", own.OverrideValue); Assert.True(own.HasOverride);
+        await Error(403, () => app.GetEditorAsync("U", "bob"));
+        await Error(403, () => app.GetEditorAsync("G", null));
+        await Error(400, () => app.GetEditorAsync("U", null, includeChildren: true));
+    }
+
+    [Fact]
+    public async Task Host_authorizer_filters_before_reads_and_enforces_write_reset_on_existing_and_new_endpoints()
+    {
+        var authorizer = new Mock<ISettingManagementAuthorizer>();
+        authorizer.Setup(a => a.AuthorizeAsync(It.IsAny<SettingManagementResource>()))
+            .Returns((SettingManagementResource resource) =>
+            {
+                if (resource.SettingName == "Secret" || resource.SettingName == "Number" && resource.Operation != SettingManagementOperation.Read)
+                    throw new RamshaErrorException((RamshaResultStatus)403, "Denied item");
+                return Task.FromResult(new SettingManagementAccess(true));
+            });
+        using var database = new Database(authorizer: authorizer.Object);
+        foreach (var d in database.Definitions) d.GroupName = "Module";
+        database.SignIn("delegated-admin"); // Host may grant scoped management without the global admin claim.
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        var editor = await app.GetEditorAsync("G", null, "Module");
+        Assert.DoesNotContain(editor.Settings, s => s.Definition.Name == "Secret");
+        Assert.False(editor.Settings.Single(s => s.Definition.Name == "Number").CanEdit);
+        Assert.DoesNotContain(await app.GetAllAsync("G", null), s => s.Name == "Secret");
+        Assert.DoesNotContain(await app.GetDefinitionsAsync("Module", "G", null), s => s.Name == "Secret");
+        Assert.Equal(4, Assert.Single(await app.GetGroupsAsync("G", null)).SettingCount);
+        await Error(403, () => app.GetValueAsync("Secret", "G", null));
+        await Error(403, () => app.SetAsync("Number", Value("12", "G", null)));
+        await Error(403, () => app.DeleteAsync("Number", "G", null));
+        await Error(403, () => app.SetAsync("Number", Value("null", "G", null)));
+        authorizer.Verify(a => a.AuthorizeAsync(It.Is<SettingManagementResource>(r =>
+            r.Operation == SettingManagementOperation.Reset && r.SettingName == "Number" && r.ProviderKey == "")), Times.Exactly(2));
+        using var context = database.Open(); Assert.Empty(context.Settings);
+    }
+
+    [Fact]
+    public async Task Custom_management_target_is_normalized_authorized_and_isolated_from_current_runtime_scope()
+    {
+        var authorizer = new Mock<ISettingManagementAuthorizer>();
+        authorizer.Setup(a => a.AuthorizeAsync(It.IsAny<SettingManagementResource>()))
+            .Returns((SettingManagementResource r) =>
+            {
+                if (r.ProviderName != "Company" || r.Operation != SettingManagementOperation.DiscoverProvider && r.ProviderKey != "a")
+                    throw new RamshaErrorException((RamshaResultStatus)403, "Foreign target");
+                return Task.FromResult(new SettingManagementAccess(true));
+            });
+        using var database = new Database(authorizer: authorizer.Object);
+        database.SignIn("delegated");
+        database.Services.GetRequiredService<IOptions<SettingsManagementOptions>>().Value.ManagerResolvers.Add<ExampleCompanyManagerResolver>();
+        var app = database.Services.GetRequiredService<ISettingsService>();
+        Assert.Equal("Company", Assert.Single(await app.GetProvidersAsync()).Name);
+        await app.SetAsync("Number", Value("7", "Company", " A "));
+        var editor = await app.GetEditorAsync("Company", " A ");
+        Assert.Equal("a", editor.ProviderKey);
+        Assert.Equal(7, editor.Settings.Single(s => s.Definition.Name == "Number").OverrideValue);
+        await Error(403, () => app.GetEditorAsync("Company", "b"));
+        await Error(403, () => app.GetValueAsync("Number", "Company", "b"));
+        await Error(403, () => app.SetAsync("Number", Value("99", "Company", "b")));
+        await Error(403, () => app.DeleteAsync("Number", "Company", "b"));
+        authorizer.Verify(a => a.AuthorizeAsync(It.Is<SettingManagementResource>(r =>
+            r.Operation == SettingManagementOperation.Write && r.SettingName == "Number" && r.ProviderKey == "a")), Times.Exactly(2)); // Write plus editor capability check.
+    }
+
+    public sealed class ExampleCompanyManagerResolver(ISettingManagerStore store) : SettingManagerResolver("Company", store)
+    {
+        protected override string GetNormalizedProviderKey(string key) => key.Trim().ToLowerInvariant();
+        public override Task<IReadOnlyDictionary<string, object?>> GetValuesAsync(IReadOnlyList<SettingDefinition> definitions, string key)
+            => ((IBatchSettingManagerStore)store).GetValuesAsync(definitions, "Company", NormalizeProviderKey(key), includeSecretValues: false);
     }
 
     private static SetSettingInfo Value(string json, string provider, string? key)
@@ -722,7 +839,7 @@ public sealed class SettingsTests
             SettingDefinition.Create<string>("Secret"), SettingDefinition.Create("Static", "static")];
         public ISettingManager Manager => Services.GetRequiredService<ISettingManager>();
         public ISettingManagerStore Store => Services.GetRequiredService<ISettingManagerStore>();
-        public Database(Dictionary<string, string?>? configuration = null, DbCommandInterceptor? interceptor = null)
+        public Database(Dictionary<string, string?>? configuration = null, DbCommandInterceptor? interceptor = null, ISettingManagementAuthorizer? authorizer = null, Action<IServiceCollection>? configure = null)
         {
             this.interceptor = interceptor;
             connection.Open();
@@ -754,12 +871,14 @@ public sealed class SettingsTests
             services.AddSingleton<IConfiguration>(new ConfigurationBuilder().AddInMemoryCollection(configuration ?? []).Build());
             services.AddSettingsServices();
             services.AddSettingsManagementDomainServices();
-            services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
+            services.AddAuthorization(ModulePermissionTestPolicies.Settings);
             services.AddSingleton(definitions.Object).AddSingleton(user.Object).AddSingleton(accessor.Object);
             services.AddSingleton<IDataProtectionProvider>(new EphemeralDataProtectionProvider());
             services.AddSingleton<ISettingValueProtector, SettingValueProtector>();
             services.AddTransient<UserSettingManagerResolver>().AddTransient<GlobalSettingManagerResolver>();
+            services.AddTransient<ExampleCompanyManagerResolver>();
             services.AddTransient<ISettingsService, SettingsService>();
+            if (authorizer is not null) services.AddSingleton(authorizer);
             services.AddSingleton<ICurrentUnitOfWork, CurrentUnitOfWork>();
             services.AddScoped<Ramsha.UnitOfWork.UnitOfWork>();
             services.AddScoped<IUnitOfWorkManager, UnitOfWorkManager>();
@@ -770,13 +889,14 @@ public sealed class SettingsTests
             });
             services.AddTransient<IDbContextProvider<ISettingsManagementDbContext>, ContextProvider>();
             services.AddTransient<ISettingRepository>(sp => new EFSettingRepository { ServiceProvider = sp });
+            configure?.Invoke(services);
             Services = services.BuildServiceProvider();
             using var context = Open(); context.Database.EnsureCreated();
         }
         public void SignIn(string id, bool admin = false)
         {
             var claims = new List<Claim> { new(ClaimTypes.NameIdentifier, id) };
-            if (admin) claims.Add(new(SettingsAuthorizationPolicies.ManagementClaim, "true"));
+            if (admin) claims.Add(new("settings-admin", "true"));
             principal = new ClaimsPrincipal(new ClaimsIdentity(claims, "test"));
         }
         public Context Open()

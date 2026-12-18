@@ -117,8 +117,7 @@ public class UoWDbContextProvider<TDbContext> : IDbContextProvider<TDbContext>
             }
             catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
             {
-                Logger.LogWarning("Current database does not support transactions");
-                return dbContext;
+                throw new InvalidOperationException("The requested unit of work transaction could not be started. Non-transactional fallback is not permitted.", e);
             }
 
             return dbContext;
@@ -143,9 +142,7 @@ public class UoWDbContextProvider<TDbContext> : IDbContextProvider<TDbContext>
                     }
                     catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
                     {
-                        Logger.LogWarning("Current database does not support transactions");
-
-                        return dbContext;
+                        throw new InvalidOperationException("A participating DbContext could not start its required transaction.", e);
                     }
                 }
             }
@@ -157,8 +154,7 @@ public class UoWDbContextProvider<TDbContext> : IDbContextProvider<TDbContext>
                 }
                 catch (Exception e) when (e is InvalidOperationException || e is NotSupportedException)
                 {
-                    Logger.LogWarning("Current database does not support transactions");
-                    return dbContext;
+                    throw new InvalidOperationException("A participating DbContext could not start its required transaction.", e);
                 }
             }
 

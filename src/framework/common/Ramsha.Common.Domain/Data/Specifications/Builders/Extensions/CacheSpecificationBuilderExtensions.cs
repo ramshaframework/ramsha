@@ -48,7 +48,6 @@ namespace Ramsha.Common.Domain
                 builder.Specification.CacheKey = $"{specificationName}-{string.Join("-", args)}";
             }
 
-            Specification<T>.IsChainDiscarded = !condition;
             return (SpecificationBuilder<T>)builder;
         }
 
@@ -89,7 +88,6 @@ namespace Ramsha.Common.Domain
                 builder.Specification.CacheKey = cacheKey;
             }
 
-            Specification<T>.IsChainDiscarded = !condition;
             return (SpecificationBuilder<T>)builder;
         }
     }

@@ -11,6 +11,10 @@ public interface IRamshaErrorResult : IRamshaResult
     /// <summary>Server-side composite-format arguments; never part of the JSON contract.</summary>
     [JsonIgnore]
     object?[]? LocalizationArguments => null;
+    [JsonIgnore]
+    string? LocalizationKey => null;
+    [JsonIgnore]
+    Type? LocalizationResourceType => null;
 
     /// <summary>Machine-readable error code.</summary>
     string Code { get; }

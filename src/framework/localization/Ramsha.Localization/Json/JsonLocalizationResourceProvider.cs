@@ -6,12 +6,14 @@ using Ramsha.Caching;
 namespace Ramsha.Localization;
 
 public sealed class JsonLocalizationResourcesStore
-    : LocalizationResourceStore, IDisposable
+    : LocalizationResourceStore, IDisposable, ILocalizationResourceChangeTracker
 {
     private readonly object _watcherLock = new();
     private bool _disposed;
     private readonly Dictionary<string, FileSystemWatcher> _watchers = new(OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
 
+    private readonly Dictionary<string, HashSet<string>> _resourcePaths = new(
+        OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal);
     private readonly RamshaLocalizationOptions _options;
     private readonly JsonSerializerOptions _jsonOptions;
     private readonly ILogger _logger;
@@ -39,6 +41,7 @@ public sealed class JsonLocalizationResourcesStore
         string culture,
         CancellationToken ct = default)
     {
+        Watch(resourceHierarchy);
         var files = ResolveFileNames(culture).ToList();
 
         foreach (var resource in resourceHierarchy)
@@ -83,53 +86,55 @@ public sealed class JsonLocalizationResourcesStore
             }
         }
 
-        SetupFileWatchers(resourceHierarchy, culture);
-
     }
 
-    private void SetupFileWatchers(
-        IReadOnlyList<ResourceDefinition> resourceHierarchy,
-         string culture
-    )
+    public void Watch(IReadOnlyList<ResourceDefinition> resources)
     {
         lock (_watcherLock)
         {
-            if (_disposed)
-                return;
-
-            SetupFileWatchersCore(resourceHierarchy, culture);
-        }
-    }
-
-    private void SetupFileWatchersCore(IReadOnlyList<ResourceDefinition> resourceHierarchy, string culture)
-    {
-        foreach (var resource in resourceHierarchy)
-        {
-            var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
-
-
-            // Database-only resources need not have a JSON directory.
-            if (!Directory.Exists(path)) continue;
-            if (!_watchers.ContainsKey(path))
+            if (_disposed) return;
+            foreach (var resource in resources)
             {
-                var watcher = new FileSystemWatcher(path)
+                var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
+                if (!_resourcePaths.TryGetValue(path, out var names))
+                    _resourcePaths[path] = names = new HashSet<string>(StringComparer.Ordinal);
+                names.Add(resource.Name);
+
+                // Watch from outside the resource directory so replacement/deletion
+                // of that directory does not detach its only watcher. For missing
+                // parents, walk up to the nearest existing ancestor.
+                var watchPath = Path.GetDirectoryName(path) ?? path;
+                while (!Directory.Exists(watchPath))
                 {
-                    Filter = "*.json",
-                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName,
-                    EnableRaisingEvents = true
+                    var parent = Path.GetDirectoryName(watchPath);
+                    if (parent is null) break;
+                    watchPath = parent;
+                }
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                if (_watchers.Keys.Any(existing => string.Equals(existing, watchPath, comparison) ||
+                    watchPath.StartsWith(Path.TrimEndingDirectorySeparator(existing) + Path.DirectorySeparatorChar, comparison))) continue;
+                var watcher = new FileSystemWatcher(watchPath)
+                {
+                    Filter = "*",
+                    IncludeSubdirectories = true,
+                    NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName |
+                        NotifyFilters.DirectoryName | NotifyFilters.Size
                 };
-
-                watcher.Changed += (sender, e) => OnFileChanged(sender, e, resource);
-                watcher.Created += (sender, e) => OnFileChanged(sender, e, resource);
-                watcher.Deleted += (sender, e) => OnFileChanged(sender, e, resource);
-                watcher.Renamed += (sender, e) => OnFileChanged(sender, e, resource);
-
-                _watchers[path] = watcher;
-                _logger.LogInformation("Watching: {Path} for resource {Resource}", path, resource.Name);
+                watcher.Changed += OnFileChanged;
+                watcher.Created += OnFileChanged;
+                watcher.Deleted += OnFileChanged;
+                watcher.Renamed += OnFileChanged;
+                watcher.Error += (_, e) =>
+                {
+                    _logger.LogWarning(e.GetException(), "Localization file watcher lost notifications for {Path}", watchPath);
+                    _ = InvalidateAsync(null);
+                };
+                _watchers[watchPath] = watcher;
+                watcher.EnableRaisingEvents = true;
+                _logger.LogInformation("Watching localization files under {Path}", watchPath);
             }
         }
     }
-
 
     private static IEnumerable<string> ResolveFileNames(string culture)
     {
@@ -139,52 +144,45 @@ public sealed class JsonLocalizationResourcesStore
 
 
 
-    private void OnFileChanged(
-     object? _,
-     FileSystemEventArgs e,
-     ResourceDefinition changedResource)
+    private void OnFileChanged(object? sender, FileSystemEventArgs e)
     {
-        if (e.Name is null || !e.Name.EndsWith(".json", StringComparison.OrdinalIgnoreCase))
-            return;
-
-        // Invalidate for every notification. Leading-edge debounce can miss the
-        // final write when a file is saved repeatedly during cache repopulation.
-        _ = HandleFileChangeAsync(e, changedResource);
+        // Renames can remove a JSON file or move a complete resource directory.
+        _ = InvalidateAsync(e);
     }
 
-    private async Task HandleFileChangeAsync(
-    FileSystemEventArgs e,
-    ResourceDefinition changedResource)
+    private async Task InvalidateAsync(FileSystemEventArgs? change)
     {
         try
         {
+            string[] tags;
+            lock (_watcherLock)
+            {
+                if (_disposed) return;
+                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                bool Affects(string directory, string changed)
+                {
+                    changed = Path.GetFullPath(changed);
+                    return (changed.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
+                        string.Equals(Path.GetDirectoryName(changed), directory, comparison)) ||
+                        string.Equals(directory, changed, comparison) ||
+                        directory.StartsWith(Path.TrimEndingDirectorySeparator(changed) + Path.DirectorySeparatorChar, comparison);
+                }
+                tags = _resourcePaths.Where(p => change is null || Affects(p.Key, change.FullPath) ||
+                        (change is RenamedEventArgs renamed && Affects(p.Key, renamed.OldFullPath)))
+                    .SelectMany(p => p.Value).Distinct()
+                    .Select(name => RamshaResourcesLoader.ResourceTagPrefix + name).ToArray();
+            }
+            if (tags.Length == 0) return;
+            // Invalidate every notification after the write settles. Do not drop the
+            // final save in a burst (editors often replace files using rename).
             await Task.Delay(200);
-
-            _logger.LogInformation(
-                "File changed: {File} , clearing cache , changed resource {ChangedResource}",
-                e.Name,
-                changedResource.Name);
-
-            var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
-            var directory = Path.GetDirectoryName(e.FullPath);
-            var tags = _options.Resources.Values
-                .Where(resource => string.Equals(Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath)), directory, comparison))
-                .Select(resource => RamshaResourcesLoader.ResourceTagPrefix + resource.Name)
-                .Append(RamshaResourcesLoader.ResourceTagPrefix + changedResource.Name)
-                .Distinct().ToArray();
             await _cache.RemoveByTagAsync(tags);
         }
         catch (Exception ex)
         {
-            _logger.LogError(
-                ex,
-                "Error clearing cache after file change for resource {Resource}",
-                changedResource.Name);
+            _logger.LogError(ex, "Error clearing localization cache after file change");
         }
     }
-
-
-
 
     public void Dispose()
     {
@@ -198,6 +196,7 @@ public sealed class JsonLocalizationResourcesStore
                 watcher.Dispose();
             }
             _watchers.Clear();
+            _resourcePaths.Clear();
         }
     }
 }

@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -72,7 +73,23 @@ public class RamshaIdentityRole<TId, TUserRole, TRoleClaim> : RamshaIdentityRole
 public abstract class RamshaIdentityRoleBase<TId> : AggregateRoot<TId>
     where TId : IEquatable<TId>
 {
-    public virtual string Name { get; set; }
+    private string _name = string.Empty;
+    public virtual string Name
+    {
+        get => _name;
+        set
+        {
+            if (IsSystem && !string.Equals(_name, value, StringComparison.Ordinal))
+                throw new RamshaErrorException(RamshaResultStatus.Forbidden).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.ASystemRoleCannotBeRenamed);
+            _name = value;
+        }
+    }
     public virtual string? NormalizedName { get; set; }
-    public virtual bool IsBase { get; set; }
+    /// <summary>Assigned by the new-user application flows. Not retroactive.</summary>
+    public virtual bool IsDefault { get; set; }
+    /// <summary>System-owned roles cannot be renamed or deleted. Grants remain editable.</summary>
+    public virtual bool IsSystem { get; private set; }
+
+    /// <summary>Trusted bootstrap/code only. Not exposed through management DTOs.</summary>
+    public void MarkAsSystem() => IsSystem = true;
 }

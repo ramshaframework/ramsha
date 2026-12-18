@@ -8,8 +8,9 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <ProjectReference Include="..\..\..\framework\messaging\Ramsha.LocalMessaging.Abstractions\Ramsha.LocalMessaging.Abstractions.csproj" />
+    <ProjectReference Include="../../../framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <PackageReference Include="Microsoft.Extensions.Identity.Core" />
+    <ProjectReference Include="../../../framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Shared\Ramsha.Identity.Shared.csproj" />
   </ItemGroup>
-
 </Project>

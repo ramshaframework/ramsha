@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Core;
@@ -19,8 +20,8 @@ public class PermissionManager(
             var permissions = await definitionManager.GetPermissionsAsync();
             var rows = await assignmentRepository.GetListAsync(
                 p => p.ProviderName == providerName && p.ProviderKey == providerKey);
-            var granted = rows.Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
-            var lines = permissions.Select(p => new PermissionInfo(p.Name, granted.Contains(p.Name))).ToList();
+            var byName = rows.ToLookup(p => p.Name, StringComparer.Ordinal);
+            var lines = permissions.Select(p => Info(p.Name, providerName, byName[p.Name])).ToList();
 
             return lines;
          });
@@ -45,15 +46,28 @@ public class PermissionManager(
     private async Task<PermissionInfo> GetPermission(string permissionName, string providerName, string providerKey)
     {
 
-        var assignment = await assignmentRepository
-     .FindAsync(x =>
+        var assignments = await assignmentRepository
+     .GetListAsync(x =>
       x.Name == permissionName &&
       x.ProviderName == providerName &&
       x.ProviderKey == providerKey);
 
-        return new PermissionInfo(permissionName, assignment is null ? false : true);
+        return Info(permissionName, providerName, assignments);
     }
 
+
+    private static PermissionInfo Info(string name, string provider, IEnumerable<Permission> rows)
+    {
+        var states = rows.ToArray();
+        var denied = states.Any(p => p.IsDenied);
+        var allowed = !denied && states.Length > 0;
+        return new(name, allowed)
+        {
+            OverrideState = provider is PermissionProviderNames.RoleCompanyBranch or PermissionProviderNames.UserCompanyBranch
+                ? denied ? PermissionOverrideState.Deny : allowed ? PermissionOverrideState.Allow : PermissionOverrideState.Inherit
+                : null
+        };
+    }
 
     public Task<IRamshaResult> AssignAsync(string name, string providerName, string providerKey)
         => UpdateAsync(providerName, providerKey, [new(name, true)]);
@@ -67,9 +81,9 @@ public class PermissionManager(
     {
         cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey))
-            return Invalid(message: "Provider name and key are required.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ProviderNameAndKeyAreRequired);
         if (permissions is null || permissions.Count == 0 || permissions.Count > 1000)
-            return Invalid(message: "Send between 1 and 1000 permissions.");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.SendBetween1And1000Permissions);
 
         // Snapshot caller-owned input, and validate the entire batch before any writes.
         var inputs = permissions.ToArray();
@@ -77,22 +91,27 @@ public class PermissionManager(
         foreach (var input in inputs)
         {
             if (input is null || string.IsNullOrWhiteSpace(input.Name))
-                return Invalid(message: "Every permission must have a name.");
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.EveryPermissionMustHaveAName);
+            if (input.OverrideState is { } state &&
+                (!Enum.IsDefined(state) ||
+                 providerName is not (PermissionProviderNames.RoleCompanyBranch or PermissionProviderNames.UserCompanyBranch) ||
+                 input.IsEnabled != (state == PermissionOverrideState.Allow)))
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidBranchOverride);
             if (!names.Add(input.Name))
-                return Invalid(message: $"Duplicate permission: {input.Name}");
+                return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.DuplicatePermission, input.Name);
         }
 
         if (!providerResolversManager.PermissionResolvers.Any(provider => provider.GetProviderName() == providerName))
-            return Invalid(message: $"Unknown permission provider: {providerName}");
+            return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.UnknownPermissionProvider, providerName);
 
         foreach (var input in inputs)
         {
             cancellationToken.ThrowIfCancellationRequested();
             var definition = await definitionManager.GetPermissionAsync(input.Name);
             if (definition is null)
-                return NotFound(message: $"No permission exists with this name: {input.Name}");
+                return NotFound().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.NoPermissionExistsWithThisName, input.Name);
             if (input.IsEnabled && definition.Providers.Count > 0 && !definition.Providers.Contains(providerName))
-                return Forbidden(message: $"Permission {input.Name} is not available for provider {providerName}.");
+                return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionIsNotAvailableForProvider, input.Name, providerName);
         }
 
         // Do not join an already-active, possibly non-transactional UoW. The bulk
@@ -108,14 +127,19 @@ public class PermissionManager(
             foreach (var input in inputs)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (input.IsEnabled)
+                if (!input.RemovesDirectState)
                 {
-                    if (!byName.Contains(input.Name))
+                    // Replace conflicting/duplicate legacy rows rather than allowing ambiguity.
+                    var matches = byName[input.Name].ToArray();
+                    if (matches.Length != 1 || matches[0].IsDenied != input.StoresDenial)
                     {
+                        if (matches.Length > 0)
+                            await assignmentRepository.DeleteRangeAsync(matches, cancellationToken: cancellationToken);
                         await assignmentRepository.AddAsync(new Permission
                         {
                             Id = Guid.NewGuid(),
                             Name = input.Name,
+                            IsDenied = input.StoresDenial,
                             ProviderName = providerName,
                             ProviderKey = providerKey
                         }, cancellationToken: cancellationToken);
@@ -128,12 +152,15 @@ public class PermissionManager(
                 }
             }
 
+            var handler = ServiceProvider.GetService<IPermissionGrantChangeHandler>();
+            if (handler is not null)
+                uow.OnCompleted(() => handler.OnCommittedAsync(new(providerName, providerKey, inputs), CancellationToken.None));
             await uow.CompleteAsync(cancellationToken);
             return Success();
         }
         catch
         {
-            await uow.RollbackAsync(CancellationToken.None);
+            if (!uow.IsCompleted) await uow.RollbackAsync(CancellationToken.None);
             throw;
         }
     }

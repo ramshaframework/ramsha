@@ -90,33 +90,33 @@ public abstract class RamshaService
     protected NotFoundError NotFound()
         => RamshaResults.NotFound();
 
-    protected NotFoundError NotFound(string code = NOT_FOUND, string? message = null, IEnumerable<NamedError>? errors = null)
-        => RamshaResults.NotFound(code, message, errors);
+    protected NotFoundError NotFound(string code = NOT_FOUND, string? message = null, IEnumerable<NamedError>? errors = null, params object?[] arguments)
+        => RamshaResults.NotFound(code, message, errors, arguments);
 
     protected InvalidError Invalid()
     => RamshaResults.Invalid();
 
-    protected InvalidError Invalid(string code = INVALID, string? message = null, IEnumerable<NamedError>? errors = null)
-        => RamshaResults.Invalid(code, message, errors);
+    protected InvalidError Invalid(string code = INVALID, string? message = null, IEnumerable<NamedError>? errors = null, params object?[] arguments)
+        => RamshaResults.Invalid(code, message, errors, arguments);
 
 
     protected UnauthenticatedError Unauthenticated()
         => RamshaResults.Unauthenticated();
 
-    protected UnauthenticatedError Unauthenticated(string code = UNAUTHENTICATED, string? message = null, IEnumerable<NamedError>? errors = null)
-        => RamshaResults.Unauthenticated(code, message, errors);
+    protected UnauthenticatedError Unauthenticated(string code = UNAUTHENTICATED, string? message = null, IEnumerable<NamedError>? errors = null, params object?[] arguments)
+        => RamshaResults.Unauthenticated(code, message, errors, arguments);
 
     protected ForbiddenError Forbidden()
         => RamshaResults.Forbidden();
 
-    protected ForbiddenError Forbidden(string code = FORBIDDEN, string? message = null, IEnumerable<NamedError>? errors = null)
-        => RamshaResults.Forbidden(code, message, errors);
+    protected ForbiddenError Forbidden(string code = FORBIDDEN, string? message = null, IEnumerable<NamedError>? errors = null, params object?[] arguments)
+        => RamshaResults.Forbidden(code, message, errors, arguments);
 
     protected InternalError InternalError()
         => RamshaResults.InternalError();
 
-    protected InternalError InternalError(string code = INTERNAL_ERROR, string? message = null, IEnumerable<NamedError>? errors = null)
-        => RamshaResults.InternalError(code, message, errors);
+    protected InternalError InternalError(string code = INTERNAL_ERROR, string? message = null, IEnumerable<NamedError>? errors = null, params object?[] arguments)
+        => RamshaResults.InternalError(code, message, errors, arguments);
 
 
 }

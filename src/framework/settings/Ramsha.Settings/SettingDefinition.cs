@@ -14,9 +14,16 @@ public class SettingDefinition
     public object? DefaultValue { get; set; }
     /// <summary>Explicitly safe to deliver to the browser. Registration alone never exposes a setting.</summary>
     public bool IsVisibleToClients { get; set; }
+    /// <summary>Presentation only; never grants or denies settings access.</summary>
+    public bool ShowInSettingsEditor { get; set; } = true;
+    /// <summary>Optional client registry key. Null preserves the default editor.
+    /// Unknown keys must not fall back to an editable JSON/text field.</summary>
+    public string? Editor { get; set; }
     public bool IsEncrypted { get; set; }
     /// <summary>Allows an authenticated user to manage only their own U override.</summary>
     public bool IsUserEditable { get; set; }
+    /// <summary>Null for ordinary settings; explicit single/multi option metadata otherwise.</summary>
+    public SettingOptionsDefinition? Options { get; set; }
     public List<string> Providers { get; set; } = [];
 
 

@@ -20,6 +20,10 @@ public class PermissionsService(
         PermissionProviderResolversManager providerResolversManager)
         : this(permissionManager, definitionManager, providerResolversManager, null) { }
 
+    private async Task<PermissionPolicySnapshot> PolicyAsync()
+        => (localizationServices ?? ServiceProvider)?.GetService<IPermissionPolicyAccessor>() is { } policy
+            ? await policy.GetAsync() : PermissionPolicySnapshot.Default;
+
     public async Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey)
     {
         await Authorize(new(PermissionManagementOperation.UpdateAssignments, providerName, providerKey, [new(permissionName, true)]));
@@ -65,7 +69,7 @@ public class PermissionsService(
             x.Providers.Count > 0
                 ? new List<string>(x.Providers)
                 : new List<string>(allProviders ??= providerResolversManager.PermissionResolvers
-                    .Select(provider => provider.GetProviderName()).ToList()))
+                    .Select(provider => provider.GetProviderName()).Distinct(StringComparer.Ordinal).ToList()))
             {
                 DisplayName = Text(x.LocalizableDisplayName, x.DisplayName),
                 GroupDisplayName = groupNames.GetValueOrDefault(x.GroupName),
@@ -94,8 +98,11 @@ public class PermissionsService(
     {
         await Authorize(new(PermissionManagementOperation.ReadCatalog), cancellationToken);
         var definitions = await definitionManager.GetPermissionsAsync();
-        return providerResolversManager.PermissionResolvers.Select(p => new PermissionProviderDto(p.GetProviderName(),
-            definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(p.GetProviderName())))).ToList();
+        var policy = await PolicyAsync();
+        return providerResolversManager.PermissionResolvers.Select(p => p.GetProviderName()).Distinct(StringComparer.Ordinal)
+            .Select(name => new PermissionProviderDto(name,
+                definitions.Count(d => d.Providers.Count == 0 || d.Providers.Contains(name)))
+                { IsManagementEnabled = policy.CanManage(name) }).ToList();
     }
 
     public async Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)
@@ -103,19 +110,55 @@ public class PermissionsService(
         await Authorize(new(PermissionManagementOperation.ReadAssignments, providerName, providerKey), cancellationToken);
         ValidateScope(providerName, providerKey);
         var groups = await definitionManager.GetGroupsAsync();
+        var policy = await PolicyAsync();
         // Manager reads exact provider/key assignments in one query, not one query per permission.
-        var grants = (await permissionManager.GetAllAsync(providerName, providerKey))
-            .Where(p => p.IsAssigned).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
+        var direct = (await permissionManager.GetAllAsync(providerName, providerKey)).ToDictionary(p => p.Name, StringComparer.Ordinal);
+        string? parentProvider = null, parentKey = null;
+        if (providerName == PermissionProviderNames.RoleCompanyBranch &&
+            ScopedPermissionKey.TryParseRoleCompanyBranch(providerKey, out var role, out var company, out _))
+        {
+            parentProvider = PermissionProviderNames.RoleCompany;
+            parentKey = ScopedPermissionKey.BuildRoleCompany(role, company);
+        }
+        else if (providerName == PermissionProviderNames.UserCompanyBranch &&
+            ScopedPermissionKey.TryParseUserCompanyBranch(providerKey, out var user, out company, out _))
+        {
+            parentProvider = PermissionProviderNames.UserCompany;
+            parentKey = ScopedPermissionKey.BuildUserCompany(user, company);
+        }
+        var inherited = parentProvider is null ? new HashSet<string>(StringComparer.Ordinal)
+            : (await permissionManager.GetAllAsync(parentProvider, parentKey!))
+                .Where(p => p.IsAssigned).Select(p => p.Name).ToHashSet(StringComparer.Ordinal);
         cancellationToken.ThrowIfCancellationRequested();
         var services = localizationServices ?? ServiceProvider ?? NoLocalizationServices.Instance;
         string? Text(ILocalizableString? value, string? literal) => value?.Localize(services) ?? literal;
-        PermissionEditorItemDto Item(PermissionDefinition p) => new(p.Name,
-            Text(p.LocalizableDisplayName, p.DisplayName), Text(p.LocalizableDescription, p.Description),
-            grants.Contains(p.Name), p.Providers.Count == 0 || p.Providers.Contains(providerName),
-            p.Children.Select(Item).ToList());
+        PermissionEditorItemDto Item(PermissionDefinition p)
+        {
+            var state = direct.GetValueOrDefault(p.Name);
+            var allowed = p.Providers.Count == 0 || p.Providers.Contains(providerName);
+            var inherits = parentProvider == PermissionProviderNames.RoleCompany ? policy.RoleCompanyInheritance : policy.UserCompanyInheritance;
+            var baseline = parentProvider is not null && inherits && inherited.Contains(p.Name) &&
+                (p.Providers.Count == 0 || p.Providers.Contains(parentProvider));
+            var localState = parentProvider is null ? (PermissionOverrideState?)null
+                : state?.OverrideState ?? (state?.IsAssigned == true ? PermissionOverrideState.Allow : PermissionOverrideState.Inherit);
+            var effective = localState switch
+            {
+                PermissionOverrideState.Deny => false,
+                PermissionOverrideState.Allow => allowed || baseline,
+                PermissionOverrideState.Inherit => baseline,
+                _ => state?.IsAssigned == true && allowed
+            };
+            return new(p.Name, Text(p.LocalizableDisplayName, p.DisplayName), Text(p.LocalizableDescription, p.Description),
+                state?.IsAssigned == true, allowed, p.Children.Select(Item).ToList())
+            {
+                OverrideState = localState,
+                IsInheritedGranted = baseline,
+                IsEffectiveGranted = effective
+            };
+        }
         return new(providerName, providerKey, groups.Select(g => new PermissionEditorGroupDto(g.Name,
             Text(g.LocalizableDisplayName, g.DisplayName), Text(g.LocalizableDescription, g.Description),
-            g.Permissions.Select(Item).ToList())).ToList());
+            g.Permissions.Select(Item).ToList())).ToList()) { Policy = policy };
     }
 
     private async Task Authorize(PermissionManagementResource resource, CancellationToken cancellationToken = default)
@@ -124,7 +167,7 @@ public class PermissionsService(
         var services = localizationServices ?? ServiceProvider;
         var access = services?.GetService<IPermissionManagementAuthorizer>();
         // A manually constructed service without an authorization dependency must never bypass management security.
-        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403, "Permission management authorization is not configured.");
+        if (access is null) throw new RamshaErrorException((RamshaResultStatus)403).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.PermissionManagementAuthorizationIsNotConfigured);
         await access.AuthorizeAsync(resource, cancellationToken);
     }
 
@@ -132,7 +175,7 @@ public class PermissionsService(
     {
         if (string.IsNullOrWhiteSpace(providerName) || string.IsNullOrWhiteSpace(providerKey) ||
             !providerResolversManager.PermissionResolvers.Any(p => p.GetProviderName() == providerName))
-            throw new RamshaErrorException((RamshaResultStatus)400, "A registered provider and non-empty provider key are required.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ARegisteredProviderAndNonEmptyProviderKeyAreRequired);
     }
 
     // Metadata localization can fall back to keys; authorization above must still be configured.

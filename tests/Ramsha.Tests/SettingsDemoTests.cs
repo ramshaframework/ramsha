@@ -127,7 +127,7 @@ public class SettingsDemoTests
             services.AddSingleton(environment);
             services.AddAuthentication("normal").AddScheme<AuthenticationSchemeOptions, NormalAuthentication>("normal", _ => { });
             services.AddRouting();
-            services.AddAuthorization(SettingsAuthorizationPolicies.Configure);
+            services.AddAuthorization(ModulePermissionTestPolicies.Settings);
             services.AddSettingsDemoAuthentication(environment, configuration);
         }).Configure(app =>
         {
@@ -136,7 +136,7 @@ public class SettingsDemoTests
             {
                 endpoints.MapGet("/api/demo/settings/effective", (HttpContext context) =>
                     context.User.FindFirstValue(ClaimTypes.NameIdentifier)!).RequireAuthorization();
-                endpoints.MapGet("/api/settings/admin", () => "ok").RequireAuthorization(SettingsAuthorizationPolicies.Manage);
+                endpoints.MapGet("/api/settings/admin", () => "ok").RequireAuthorization(Ramsha.SettingsManagement.Shared.SettingsManagementPermissions.Default);
                 endpoints.MapGet("/outside", () => "ok").RequireAuthorization();
             });
         }));

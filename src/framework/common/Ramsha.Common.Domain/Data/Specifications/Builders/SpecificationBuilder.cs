@@ -5,9 +5,15 @@ namespace Ramsha.Common.Domain
     {
         public Specification<T> Specification { get; }
 
-        public SpecificationBuilder(Specification<T> specification)
+        // State belongs to the returned fluent chain, never to a thread/entity type.
+        internal bool IsChainDiscarded { get; }
+        internal static bool IsDiscarded(ISpecificationBuilder<T> builder)
+            => builder is SpecificationBuilder<T> concrete && concrete.IsChainDiscarded;
+
+        public SpecificationBuilder(Specification<T> specification, bool isChainDiscarded = false)
         {
             Specification = specification;
+            IsChainDiscarded = isChainDiscarded;
         }
     }
 
@@ -16,8 +22,8 @@ namespace Ramsha.Common.Domain
     {
         public new Specification<T, TResult> Specification { get; }
 
-        public SpecificationBuilder(Specification<T, TResult> specification)
-            : base(specification)
+        public SpecificationBuilder(Specification<T, TResult> specification, bool isChainDiscarded = false)
+            : base(specification, isChainDiscarded)
         {
             Specification = specification;
         }
@@ -26,7 +32,7 @@ namespace Ramsha.Common.Domain
     internal class IncludableSpecificationBuilder<T, TResult, TProperty>
        : SpecificationBuilder<T, TResult>, IIncludableSpecificationBuilder<T, TResult, TProperty> where T : class
     {
-        public IncludableSpecificationBuilder(Specification<T, TResult> specification) : base(specification)
+        public IncludableSpecificationBuilder(Specification<T, TResult> specification, bool isChainDiscarded = false) : base(specification, isChainDiscarded)
         {
         }
     }
@@ -34,7 +40,7 @@ namespace Ramsha.Common.Domain
     internal class IncludableSpecificationBuilder<T, TProperty>
         : SpecificationBuilder<T>, IIncludableSpecificationBuilder<T, TProperty> where T : class
     {
-        public IncludableSpecificationBuilder(Specification<T> specification) : base(specification)
+        public IncludableSpecificationBuilder(Specification<T> specification, bool isChainDiscarded = false) : base(specification, isChainDiscarded)
         {
         }
     }

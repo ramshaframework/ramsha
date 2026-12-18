@@ -16,4 +16,13 @@
     <ProjectReference Include="..\..\..\framework\Ramsha.Core\Ramsha.Core.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Identity/*.json" LogicalName="Ramsha.Identity.Shared.Resources.Identity.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/IdentityUi/*.json" LogicalName="Ramsha.Identity.Shared.Resources.IdentityUi.%(Filename)%(Extension)" />
+  </ItemGroup>
+
 </Project>

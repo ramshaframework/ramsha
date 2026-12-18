@@ -16,5 +16,12 @@
   "CriticalServiceUnavailable": "الخدمة غير متاحة مؤقتًا. يرجى المحاولة لاحقًا.",
   "CriticalNotImplemented": "هذه العملية غير منفذة بعد.",
   "CriticalInsufficientStorage": "لا تتوفر مساحة تخزين كافية لإكمال هذه العملية.",
-  "CriticalTimeout": "انتهت مهلة العملية. يرجى المحاولة لاحقًا."
+  "CriticalTimeout": "انتهت مهلة العملية. يرجى المحاولة لاحقًا.",
+  "Settings:InvalidValueType": "نوع قيمة الإعداد غير صالح.",
+  "Settings:InvalidValue": "قيمة الإعداد '{0}' غير صالحة.",
+  "Settings:UnsupportedValueType": "نوع قيمة الإعداد غير مدعوم.",
+  "Settings:NoOptions": "الإعداد '{0}' لا يحتوي على خيارات.",
+  "Settings:InvalidOptionsQuery": "استعلام خيارات الإعداد غير صالح.",
+  "Settings:TooManyLookupValues": "عدد قيم البحث عن خيارات الإعداد أكبر من المسموح.",
+  "Settings:InvalidOption": "الخيار غير صالح للإعداد '{0}': {1}."
 }

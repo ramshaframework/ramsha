@@ -78,7 +78,7 @@ public class RamshaIdentityUserManager<TUser, TRole, TId, TUserRole, TRoleClaim,
         IdentityErrorDescriber errors,
         IServiceProvider services,
         ILogger<RamshaIdentityUserManager<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>> logger,
-        IIdentityRoleRepository<TRole, TId> roleRepository) : UserManager<TUser>(store,
+        IIdentityRoleRepository<TRole, TId> roleRepository) : RamshaPolicyUserManager<TUser>(store,
             optionsAccessor,
             passwordHasher,
             userValidators,
@@ -98,9 +98,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 {
 
-    public virtual async Task AddToBaseRoles(TUser user)
+    public virtual async Task AddToDefaultRoles(TUser user)
     {
-        var roles = await roleRepository.GetListAsync(x => x.IsBase);
+        var roles = await roleRepository.GetListAsync(x => x.IsDefault);
         foreach (var role in roles)
         {
             if (!user.IsInRole(role.Id))
@@ -112,7 +112,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 
 
-    public virtual async Task<IdentityResult> CreateAsync(TUser user, string password, bool validatePassword)
+    public virtual Task<IdentityResult> CreateAsync(TUser user, string password, bool validatePassword)
+        => WithPolicyAsync(() => CreateCoreAsync(user, password, validatePassword));
+
+    private async Task<IdentityResult> CreateCoreAsync(TUser user, string password, bool validatePassword)
     {
         var result = await UpdatePasswordHash(user, password, validatePassword);
         if (!result.Succeeded)
@@ -124,9 +127,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
     }
 
 
-    public async override Task<IdentityResult> UpdateAsync(TUser user)
+    public async override Task<IdentityResult> CreateAsync(TUser user)
     {
-        var result = await base.UpdateAsync(user);
+        var result = await base.CreateAsync(user);
         if (result.Succeeded)
         {
             user.RaiseEvent(new IdentityUserCreatedDomainEvent<TUser>(user));
@@ -157,7 +160,7 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         var user = await Store.FindByIdAsync(id.ToString(), CancellationToken);
         if (user == null)
         {
-            return RamshaResults.NotFound(message: "no user found with this id");
+            return RamshaResults.NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoUserFoundWithThisId);
         }
 
         return user;
@@ -189,32 +192,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
 
 
 
-    public async override Task<IdentityResult> SetEmailAsync(TUser user, string? email)
-    {
+    public virtual Task<bool> ValidateUserNameAsync(string userName, Guid? userId = null)
+        => WithPolicyAsync(() => ValidateUserNameCoreAsync(userName, userId));
 
-        var result = await base.SetEmailAsync(user, email);
-
-        if (result.Succeeded)
-        {
-            //will publish event later
-        }
-        return result;
-    }
-
-    public async override Task<IdentityResult> SetUserNameAsync(TUser user, string? userName)
-    {
-        var result = await base.SetUserNameAsync(user, userName);
-
-        if (result.Succeeded)
-        {
-            //will publish event later
-        }
-
-        return result;
-    }
-
-
-    public virtual async Task<bool> ValidateUserNameAsync(string userName, Guid? userId = null)
+    private async Task<bool> ValidateUserNameCoreAsync(string userName, Guid? userId)
     {
         if (string.IsNullOrWhiteSpace(userName))
         {
@@ -236,6 +217,9 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
     }
 
     public virtual Task<string> GetRandomUserNameAsync(int length)
+        => WithPolicyAsync(() => GetRandomUserNameCoreAsync(length));
+
+    private Task<string> GetRandomUserNameCoreAsync(int length)
     {
         var allowedUserNameCharacters = Options.User.AllowedUserNameCharacters;
         if (string.IsNullOrWhiteSpace(allowedUserNameCharacters))
@@ -253,7 +237,10 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         return Task.FromResult(randomUserName);
     }
 
-    public virtual async Task<RamshaResult<string>> GetUserNameFromEmailAsync(string email)
+    public virtual Task<RamshaResult<string>> GetUserNameFromEmailAsync(string email)
+        => WithPolicyAsync(() => GetUserNameFromEmailCoreAsync(email));
+
+    private async Task<RamshaResult<string>> GetUserNameFromEmailCoreAsync(string email)
     {
         const int maxTryCount = 20;
         var tryCount = 0;
@@ -332,6 +319,6 @@ where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
         }
 
         Logger.LogError($"Could not get a valid user name for the given email address: {email}, allowed characters: {Options.User.AllowedUserNameCharacters}, tried {maxTryCount} times.");
-        return RamshaResults.Invalid(RamshaIdentityErrorsCodes.GenerateUsernameErrorCode, "Could not get a valid username for the given email address");
+        return RamshaResults.Invalid(RamshaIdentityErrorsCodes.GenerateUsernameErrorCode).WithLocalizedMessage<RamshaIdentityResource>("Identity:Messages:CouldNotGetAValidUsernameForTheGivenEmailAddress");
     }
 }

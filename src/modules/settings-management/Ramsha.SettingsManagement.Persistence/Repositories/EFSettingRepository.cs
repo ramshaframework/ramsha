@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Data.Common;
 using Microsoft.EntityFrameworkCore;
 using Ramsha.EntityFrameworkCore;
@@ -12,9 +13,9 @@ public class EFSettingRepository : EFCoreRepository<ISettingsManagementDbContext
         var context = await GetDbContextAsync();
         try { await context.SaveChangesAsync(); }
         catch (DbUpdateConcurrencyException)
-        { throw new RamshaErrorException((RamshaResultStatus)409, "The setting was changed by another request. Reload and retry."); }
+        { throw new RamshaErrorException((RamshaResultStatus)409).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.TheSettingWasChangedByAnotherRequestReloadAndRetry); }
         catch (DbUpdateException exception) when (IsUniqueConflict(exception.InnerException))
-        { throw new RamshaErrorException((RamshaResultStatus)409, "A concurrent setting write conflicted. Reload and retry."); }
+        { throw new RamshaErrorException((RamshaResultStatus)409).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AConcurrentSettingWriteConflictedReloadAndRetry); }
     }
 
     private static bool IsUniqueConflict(Exception? error)

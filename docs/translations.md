@@ -185,27 +185,22 @@ an appropriate distributed cache and deployment strategy for multiple nodes.
 
 ## Protecting administration endpoints
 
-All translation/language administration actions (reads and writes) require the named policy
-`Ramsha.Translations.Manage`. The module supplies a secure default requiring an
-authenticated principal with trusted claim `ramsha:translations:manage = true`.
-It does not assume an administrator role name. Public/frontend reads use the
-separate localization endpoints rather than administration controllers.
-Only issue the claim through trusted server-side identity administration.
+Translation/language administration uses the operation permissions defined by
+`TranslationsPermissionDefinitionProvider` in Translations.Contracts. Names live in
+`TranslationsPermissions` in Translations.Shared. Every administration action declares
+its exact `[Authorize(Policy = ...)]` requirement:
 
-Hosts may replace the policy, for example after registering Ramsha:
+- Language reads: `translations:languages`; create/delete/activate/deactivate/set-default
+  use the corresponding `:create`, `:delete`, `:activate`, `:deactivate`, `:setDefault` child.
+- Resource, text and editor reads: `translations:texts`; save uses `:update`, restore uses `:restore`.
 
-```csharp
-using Microsoft.AspNetCore.Authorization;
-using Ramsha.Translations.Api;
-
-builder.Services.PostConfigure<AuthorizationOptions>(options =>
-    options.AddPolicy(TranslationsAuthorizationPolicies.Manage, policy =>
-        policy.RequireAuthenticatedUser().RequireRole("YourAdministratorRole")));
-```
-
-If controllers are registered manually without `TranslationsApiModule`, also
-register the policy with
-`services.AddAuthorization(TranslationsAuthorizationPolicies.Configure)`.
+Authentication and an explicit grant are required. Parent/read grants do not grant writes.
+Administrative permissions accept global U/R grants, not scoped organization grants.
+The old management-claim policy was removed; issue real grants through the permission
+management service. Public pre-login/frontend reads remain on `/api/localization` and do
+not require administration grants or Translations persistence. Manual controller hosts
+must activate Translations.Contracts and framework authorization rather than registering
+an old claim policy.
 
 ## Existing database upgrade
 

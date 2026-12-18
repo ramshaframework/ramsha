@@ -9,7 +9,6 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Ramsha.Identity.Api\Ramsha.Identity.Api.csproj" />
-    <ProjectReference Include="..\Ramsha.Identity.AspNetCore\Ramsha.Identity.AspNetCore.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Application\Ramsha.Identity.Application.csproj" />
     <ProjectReference Include="..\Ramsha.Identity.Persistence\Ramsha.Identity.Persistence.csproj" />
   </ItemGroup>

@@ -1,3 +1,4 @@
+using Ramsha.Identity.Shared;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -25,7 +26,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
         return ToDto(role);
@@ -48,7 +49,8 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         {
             Id = role.Id.ToString(),
             Name = role.Name,
-            IsBase = role.IsBase
+            IsDefault = role.IsDefault,
+            IsSystem = role.IsSystem
         };
     }
 
@@ -58,7 +60,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         {
             Id = GenerateId(),
             Name = createDto.Name,
-            IsBase = createDto.IsBase
+            IsDefault = createDto.IsDefault
         };
     }
 
@@ -76,6 +78,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
     protected virtual TRole MapUpdate(TRole user, TUpdateDto updateDto)
     {
         user.Name = updateDto.Name;
+        if (updateDto.IsDefault.HasValue) user.IsDefault = updateDto.IsDefault.Value;
         return user;
     }
 
@@ -84,7 +87,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
         var result = await manager.DeleteAsync(role);
@@ -102,9 +105,11 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         var role = await manager.FindByIdAsync(id.ToString());
         if (role is null)
         {
-            return NotFound(message: "no role found with this id");
+            return NotFound().WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.NoRoleFoundWithThisId);
         }
 
+        if (role.IsSystem && !string.Equals(role.Name, updateDto.Name, StringComparison.Ordinal))
+            return Invalid(code: "Identity:Roles:SystemRoleProtected").WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.ASystemRoleCannotBeRenamed);
         MapUpdate(role, updateDto);
         var result = await manager.UpdateAsync(role);
         if (!result.Succeeded)
@@ -114,7 +119,7 @@ where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
         return Success();
     }
 
-    public async Task<RamshaResult<List<TDto>>> GetList(TId id)
+    public async Task<RamshaResult<List<TDto>>> GetList()
     {
         var roles = await repository.GetListAsync();
         return roles.Select(ToDto).ToList();

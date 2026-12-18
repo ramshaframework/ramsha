@@ -45,7 +45,7 @@ where TRegisterDto : RamshaRegisterDto, new()
             return createResult.MapToRamshaError();
         }
 
-        await userManager.AddToBaseRoles(user);
+        await userManager.AddToDefaultRoles(user);
 
         return Success(user.Id.ToString());
     }

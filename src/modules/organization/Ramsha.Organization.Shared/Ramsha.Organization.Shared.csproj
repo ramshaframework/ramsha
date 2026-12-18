@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../../common.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/Ramsha.Core/Ramsha.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Organization/*.json" LogicalName="Ramsha.Organization.Shared.Resources.Organization.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/OrganizationUi/*.json" LogicalName="Ramsha.Organization.Shared.Resources.OrganizationUi.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

@@ -24,6 +24,10 @@ public record RamshaErrorResult(
     /// <summary>Arguments formatted in the response culture when Message is blank.</summary>
     [JsonIgnore]
     public object?[]? LocalizationArguments { get; init; }
+    [JsonIgnore]
+    public string? LocalizationKey { get; init; }
+    [JsonIgnore]
+    public Type? LocalizationResourceType { get; init; }
 
     public RamshaErrorResult(
         RamshaResultStatus Status,
@@ -68,6 +72,10 @@ public record RamshaErrorResult<T>(
     /// <summary>Arguments formatted in the response culture when Message is blank.</summary>
     [JsonIgnore]
     public object?[]? LocalizationArguments { get; init; }
+    [JsonIgnore]
+    public string? LocalizationKey { get; init; }
+    [JsonIgnore]
+    public Type? LocalizationResourceType { get; init; }
 
     public RamshaErrorResult(
         RamshaResultStatus Status,
@@ -82,7 +90,7 @@ public record RamshaErrorResult<T>(
     }
 
     [JsonIgnore]
-    public override RamshaErrorResult? Error => new(Status, Code, Message, Errors, Context) { LocalizationArguments = LocalizationArguments };
+    public override RamshaErrorResult? Error => new(Status, Code, Message, Errors, Context) { LocalizationArguments = LocalizationArguments, LocalizationKey = LocalizationKey, LocalizationResourceType = LocalizationResourceType };
     public override bool Succeeded => false;
 
     protected override bool PrintMembers(StringBuilder builder)

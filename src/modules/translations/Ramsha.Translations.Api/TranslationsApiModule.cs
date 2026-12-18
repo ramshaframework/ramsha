@@ -9,7 +9,7 @@ public class TranslationsApiModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);
-        context.Services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
+        context.Services.AddAuthorization();
     }
 
     public override void Prepare(PrepareContext context)

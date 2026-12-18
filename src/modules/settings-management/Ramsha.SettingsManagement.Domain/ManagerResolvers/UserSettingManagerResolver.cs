@@ -1,3 +1,5 @@
+using Ramsha.Settings;
+using Ramsha.SettingsManagement.Shared;
 using Ramsha.Security.Users;
 
 namespace Ramsha.SettingsManagement.Domain;
@@ -6,11 +8,14 @@ namespace Ramsha.SettingsManagement.Domain;
 public class UserSettingManagerResolver(ISettingManagerStore store, ICurrentUser currentUser)
     : SettingManagerResolver(SettingProviderScope.User, store)
 {
+    public override Task<string?> GetSourceKeyAsync(SettingDefinition definition, string providerKey)
+        => Task.FromResult<string?>(GetType() == typeof(UserSettingManagerResolver) ? NormalizeProviderKey(providerKey) : null);
+
     protected override string GetNormalizedProviderKey(string providerKey)
     {
         var key = string.IsNullOrWhiteSpace(providerKey) ? currentUser.Id : providerKey;
         if (string.IsNullOrWhiteSpace(key))
-            throw new RamshaErrorException((RamshaResultStatus)400, "A user identifier is required.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.AUserIdentifierIsRequired);
         return key;
     }
 }

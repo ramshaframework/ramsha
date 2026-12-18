@@ -10,7 +10,8 @@ namespace Ramsha.Permissions.Persistence;
 public sealed class PermissionsDbContext(DbContextOptions<PermissionsDbContext> options)
 : RamshaEFDbContext<PermissionsDbContext>(options), IPermissionsDbContext
 {
-    public DbSet<Permission> Permissions { get; set; }
+    public DbSet<Permission> Permissions => Set<Permission>();
+    public DbSet<PermissionAuditLog> PermissionAuditLogs => Set<PermissionAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

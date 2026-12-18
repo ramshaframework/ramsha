@@ -1,3 +1,4 @@
+using Ramsha.SettingsManagement.Shared;
 using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
@@ -23,7 +24,7 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         SettingProviderScope.Validate(name, key);
         var resolver = Resolvers.FirstOrDefault(r => r.GetProviderName() == name)
-            ?? throw new RamshaErrorException((RamshaResultStatus)400, "Unknown setting management provider.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.UnknownSettingManagementProvider);
         var normalized = resolver.NormalizeProviderKey(key);
         SettingProviderScope.Validate(name, normalized);
         return (resolver, normalized);
@@ -32,9 +33,9 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     private async Task<SettingDefinition> Definition(string name, string provider)
     {
         var definition = await settingDefinition.FindAsync(name)
-            ?? throw new RamshaErrorException((RamshaResultStatus)404, "Setting definition not found.");
+            ?? throw new RamshaErrorException((RamshaResultStatus)404).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.SettingDefinitionNotFound);
         if (definition.Providers.Count > 0 && !definition.Providers.Contains(provider))
-            throw new RamshaErrorException((RamshaResultStatus)400, "Provider is not allowed for this setting.");
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaSettingsManagementResource>(SettingsManagementMessageKeys.ProviderIsNotAllowedForThisSetting);
         return definition;
     }
 
@@ -77,6 +78,13 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         var scope = Scope(providerName, providerKey);
         var definition = await Definition(settingName, providerName);
+        var validators = serviceProvider.GetServices<ISettingValueValidator>().ToArray();
+        if (definition.Options is not null || validators.Length > 0)
+        {
+            var value = jsonSettingValue is null || jsonSettingValue.Trim() == "null" ? null : SettingValues.Parse(jsonSettingValue, definition);
+            await SettingValueValidation.ValidateAsync(definition, value, providerName, scope.Key,
+                serviceProvider.GetService<ISettingOptionsService>() ?? new SettingOptionsService(serviceProvider), validators);
+        }
         await scope.Resolver.SetAsync(definition, jsonSettingValue, scope.Key, replaceExist);
     }
 
@@ -84,6 +92,6 @@ public class SettingManager(ISettingDefinitionStore settingDefinition, ISettingM
     {
         var definition = await Definition(settingName, providerName);
         SettingValues.CheckType<T>(definition);
-        await SetAsync(settingName, JsonSerializer.Serialize(settingValue, definition.ValueType), providerName, providerKey, replaceExist);
+        await SetAsync(settingName, SettingValues.Serialize(settingValue, definition), providerName, providerKey, replaceExist);
     }
 }

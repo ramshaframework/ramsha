@@ -232,6 +232,7 @@ where TEntity : class, IEntity
 
     public async Task<PagedResult<TEntity>> GetPagedAsync(PaginationParams paginationParams, IEnumerable<Expression<Func<TEntity, object>>>? includes = null, CancellationToken cancellationToken = default)
     {
+        var skip = SpecificationPaging.CalculateSkip(paginationParams);
         return await UnitOfWork(async () =>
         {
             var dbContext = await GetDbContextAsync();
@@ -239,7 +240,7 @@ where TEntity : class, IEntity
 
             var total = await query.CountAsync(cancellationToken);
             var pagedResult = await query
-                .Skip((paginationParams.PageNumber - 1) * paginationParams.PageSize)
+                .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
                 .AsNoTracking()
@@ -252,13 +253,14 @@ where TEntity : class, IEntity
 
     public async Task<PagedResult<T>> GetPagedAsync<T>(PaginationParams paginationParams, Expression<Func<TEntity, T>> mapping, IEnumerable<Expression<Func<TEntity, object>>>? includes = null, CancellationToken cancellationToken = default)
     {
+        var skip = SpecificationPaging.CalculateSkip(paginationParams);
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
 
             var total = await query.CountAsync(cancellationToken);
             var pagedResult = await query
-                .Skip((paginationParams.PageNumber - 1) * paginationParams.PageSize)
+                .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
                 .Select(mapping)
@@ -270,6 +272,7 @@ where TEntity : class, IEntity
 
     public async Task<PagedResult<TEntity>> GetPagedAsync(PaginationParams paginationParams, Expression<Func<TEntity, bool>> criteria, IEnumerable<Expression<Func<TEntity, object>>>? includes = null, CancellationToken cancellationToken = default)
     {
+        var skip = SpecificationPaging.CalculateSkip(paginationParams);
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
@@ -277,7 +280,7 @@ where TEntity : class, IEntity
             var total = await query.CountAsync(criteria, cancellationToken);
             var pagedResult = await query
                 .Where(criteria)
-                .Skip((paginationParams.PageNumber - 1) * paginationParams.PageSize)
+                .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
                 .AsNoTracking()
@@ -289,6 +292,7 @@ where TEntity : class, IEntity
 
     public async Task<PagedResult<T>> GetPagedAsync<T>(PaginationParams paginationParams, Expression<Func<TEntity, T>> mapping, Expression<Func<TEntity, bool>> criteria, IEnumerable<Expression<Func<TEntity, object>>>? includes = null, CancellationToken cancellationToken = default)
     {
+        var skip = SpecificationPaging.CalculateSkip(paginationParams);
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
@@ -296,7 +300,7 @@ where TEntity : class, IEntity
             var total = await query.CountAsync(criteria, cancellationToken);
             var pagedResult = await query
                 .Where(criteria)
-                .Skip((paginationParams.PageNumber - 1) * paginationParams.PageSize)
+                .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
                 .Select(mapping)
@@ -378,8 +382,9 @@ where TEntity : class, IEntity
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
-            return await ApplySpecification(query, specification)
+            var results = await ApplySpecification(query, specification)
                    .ToListAsync(cancellationToken);
+            return PostProcess(results, specification.PostProcessingAction);
         });
     }
 
@@ -394,8 +399,9 @@ where TEntity : class, IEntity
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
-            return await ApplySpecification(query, specification)
+            var results = await ApplySpecification(query, specification)
                    .ToListAsync(cancellationToken);
+            return PostProcess(results, specification.PostProcessingAction);
         });
     }
 
@@ -404,6 +410,12 @@ where TEntity : class, IEntity
         var spec = new Specification<TEntity, T>(specBuilder);
         return GetListAsync(spec, cancellationToken);
     }
+
+    // Post-processing is a list boundary operation, after materialization/projection.
+    // Count/Any/All and single-result reads never execute list transformations.
+    private static List<TResult> PostProcess<TResult>(List<TResult> results,
+        Func<IEnumerable<TResult>, IEnumerable<TResult>>? action)
+        => action is null ? results : action(results).ToList();
 
     protected virtual IQueryable<TEntity> ApplySpecification(IQueryable<TEntity> query, ISpecification<TEntity> specification, bool evaluateCriteriaOnly = false)
     {
@@ -452,9 +464,10 @@ where TEntity : class, IEntity
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
-            return await ApplySpecification(query, specification)
+            var results = await ApplySpecification(query, specification)
                    .AsNoTracking()
                    .ToListAsync(cancellationToken);
+            return PostProcess(results, specification.PostProcessingAction);
         });
     }
 
@@ -492,7 +505,8 @@ where TEntity : class, IEntity
             ApplySpecification(query, pageSpecification)
                 .ToListAsync(cancellationToken);
 
-            return RamshaResults.Paged(pagedResult, new RamshaPagedInfo(total, pageSpecification.PaginationParams.PageSize, pageSpecification.PaginationParams.PageNumber));
+            var processed = PostProcess(pagedResult, pageSpecification.PostProcessingAction);
+            return RamshaResults.Paged(processed, new RamshaPagedInfo(total, pageSpecification.PaginationParams.PageSize, pageSpecification.PaginationParams.PageNumber));
         });
     }
 
@@ -502,9 +516,10 @@ where TEntity : class, IEntity
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
-            return await ApplySpecification(query, specification)
+            var results = await ApplySpecification(query, specification)
                    .AsNoTracking()
                    .ToListAsync(cancellationToken);
+            return PostProcess(results, specification.PostProcessingAction);
         });
     }
 
@@ -567,8 +582,12 @@ where TEntity : class, IEntity
         return await UnitOfWork(async () =>
         {
             var query = await GetQueryAsync();
-            return await ApplySpecification(query, specification, true)
-                .AllAsync(_ => true, cancellationToken);
+            var matching = ApplySpecification(query, specification, true);
+            // Compare criteria-only cardinalities in ONE SQL statement. This works for
+            // composite keys too, retains global filters and avoids the race of two
+            // separate Count queries. Empty source => true (universal quantification).
+            return await query.Select(_ => (bool?)(query.LongCount() == matching.LongCount()))
+                .FirstOrDefaultAsync(cancellationToken) ?? true;
         });
     }
 

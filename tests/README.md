@@ -110,3 +110,34 @@ See [settings integration and migration requirements](../docs/settings.md).
 The dedicated `SettingsManagement.AspNetCore` integration owns the default encryption
 adapter; tests ensure Domain/Persistence do not register it, API does not reference
 the settings Domain, and the full consumer module still resolves it automatically.
+
+### Setting options
+
+`SettingOptionsTests.cs` (the shared SQLite Settings fixture) and
+`SettingOptionValidationTests.cs` cover enum/manual Single/Multi choices, typed
+JSON round trips, nullable/reset/empty semantics, duplicates, dynamic batch lookup,
+DI source abstractions, target/item authorization, scope/culture isolation,
+lazy/inline metadata, stale choices, HTTP paging/no-store and ordinary-setting
+compatibility. `SettingOptionsDatabaseTests.cs` additionally exercises a real
+SQLite warehouse catalog (scoped source, target filtering, off-page membership,
+disable/delete changes). Setting overrides use the real SQLite store/UoW path.
+
+### Identity service replacement
+
+`IdentityServiceReplacementTests` covers the simple user/role facades, default
+non-generic aliases, configured generic controllers over HTTP, customized DTOs,
+entity types and keys, legacy compatibility, non-recursive base delegation, every
+forwarded operation, scoped dependencies, and early configuration/init diagnostics.
+It also checks that loading the Identity assembly does not require Identity
+services in unrelated hosts. This is service-composition coverage, not a claim
+that Identity's separate production-security hardening has been completed.
+
+### Dynamic Identity policies
+
+`IdentityPolicyTests.cs` uses the shared real SQLite Settings store/UoW fixture
+with Identity's actual password/user validators, hashing, and lockout/sign-in logic.
+It covers changed settings on an existing manager (create/add/change/reset password,
+unique email/username, confirmation, lockout), global-only private definitions,
+configuration/default/reset precedence, rejection before both manager/store writes,
+nested/concurrent snapshot isolation, and module DI with replaced entity types.
+See `docs/identity-settings.md` for policy names, defaults and extension behavior.

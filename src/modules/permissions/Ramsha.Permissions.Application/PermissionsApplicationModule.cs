@@ -1,6 +1,6 @@
-﻿using Microsoft.Extensions.DependencyInjection;
-using Ramsha.Common.Application;
 using Ramsha.Permissions.Contracts;
+using Microsoft.Extensions.DependencyInjection;
+using Ramsha.Common.Application;
 using Ramsha.Permissions.Domain;
 
 namespace Ramsha.Permissions.Application;

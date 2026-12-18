@@ -1,4 +1,4 @@
-using System.Security.Principal;
+using Ramsha.Security.Claims;
 
 
 namespace Ramsha.Authorization;
@@ -9,7 +9,7 @@ public class UserPermissionValueResolver(IPermissionStore store)
 
     public override async Task<PermissionStatus> ResolveAsync(PermissionResolveContext context)
     {
-        var userId = context.Principal?.FindUserId();
+        var userId = context.Principal.FindAuthenticatedUserId();
         if (userId is null)
         {
             return PermissionStatus.None;

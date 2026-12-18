@@ -59,9 +59,11 @@ rejected. A key has at most 192 characters and a provider name at most 32.
   runtime read skips U entirely. Other custom providers remain extensible.
 - Every application-service entry point checks authentication, including direct
   calls outside HTTP. Cross-user/global/custom-scope administration requires
-  `Ramsha.Settings.Manage`. Its default requires the trusted
-  `ramsha:settings:manage=true` claim. Hosts may override the named policy. No role
-  or management claim is granted automatically.
+  the operation's explicit permission: `settings` for reads/discovery,
+  `settings:update` for writes, `settings:reset` for reset (including JSON null).
+  SettingsManagement.Contracts registers the definitions; Shared owns names and labels.
+  These administration grants accept global U/R, not scoped organization grants. The
+  old claim policy was removed. No role, permission or claim is granted automatically.
 - Ordinary authenticated users may manage only their own U overrides of
   definitions explicitly marked `.UserEditable()`. This is not authorization to
   change arbitrary configuration. Lists filter to permitted definitions.
@@ -409,3 +411,14 @@ GET /api/settings/groups/SettingsDemo/definitions?providerName=G&includeChildren
 
 Use the usual SettingsDemo authentication headers. Only management catalog metadata carries descriptions;
 this does not add descriptions to setting-value/client-configuration responses.
+
+## Management editor and ERP integration
+
+The additive provider/editor APIs and replaceable target/item authorization contract are documented in
+[settings-management-editor.md](settings-management-editor.md). The no-code consumer handoff for an ERP
+module, Company/Branch integration and administration UX is in [erp-settings-management.md](erp-settings-management.md).
+No Company/Branch providers, bulk writer or new schema is added to framework defaults.
+
+## Option / enum settings
+
+See [Option settings](settings-options.md) for typed Single/Multi definitions, static enums, scoped dynamic sources, validation, and management search/lookup endpoints.

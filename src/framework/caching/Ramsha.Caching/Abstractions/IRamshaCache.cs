@@ -45,6 +45,7 @@ public class RamshaCache(HybridCache cache) : IRamshaCache
             key,
             value,
             MapOptions(options),
+            tags: tags,
             cancellationToken: cancellationToken);
     }
 

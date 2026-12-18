@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
  <Import Project="..\..\..\..\common.props" />
 
   <PropertyGroup>
@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
     <ProjectReference Include="../../../framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj" />
     <ProjectReference Include="../Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj" />
   </ItemGroup>

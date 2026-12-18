@@ -9,6 +9,8 @@ where TUpdateDto : UpdateRamshaIdentityUserDto
 {
     Task<RamshaResult<TDto>> Get(TId id);
     Task<RamshaResult<List<TDto>>> GetList();
+    Task<RamshaResult<PagedResultDto<TDto>>> QueryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException();
     Task<RamshaResult<string>> Create(TCreateDto createDto);
     Task<IRamshaResult> Update(TId id, TUpdateDto updateDto);
     Task<IRamshaResult> Delete(TId id);
@@ -27,3 +29,10 @@ where TUpdateDto : UpdateRamshaIdentityUserDto
 public interface IRamshaIdentityUserServiceBase;
 
 
+
+/// <summary>Convenience contract for the default DTOs and Guid key.
+/// Available only while that default contract is selected; entity types may still be customized.</summary>
+public interface IRamshaIdentityUserService
+    : IRamshaIdentityUserService<RamshaIdentityUserDto, CreateRamshaIdentityUserDto, UpdateRamshaIdentityUserDto, Guid>
+{
+}

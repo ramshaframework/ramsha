@@ -7,6 +7,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../../../framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
     <ProjectReference Include="..\Ramsha.SettingsManagement.Shared\Ramsha.SettingsManagement.Shared.csproj" />
   </ItemGroup>
 

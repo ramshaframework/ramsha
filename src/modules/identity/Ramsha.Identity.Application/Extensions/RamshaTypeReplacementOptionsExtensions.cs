@@ -27,7 +27,7 @@ public static class RamshaTypeReplacementOptionsExtensions
         return options;
     }
 
-    public static RamshaTypeReplacementOptions ReplaceIdentityRoleService<TService>(RamshaTypeReplacementOptions options)
+    public static RamshaTypeReplacementOptions ReplaceIdentityRoleService<TService>(this RamshaTypeReplacementOptions options)
     where TService : IRamshaIdentityRoleServiceBase
     {
         var service = GetBaseRoleServiceType(options);
@@ -35,7 +35,7 @@ public static class RamshaTypeReplacementOptionsExtensions
         return options;
     }
 
-    private static (Type InterfaceType, Type ImplementationType) GetBaseUserServiceType(this RamshaTypeReplacementOptions options)
+    internal static (Type InterfaceType, Type ImplementationType) GetBaseUserServiceType(this RamshaTypeReplacementOptions options)
     {
         var idType = options.GetIdentityIdOrBase();
         var userDto = options.GetOrSelf<RamshaIdentityUserDto>();
@@ -66,7 +66,7 @@ public static class RamshaTypeReplacementOptionsExtensions
         return (interfaceType, implementationType);
     }
 
-    private static (Type InterfaceType, Type ImplementationType) GetBaseRoleServiceType(this RamshaTypeReplacementOptions options)
+    internal static (Type InterfaceType, Type ImplementationType) GetBaseRoleServiceType(this RamshaTypeReplacementOptions options)
     {
 
         var idType = options.GetIdentityIdOrBase();

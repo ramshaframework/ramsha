@@ -61,7 +61,7 @@ public sealed class TranslationPagingTests : IDisposable
             services.AddSingleton<ITranslationsService, TranslationsService>();
             services.AddSingleton<ILanguagesService, LanguagesService>();
             services.AddAuthentication("test").AddScheme<AuthenticationSchemeOptions, TranslationAuthorizationTests.TestAuthentication>("test", _ => { });
-            services.AddAuthorization(TranslationsAuthorizationPolicies.Configure);
+            services.AddAuthorization(ModulePermissionTestPolicies.Translations);
             services.AddControllers().AddApplicationPart(typeof(TranslationsController).Assembly);
         }).Configure(app =>
         {

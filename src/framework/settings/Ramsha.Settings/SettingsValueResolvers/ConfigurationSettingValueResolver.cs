@@ -12,6 +12,9 @@ public class ConfigurationSettingValueResolver(IConfiguration configuration) : S
         SettingValues.CheckType<T>(def);
         var section = def.GroupName is not null
             ? configuration.GetSection(def.GroupName).GetSection(def.Name) : configuration.GetSection(def.Name);
+        // Group names organize the editor; fully qualified setting names can
+        // also be used directly in configuration. Keep legacy grouped priority.
+        if (!section.Exists() && def.GroupName is not null) section = configuration.GetSection(def.Name);
         if (!section.Exists()) return Task.FromResult(new SettingResolution<T>(false, default));
         return Task.FromResult(new SettingResolution<T>(true, (T?)section.Get(def.ValueType)));
     }

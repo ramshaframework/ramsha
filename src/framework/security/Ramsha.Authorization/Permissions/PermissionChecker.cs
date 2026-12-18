@@ -1,22 +1,24 @@
 using System.Security.Claims;
+using Ramsha.Security.Claims;
 
 
 namespace Ramsha.Authorization;
 
 public class PermissionChecker(
         PermissionProviderResolversManager providerManager,
-        IPermissionDefinitionStore definitionStore) : IPermissionChecker
+        IPermissionDefinitionStore definitionStore,
+        IPrincipalAccessor? principalAccessor = null) : IPermissionChecker
 {
+    // Keep the original constructor for directly constructed/binary consumers.
+    public PermissionChecker(PermissionProviderResolversManager providers, IPermissionDefinitionStore definitions)
+        : this(providers, definitions, null) { }
 
     public Task<bool> IsAssignedAsync(string name)
-    {
-        throw new NotImplementedException();
-    }
+        => IsAssignedAsync(principalAccessor?.Principal, name);
 
     public async Task<bool> IsAssignedAsync(ClaimsPrincipal? claimsPrincipal, string permissionName)
     {
-        var userId = claimsPrincipal?.FindFirst(ClaimTypes.NameIdentifier)?.Value;
-        if (string.IsNullOrEmpty(userId))
+        if (claimsPrincipal.FindAuthenticatedUserId() is null)
             return false;
 
 
@@ -26,7 +28,10 @@ public class PermissionChecker(
 
 
         var allowed = false;
-        var context = new PermissionResolveContext(permission, claimsPrincipal);
+        // Providers receive no unauthenticated identities whose claims could shadow
+        // a valid user's identifiers, roles or scope claims.
+        var authenticated = new ClaimsPrincipal(claimsPrincipal!.Identities.Where(identity => identity.IsAuthenticated));
+        var context = new PermissionResolveContext(permission, authenticated);
         foreach (var provider in providerManager.PermissionResolvers)
         {
             if (ShouldSkipResolver(context.Permission.Providers, provider.GetProviderName()))
@@ -55,18 +60,4 @@ public class PermissionChecker(
 
 
 
-    private bool PermissionExists(IEnumerable<PermissionDefinition> permissions, string name)
-    {
-        foreach (var p in permissions)
-        {
-            if (p.Name.Equals(name, StringComparison.OrdinalIgnoreCase))
-                return true;
-
-            if (PermissionExists(p.Children, name))
-                return true;
-        }
-        return false;
-    }
 }
-
-

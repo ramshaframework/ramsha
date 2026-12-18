@@ -1,10 +1,14 @@
 
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ramsha.Files;
 
-public class LocalFileStorage(IOptions<RamshaFilesOptions> options) : IFileStorage
+public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<LocalFileStorage>? logger = null) : IFileStorage
 {
+    public LocalFileStorage(IOptions<RamshaFilesOptions> options) : this(options, null) { }
+    private readonly ILogger<LocalFileStorage> _logger = logger ?? NullLogger<LocalFileStorage>.Instance;
     private readonly RamshaFilesOptions _options = options.Value;
     public async Task<RamshaResult<FileStoreResponse>> SaveAsync(Stream stream, FileStoreInfo storeInfo, CancellationToken cancellationToken = default)
     {
@@ -19,21 +23,34 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options) : IFileStora
         if (!storeInfo.Overwrite && File.Exists(fullPath))
             return RamshaResults.Invalid("File already exists");
 
-        await using var fileStream = new FileStream(
-            fullPath,
-            storeInfo.Overwrite ? FileMode.Create : FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            _options.BufferSize,
-            true);
-
-        await stream.CopyToAsync(fileStream, cancellationToken);
-
-        return new FileStoreResponse(
-            new RamshaFileInfo(relativePath, storeInfo.IsPublic),
-            null);
-
+        // Stage next to the destination so publication uses a same-filesystem
+        // rename. Never truncate the old file until the new content is complete.
+        var temporary = Path.Combine(Path.GetDirectoryName(fullPath)!, $".ramsha-upload-{Guid.NewGuid():N}.tmp");
+        try
+        {
+            await using (var fileStream = new FileStream(temporary, FileMode.CreateNew,
+                FileAccess.Write, FileShare.None, _options.BufferSize, FileOptions.Asynchronous))
+            {
+                await stream.CopyToAsync(fileStream, cancellationToken);
+                await fileStream.FlushAsync(cancellationToken);
+            }
+            cancellationToken.ThrowIfCancellationRequested();
+            // Revalidate the target tree after a potentially long upload. The root
+            // still must not be writable by untrusted local processes (TOCTOU).
+            BuildFullPath(relativePath, storeInfo.IsPublic);
+            try { File.Move(temporary, fullPath, storeInfo.Overwrite); }
+            catch (IOException) when (!storeInfo.Overwrite && File.Exists(fullPath))
+            { return RamshaResults.Invalid("File already exists"); }
+            return new FileStoreResponse(new RamshaFileInfo(relativePath, storeInfo.IsPublic), null);
+        }
+        finally
+        {
+            try { File.Delete(temporary); }
+            catch (Exception cleanupError)
+            { _logger.LogWarning(cleanupError, "Failed to clean up a staged file upload"); }
+        }
     }
+
     public Task<IRamshaResult> DeleteAsync(RamshaFileInfo fileInfo, CancellationToken cancellationToken = default)
     {
         try
@@ -49,7 +66,8 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options) : IFileStora
         }
         catch (Exception ex)
         {
-            return Task.FromResult<IRamshaResult>(RamshaResults.InternalError(ex.Message));
+            _logger.LogError(ex, "Failed to delete a stored file");
+            return Task.FromResult<IRamshaResult>(RamshaResults.InternalError());
         }
     }
 

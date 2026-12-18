@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Common.Domain;
 using Ramsha.UnitOfWork;
@@ -19,6 +19,9 @@ public class EntityFrameworkCoreModule : RamshaModule
     {
         base.BuildServices(context);
 
+        context.Services.AddOptions<OrganizationDataOptions>();
+        context.Services.AddTransient<CompanyOwnedInterceptor>();
+        context.Services.AddTransient<BranchOwnedInterceptor>();
         context.Services.AddTransient<DomainEventToUnitOfWorkInterceptor>();
         context.Services.AddTransient<EntityCreationInterceptor>();
         context.Services.AddTransient<EntityModificationInterceptor>();
@@ -37,6 +40,8 @@ public class EntityFrameworkCoreModule : RamshaModule
                configurationContext
                .DbContextOptions
                .AddInterceptors(
+                configurationContext.ServiceProvider.GetRequiredService<CompanyOwnedInterceptor>(),
+                configurationContext.ServiceProvider.GetRequiredService<BranchOwnedInterceptor>(),
                 configurationContext.ServiceProvider.GetRequiredService<EntityCreationInterceptor>(),
                 configurationContext.ServiceProvider.GetRequiredService<EntityModificationInterceptor>(),
                 configurationContext.ServiceProvider.GetRequiredService<SoftDeleteInterceptor>(),

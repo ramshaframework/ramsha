@@ -26,8 +26,9 @@ public sealed class PermissionUpdateTests : IDisposable
     {
         var options = new RamshaPermissionOptions();
         options.ValueResolvers.Add<UserResolver>();
+        options.ValueResolvers.Add<BranchResolver>();
         _services = new ServiceCollection().AllowPermissionManagementForTests().AddSingleton(_workManager.Object)
-            .AddSingleton<UserResolver>().BuildServiceProvider();
+            .AddSingleton<UserResolver>().AddSingleton<BranchResolver>().BuildServiceProvider();
         var resolvers = new PermissionProviderResolversManager(_services, Options.Create(options));
         _manager = new PermissionManager(_repository.Object, _definitions.Object, resolvers) { ServiceProvider = _services };
         _workManager.Setup(w => w.Begin(It.Is<UnitOfWorkOptions>(o => o.IsTransactional), true)).Returns(_work.Object);
@@ -194,6 +195,46 @@ public sealed class PermissionUpdateTests : IDisposable
         _rows.AddRange([Row("restricted"), Row("restricted")]);
         Assert.True((await _manager.RevokeAsync("restricted", "U", "user-1")).Succeeded);
         Assert.Empty(_rows);
+    }
+
+    [Fact]
+    public async Task Branch_override_transitions_preserve_legacy_false_as_inherit()
+    {
+        const string provider = "UCB";
+        const string key = "branch-target";
+        var deny = new PermissionInput("valid", false) { OverrideState = PermissionOverrideState.Deny };
+        Assert.True((await _manager.UpdateAsync(provider, key, [deny])).Succeeded);
+        Assert.True(Assert.Single(_rows).IsDenied);
+        Assert.True((await _manager.UpdateAsync(provider, key, [deny])).Succeeded);
+        Assert.Single(_rows);
+        Assert.True((await _manager.AssignAsync("valid", provider, key)).Succeeded);
+        Assert.False(Assert.Single(_rows).IsDenied);
+        Assert.True((await _manager.UpdateAsync(provider, key, [deny])).Succeeded);
+        Assert.True((await _manager.RevokeAsync("valid", provider, key)).Succeeded);
+        Assert.Empty(_rows);
+        Assert.True((await _manager.UpdateAsync(provider, key, [deny])).Succeeded);
+        Assert.True((await _manager.UpdateAsync(provider, key,
+            [new("valid", false) { OverrideState = PermissionOverrideState.Inherit }])).Succeeded);
+        Assert.Empty(_rows);
+    }
+
+    [Fact]
+    public async Task Invalid_override_states_reject_entire_batch_before_writes()
+    {
+        foreach (var (provider, input) in new (string, PermissionInput)[]
+        {
+            ("U", new("valid", false) { OverrideState = PermissionOverrideState.Deny }),
+            ("UCB", new("valid", true) { OverrideState = PermissionOverrideState.Deny }),
+            ("UCB", new("valid", false) { OverrideState = PermissionOverrideState.Allow }),
+            ("UCB", new("valid", false) { OverrideState = (PermissionOverrideState)99 })
+        })
+            Assert.False((await _manager.UpdateAsync(provider, "target", [new("other", true), input])).Succeeded);
+        AssertNoWrites();
+    }
+
+    public class BranchResolver() : PermissionValueResolver("UCB")
+    {
+        public override Task<PermissionStatus> ResolveAsync(PermissionResolveContext context) => Task.FromResult(PermissionStatus.None);
     }
 
     private void AssertNoWrites()

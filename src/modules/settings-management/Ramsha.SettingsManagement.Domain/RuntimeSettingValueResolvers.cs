@@ -3,12 +3,15 @@ using Ramsha.Settings;
 
 namespace Ramsha.SettingsManagement.Domain;
 
-public class GlobalSettingValueResolver(ISettingStore store) : SettingValueResolver("G"), IBatchSettingValueResolver
+public class GlobalSettingValueResolver(ISettingStore store) : SettingValueResolver("G"), IBatchSettingValueResolver, ISettingValueSource
 {
     public virtual Task<IReadOnlyDictionary<string, object?>> ResolveManyAsync(IReadOnlyList<SettingDefinition> definitions)
         => GetType() == typeof(GlobalSettingValueResolver)
             ? RuntimeSettingBatch.ReadAsync(store, definitions, "G", string.Empty)
             : RuntimeSettingBatch.ReadLegacyAsync(this, definitions);
+
+    public virtual Task<string?> GetSourceKeyAsync(SettingDefinition definition)
+        => Task.FromResult<string?>(GetType() == typeof(GlobalSettingValueResolver) ? string.Empty : null);
 
     public override async Task<T?> ResolveAsync<T>(SettingDefinition def) where T : default
         => (await TryResolveAsync<T>(def)).Value;
@@ -16,7 +19,7 @@ public class GlobalSettingValueResolver(ISettingStore store) : SettingValueResol
         => store.TryGetValueAsync<T>(def, "G", string.Empty);
 }
 
-public class UserSettingValueResolver(ISettingStore store, ICurrentUser user) : SettingValueResolver("U"), IBatchSettingValueResolver
+public class UserSettingValueResolver(ISettingStore store, ICurrentUser user) : SettingValueResolver("U"), IBatchSettingValueResolver, ISettingValueSource
 {
     public virtual Task<IReadOnlyDictionary<string, object?>> ResolveManyAsync(IReadOnlyList<SettingDefinition> definitions)
     {
@@ -26,6 +29,9 @@ public class UserSettingValueResolver(ISettingStore store, ICurrentUser user) : 
             ? Task.FromResult<IReadOnlyDictionary<string, object?>>(new Dictionary<string, object?>())
             : RuntimeSettingBatch.ReadAsync(store, definitions, "U", id);
     }
+
+    public virtual Task<string?> GetSourceKeyAsync(SettingDefinition definition)
+        => Task.FromResult(GetType() == typeof(UserSettingValueResolver) && user.IsAuthenticated() ? user.Id : null);
 
     public override async Task<T?> ResolveAsync<T>(SettingDefinition def) where T : default
         => (await TryResolveAsync<T>(def)).Value;

@@ -17,6 +17,7 @@ public class SecurityModule : RamshaModule
 
         context.Services.TryAddSingleton<IPrincipalAccessor, ThreadPrincipalAccessor>();
         context.Services.TryAddTransient<IRamshaClaimsPrincipalFactory, RamshaClaimsPrincipalFactory>();
+        context.Services.TryAddScoped<IRamshaDynamicClaimsTransformer, RamshaDynamicClaimsTransformer>();
         context.Services.TryAddScoped<ICurrentUser, CurrentUser>();
         context.Services.AutoRegisterPrincipalTransformers();
     }

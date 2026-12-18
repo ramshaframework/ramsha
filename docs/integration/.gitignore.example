@@ -1,0 +1,5 @@
+# Append these lines to the ERP repository's existing .gitignore.
+# Do not replace its existing ignore rules.
+
+# Machine-specific Ramsha source-reference configuration at the ERP root.
+/Ramsha.Local.targets

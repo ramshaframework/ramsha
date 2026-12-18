@@ -19,16 +19,20 @@ public class RamshaErrorLocalizer(
     public RamshaErrorResult Localize(IRamshaErrorResult error)
         => error.LocalizeMessages(Translate);
 
-    private string? Translate(string code, object?[]? arguments)
+    private string? Translate(string code, object?[]? arguments, Type? resourceType)
     {
-        if (options.Value.ResourceType is not { } resourceType) return code;
         try
         {
-            var localizer = factory.Create(resourceType);
-            var text = localizer[code];
-            // Do not format a missing key (which may itself contain braces).
-            if (text.ResourceNotFound || string.IsNullOrWhiteSpace(text.Value)) return code;
-            return arguments is { Length: > 0 } ? localizer[code, arguments].Value : text.Value;
+            // An application resource can override module messages. Fall back to the
+            // owning module without changing the machine-readable error code.
+            foreach (var type in new[] { options.Value.ResourceType, resourceType }.OfType<Type>().Distinct())
+            {
+                var localizer = factory.Create(type);
+                var text = localizer[code];
+                if (text.ResourceNotFound || string.IsNullOrWhiteSpace(text.Value)) continue;
+                return arguments is { Length: > 0 } ? localizer[code, arguments!].Value : text.Value;
+            }
+            return code;
         }
         catch (Exception exception)
         {
@@ -50,7 +54,7 @@ public static class RamshaErrorLocalizationExtensions
     public static RamshaErrorResult WithLocalizedMessages(this IRamshaErrorResult error, Func<string, string?> translate)
     {
         ArgumentNullException.ThrowIfNull(translate);
-        return error.LocalizeMessages((code, arguments) =>
+        return error.LocalizeMessages((code, arguments, _) =>
         {
             var template = translate(code);
             if (template == code || string.IsNullOrWhiteSpace(template) || arguments is not { Length: > 0 })
@@ -61,22 +65,22 @@ public static class RamshaErrorLocalizationExtensions
     }
 
     internal static RamshaErrorResult LocalizeMessages(this IRamshaErrorResult error,
-        Func<string, object?[]?, string?> translate)
+        Func<string, object?[]?, Type?, string?> translate)
     {
         ArgumentNullException.ThrowIfNull(error);
-        string? Message(string? code, string? message, object?[]? arguments)
+        string? Message(string? code, string? message, object?[]? arguments, Type? resourceType)
         {
             if (!string.IsNullOrWhiteSpace(message)) return message;
             if (string.IsNullOrWhiteSpace(code)) return message;
-            var translated = translate(code, arguments);
+            var translated = translate(code, arguments, resourceType);
             return string.IsNullOrWhiteSpace(translated) ? code : translated;
         }
 
-        return new(error.Status, error.Code, Message(error.Code, error.Message, error.LocalizationArguments),
+        return new(error.Status, error.Code, Message(error.LocalizationKey ?? error.Code, error.Message, error.LocalizationArguments, error.LocalizationResourceType),
             error.Errors?.Select(item => item with
             {
-                Message = Message(item.Code, item.Message, item.LocalizationArguments)
+                Message = Message(item.LocalizationKey ?? item.Code, item.Message, item.LocalizationArguments, item.LocalizationResourceType)
             }).ToArray(), error.Context)
-        { LocalizationArguments = error.LocalizationArguments };
+        { LocalizationArguments = error.LocalizationArguments, LocalizationKey = error.LocalizationKey, LocalizationResourceType = error.LocalizationResourceType };
     }
 }
