@@ -19,6 +19,7 @@ public sealed class OrganizationContextMiddleware(RequestDelegate next)
         {
             // Ignore organization headers on explicitly global/pre-login endpoints.
             using var unscoped = current.Change(null);
+            http.Features.Get<IRequestUnitOfWorkFeature>()?.AddCompletionScope(() => current.Change(null));
             await next(http); return;
         }
         if (http.User.Identities.Any(i => i.IsAuthenticated) != true ||
@@ -41,6 +42,10 @@ public sealed class OrganizationContextMiddleware(RequestDelegate next)
             : await access.HasAllBranchesAccessAsync(userId, companyId, http.RequestAborted);
         if (!allowed) { await Reject(http, 403, OrganizationMessageKeys.OrganizationScopeAccessIsDenied); return; }
         using var scope = current.Change(companyId, branchId);
+        // Completion belongs to the outer request middleware. Re-enter this exact,
+        // authorized scope for every final save, local event, commit and callback;
+        // never reparse headers or complete the unit from two different owners.
+        http.Features.Get<IRequestUnitOfWorkFeature>()?.AddCompletionScope(() => current.Change(companyId, branchId));
         await next(http);
     }
     private static bool Read(HttpContext http, string name, out Guid id)

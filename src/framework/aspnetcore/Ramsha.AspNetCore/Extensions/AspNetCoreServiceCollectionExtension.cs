@@ -21,6 +21,7 @@ namespace Microsoft.Extensions.DependencyInjection
         public static IServiceCollection AddRamshaAspNetCoreService(this IServiceCollection services)
         {
             services.AddHttpContextAccessor();
+            services.AddOptions<RamshaRequestUnitOfWorkOptions>();
             services.AddRamshaDynamicClaimsAuthentication();
             services.AddSingleton<IPrincipalAccessor, HttpPrincipalAccessor>();
             services.TryAddSingleton<IRamshaAppPipeline<IApplicationBuilder>, RamshaAppPipeline<IApplicationBuilder>>();

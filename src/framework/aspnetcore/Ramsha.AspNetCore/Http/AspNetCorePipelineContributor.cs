@@ -37,17 +37,19 @@ public class AspNetCorePipelineContributor : IRamshaPipelineContributor
             app.UseStaticFiles();
         }, entryOptions);
 
+        // Routing selects endpoint transaction metadata but performs no application
+        // database access. Initialize the request before authentication and organization.
+        context.Pipeline.Use(AspNetCorePipelineEntries.Routing, app =>
+        {
+            app.UseRouting();
+        }, entryOptions);
+
         var unitOfWorkOptions = context.GetOptions<GlobalUnitOfWorkOptions>().Value;
 
         context.Pipeline.Use(AspNetCorePipelineEntries.UnitOfWork, app =>
         {
             app.UseUnitOfWork();
         }, entryOptions, () => unitOfWorkOptions.IsEnabled);
-
-        context.Pipeline.Use(AspNetCorePipelineEntries.Routing, app =>
-        {
-            app.UseRouting();
-        }, entryOptions);
 
         context.Pipeline.Use(AspNetCorePipelineEntries.Authentication, app =>
         {

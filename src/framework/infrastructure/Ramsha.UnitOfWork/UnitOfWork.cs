@@ -1,5 +1,7 @@
 using System.Collections.Immutable;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.UnitOfWork;
@@ -7,6 +9,7 @@ namespace Ramsha.UnitOfWork;
 public class UnitOfWork : IUnitOfWork
 {
     private readonly IServiceProvider _serviceProvider;
+    private readonly ILogger<UnitOfWork> _logger;
     private readonly List<UoWLocalEvent> _localEvents = new();
     internal Action? ReleaseScope { get; set; }
     private const int MaxLocalEventBatches = 1024;
@@ -22,6 +25,7 @@ public class UnitOfWork : IUnitOfWork
     public UnitOfWork(IServiceProvider serviceProvider)
     {
         _serviceProvider = serviceProvider;
+        _logger = serviceProvider.GetService<ILogger<UnitOfWork>>() ?? NullLogger<UnitOfWork>.Instance;
         Items = [];
         _databaseApis = [];
         _transactionApis = [];
@@ -52,6 +56,7 @@ public class UnitOfWork : IUnitOfWork
 
     private bool _isCompleting;
     private bool _isRolledback;
+    public bool IsRolledBack => _isRolledback;
 
 
     private Exception? _exception;
@@ -305,7 +310,12 @@ public class UnitOfWork : IUnitOfWork
                 {
                     await supportsRollbackDatabaseApi.RollbackAsync(cancellationToken);
                 }
-                catch { }
+                catch (Exception rollbackError)
+                {
+                    _logger.LogError(rollbackError,
+                        "Rollback failed for database participant {ParticipantType} in unit {UnitOfWorkId}; outcome may be uncertain",
+                        databaseApi.GetType().FullName, Id);
+                }
             }
         }
 
@@ -317,7 +327,12 @@ public class UnitOfWork : IUnitOfWork
                 {
                     await supportsRollbackTransactionApi.RollbackAsync(cancellationToken);
                 }
-                catch { }
+                catch (Exception rollbackError)
+                {
+                    _logger.LogError(rollbackError,
+                        "Rollback failed for transaction participant {ParticipantType} in unit {UnitOfWorkId}; outcome may be uncertain",
+                        transactionApi.GetType().FullName, Id);
+                }
             }
         }
     }

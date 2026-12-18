@@ -15,6 +15,7 @@ internal class ChildUnitOfWork : IUnitOfWork
     public bool IsDisposed => _parent.IsDisposed;
 
     public bool IsCompleted => _parent.IsCompleted;
+    public bool IsRolledBack => _parent.IsRolledBack;
 
     public string? ReservationName => _parent.ReservationName;
 

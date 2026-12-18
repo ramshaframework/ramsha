@@ -17,17 +17,20 @@ public sealed class PropertyInitializerServiceProviderHook : IServiceProviderHoo
     }
 
     public void ServiceResolved(Type serviceType, object service)
+        => ServiceResolved(_serviceProvider, serviceType, service);
+
+    public void ServiceResolved(IServiceProvider provider, Type serviceType, object service)
     {
         foreach (var prop in service.GetType().GetProperties(BindingFlags.Instance | BindingFlags.Public | BindingFlags.SetProperty | BindingFlags.GetProperty))
         {
             var injectPropertyAttribute = prop.GetCustomAttribute<InjectableAttribute>();
 
-            if (injectPropertyAttribute != null)
+            if (injectPropertyAttribute != null && prop.CanRead && prop.CanWrite && prop.GetIndexParameters().Length == 0)
             {
                 if (prop.GetValue(service) == null)
                 {
                     _logger.LogDebug($"ServiceResolved: serviceType = {serviceType}, setting {prop.Name}");
-                    var propertyService = _serviceProvider.GetRequiredKeyedService(prop.PropertyType, injectPropertyAttribute.ServiceKey);
+                    var propertyService = provider.GetRequiredKeyedService(prop.PropertyType, injectPropertyAttribute.ServiceKey);
                     prop.SetValue(service, propertyService);
                 }
             }

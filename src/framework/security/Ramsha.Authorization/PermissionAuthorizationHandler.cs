@@ -14,7 +14,7 @@ public class PermissionAuthorizationHandler(IPermissionChecker permissionChecker
         AuthorizationHandlerContext context,
         PermissionAuthorizationRequirement requirement)
     {
-        if (context.User.Identity?.IsAuthenticated == true
+        if (context.User.Identities.Any(identity => identity.IsAuthenticated)
             && await permissionChecker.IsAssignedAsync(context.User, requirement.Permission))
         {
             context.Succeed(requirement);

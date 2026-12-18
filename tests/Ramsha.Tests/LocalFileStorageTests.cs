@@ -1,5 +1,7 @@
 using System.Text;
 using Microsoft.Extensions.Options;
+using Microsoft.Extensions.Logging;
+using Moq;
 using Ramsha.Files;
 
 namespace Ramsha.Tests;
@@ -99,6 +101,90 @@ public sealed class LocalFileStorageTests : IDisposable
         Assert.True((await Storage.SaveAsync(first, new("note.txt", ""))).Succeeded);
         Assert.False((await Storage.SaveAsync(second, new("note.txt", ""))).Succeeded);
         Assert.Equal("first", await File.ReadAllTextAsync(Path.Combine(Root, "note.txt")));
+    }
+
+    [Theory]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    [InlineData(true, true)]
+    public async Task Interrupted_upload_preserves_destination_and_cleans_staging(bool overwrite, bool cancelled)
+    {
+        Directory.CreateDirectory(Root);
+        var destination = Path.Combine(Root, "note.txt");
+        if (overwrite) await File.WriteAllTextAsync(destination, "original");
+        using var cancellation = new CancellationTokenSource();
+        using var input = new InterruptedStream(cancelled ? cancellation : null);
+        var save = () => Storage.SaveAsync(input, new("note.txt", "", Overwrite: overwrite), cancellation.Token);
+        if (cancelled) await Assert.ThrowsAnyAsync<OperationCanceledException>(save);
+        else await Assert.ThrowsAsync<IOException>(save);
+        if (overwrite) Assert.Equal("original", await File.ReadAllTextAsync(destination));
+        else Assert.False(File.Exists(destination));
+        Assert.Empty(Directory.GetFiles(Root, ".ramsha-upload-*.tmp"));
+    }
+
+    [Fact]
+    public async Task Completed_upload_replaces_old_content_and_leaves_no_staging_files()
+    {
+        Directory.CreateDirectory(Root);
+        await File.WriteAllTextAsync(Path.Combine(Root, "note.txt"), "original");
+        using var input = new MemoryStream(Encoding.UTF8.GetBytes("replacement"));
+        Assert.True((await Storage.SaveAsync(input, new("note.txt", "", Overwrite: true))).Succeeded);
+        Assert.Equal("replacement", await File.ReadAllTextAsync(Path.Combine(Root, "note.txt")));
+        Assert.Equal(new[] { "note.txt" }, Directory.GetFiles(Root).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public async Task Concurrent_destination_creation_does_not_get_overwritten_when_overwrite_is_false()
+    {
+        Directory.CreateDirectory(Root);
+        var destination = Path.Combine(Root, "note.txt");
+        using var input = new RaceStream(() => File.WriteAllText(destination, "other-writer"));
+        Assert.False((await Storage.SaveAsync(input, new("note.txt", ""))).Succeeded);
+        Assert.Equal("other-writer", await File.ReadAllTextAsync(destination));
+        Assert.Empty(Directory.GetFiles(Root, ".ramsha-upload-*.tmp"));
+    }
+
+    [Fact]
+    public async Task Delete_errors_are_logged_without_exposing_exception_paths_in_the_result()
+    {
+        var logger = new Mock<ILogger<LocalFileStorage>>();
+        var storage = new LocalFileStorage(Options.Create(new RamshaFilesOptions
+            { RootFilesPath = Root, PublicRootFilesPath = Root }), logger.Object);
+        var result = await storage.DeleteAsync(new(Path.Combine(_base, "secret.txt"), false));
+        Assert.False(result.Succeeded);
+        var json = System.Text.Json.JsonSerializer.Serialize(result, result.GetType());
+        Assert.DoesNotContain(_base, json);
+        Assert.DoesNotContain("Invalid file path", json);
+        logger.Verify(l => l.Log(LogLevel.Error, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(),
+            It.IsAny<Exception>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()), Times.Once);
+    }
+
+    private sealed class RaceStream(Action race) : MemoryStream([1, 2, 3])
+    {
+        public override Task CopyToAsync(Stream destination, int bufferSize, CancellationToken cancellationToken)
+        { race(); return base.CopyToAsync(destination, bufferSize, cancellationToken); }
+    }
+
+    private sealed class InterruptedStream(CancellationTokenSource? cancellation) : Stream
+    {
+        private bool read;
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!read) { read = true; buffer.Span[0] = 42; return ValueTask.FromResult(1); }
+            if (cancellation is not null) { cancellation.Cancel(); cancellationToken.ThrowIfCancellationRequested(); }
+            throw new IOException("injected source failure");
+        }
+        public override bool CanRead => true;
+        public override bool CanWrite => false;
+        public override bool CanSeek => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() => throw new NotSupportedException();
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
     public void Dispose()
