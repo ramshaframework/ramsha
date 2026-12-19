@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
     <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
