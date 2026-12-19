@@ -1,0 +1,6 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/files/Ramsha.Files/Ramsha.Files.csproj" />
+  </ItemGroup>
+</Project>

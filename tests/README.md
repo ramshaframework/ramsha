@@ -1,6 +1,44 @@
 # Regression suite
 
-Run with .NET SDK 10.0 from the repository root:
+## Organized Structure
+
+The test suite is organized to mirror `src/`:
+
+```text
+tests/
+├── Directory.Build.props                  # Shared test settings (xunit, Moq, net10.0)
+├── Ramsha.TestKit/                        # Shared helpers (DirectoryQueryCounter, ModulePermissionTestPolicies, PermissionManagementTestServices, TestAuthentication, TestPermissionResolvers)
+├── framework/
+│   ├── Ramsha.Core.Tests/
+│   ├── Ramsha.Caching.Tests/
+│   ├── Ramsha.Localization.Tests/
+│   ├── Ramsha.UnitOfWork.Tests/
+│   ├── Ramsha.EntityFrameworkCore.Tests/
+│   ├── Ramsha.Files.Tests/
+│   ├── Ramsha.Security.Tests/
+│   ├── Ramsha.Settings.Tests/
+│   └── Ramsha.AspNetCore.Tests/
+├── modules/
+│   ├── Ramsha.Identity.Tests/
+│   ├── Ramsha.Organization.Tests/
+│   ├── Ramsha.Permissions.Tests/
+│   ├── Ramsha.SettingsManagement.Tests/
+│   ├── Ramsha.Translations.Tests/
+│   └── Ramsha.Account.Tests/
+├── integration/
+│   ├── Ramsha.Architecture.Tests/
+│   ├── Ramsha.CrossModule.Tests/
+│   └── Ramsha.Samples.Tests/
+└── Ramsha.Tests/                          # Legacy monolith retained untouched as backup
+```
+
+Run an individual test project, for example:
+
+```sh
+dotnet test tests/framework/Ramsha.Security.Tests/Ramsha.Security.Tests.csproj --configuration Release
+```
+
+Or run the legacy backup suite:
 
 ```sh
 dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release

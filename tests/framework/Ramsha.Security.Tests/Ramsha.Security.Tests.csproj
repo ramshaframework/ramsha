@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../src/framework/aspnetcore/Ramsha.AspNetCore/Ramsha.AspNetCore.csproj" />
+    <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+    <ProjectReference Include="../../../src/framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Shared/Ramsha.Identity.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Permissions/Ramsha.Organization.Permissions.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Domain/Ramsha.Permissions.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Shared/Ramsha.Permissions.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj" />
+  </ItemGroup>
+</Project>

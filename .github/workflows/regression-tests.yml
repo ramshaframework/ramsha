@@ -37,3 +37,31 @@ jobs:
         with:
           name: test-results-${{ matrix.os }}
           path: tests/Ramsha.Tests/TestResults/*.trx
+
+  organized-tests:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - name: Run organized test projects
+        shell: pwsh
+        run: |
+          $projects = Get-ChildItem -Path tests/framework,tests/modules,tests/integration -Filter *.csproj -Recurse | Sort-Object FullName
+          $failed = @()
+          foreach ($project in $projects) {
+            Write-Host "=== Testing $($project.Name) ==="
+            dotnet test $project.FullName --configuration Release
+            if ($LASTEXITCODE -ne 0) {
+              $failed += $project.Name
+            }
+          }
+          if ($failed.Count -gt 0) {
+            Write-Error "Failed test projects: $($failed -join ', ')"
+            exit 1
+          }
