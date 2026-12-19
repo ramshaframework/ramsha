@@ -90,9 +90,15 @@ public sealed class JsonLocalizationResourcesStore
 
     public void Watch(IReadOnlyList<ResourceDefinition> resources)
     {
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
         lock (_watcherLock)
         {
             if (_disposed) return;
+
+            // Register every resource before creating/enabling any watcher so a
+            // synchronous FileSystemWatcher.Error notification cannot observe a
+            // partially registered batch via re-entrant locking.
+            var watchPaths = new HashSet<string>(comparison);
             foreach (var resource in resources)
             {
                 var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
@@ -110,7 +116,11 @@ public sealed class JsonLocalizationResourcesStore
                     if (parent is null) break;
                     watchPath = parent;
                 }
-                var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+                watchPaths.Add(watchPath);
+            }
+
+            foreach (var watchPath in watchPaths.OrderBy(p => p.Length))
+            {
                 if (_watchers.Keys.Any(existing => string.Equals(existing, watchPath, comparison) ||
                     watchPath.StartsWith(Path.TrimEndingDirectorySeparator(existing) + Path.DirectorySeparatorChar, comparison))) continue;
                 var watcher = new FileSystemWatcher(watchPath)
@@ -127,7 +137,7 @@ public sealed class JsonLocalizationResourcesStore
                 watcher.Error += (_, e) =>
                 {
                     _logger.LogWarning(e.GetException(), "Localization file watcher lost notifications for {Path}", watchPath);
-                    _ = InvalidateAsync(null);
+                    _ = Task.Run(() => InvalidateAsync(null));
                 };
                 _watchers[watchPath] = watcher;
                 watcher.EnableRaisingEvents = true;
