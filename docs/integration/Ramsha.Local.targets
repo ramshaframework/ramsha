@@ -95,11 +95,6 @@
       Include="$(RamshaSourceRoot)/src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj"
       Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Authorization'))' != ''" />
 
-    <!-- Ramsha.Autofac -->
-    <ProjectReference
-      Include="$(RamshaSourceRoot)/src/framework/dependency-injection/Ramsha.Autofac/Ramsha.Autofac.csproj"
-      Condition="'@(PackageReference->WithMetadataValue('Identity', 'Ramsha.Autofac'))' != ''" />
-
     <!-- Ramsha.Caching -->
     <ProjectReference
       Include="$(RamshaSourceRoot)/src/framework/caching/Ramsha.Caching/Ramsha.Caching.csproj"
@@ -425,7 +420,6 @@
     <PackageReference Remove="Ramsha.AspNetCore.Authentication.Jwt" />
     <PackageReference Remove="Ramsha.AspNetCore.Mvc" />
     <PackageReference Remove="Ramsha.Authorization" />
-    <PackageReference Remove="Ramsha.Autofac" />
     <PackageReference Remove="Ramsha.Caching" />
     <PackageReference Remove="Ramsha.Caching.Redis" />
     <PackageReference Remove="Ramsha.Common.Application" />

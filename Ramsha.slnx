@@ -24,9 +24,6 @@
     <Project Path="src/framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj" />
     <Project Path="src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
   </Folder>
-  <Folder Name="/src/framework/dependency-injection/">
-    <Project Path="src/framework/dependency-injection/Ramsha.Autofac/Ramsha.Autofac.csproj" />
-  </Folder>
   <Folder Name="/src/framework/entity-framework-core/">
     <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.PostgreSql/Ramsha.EntityFrameworkCore.PostgreSql.csproj" />
     <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.SqlServer/Ramsha.EntityFrameworkCore.SqlServer.csproj" />
