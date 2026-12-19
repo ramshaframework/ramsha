@@ -24,9 +24,6 @@ switch ($Scope.ToLowerInvariant()) {
     "integration" {
         $projects = Get-ChildItem -Path (Join-Path $testsRoot "integration") -Filter *.csproj -Recurse | Sort-Object FullName
     }
-    "legacy" {
-        $projects = @(Get-Item (Join-Path $testsRoot "Ramsha.Tests/Ramsha.Tests.csproj"))
-    }
     default {
         if (Test-Path $Scope) {
             $projects = @(Get-Item $Scope)

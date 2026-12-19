@@ -14,9 +14,6 @@ case "$SCOPE" in
   framework|modules|integration)
     while IFS= read -r proj; do PROJECTS+=("$proj"); done < <(find "$TESTS_ROOT/$SCOPE" -name '*.csproj' | sort)
     ;;
-  legacy)
-    PROJECTS=("$TESTS_ROOT/Ramsha.Tests/Ramsha.Tests.csproj")
-    ;;
   *)
     if [[ -f "$SCOPE" ]]; then
       PROJECTS=("$SCOPE")

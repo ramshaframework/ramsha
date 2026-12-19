@@ -124,7 +124,6 @@
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Ramsha.TestKit/Ramsha.TestKit.csproj" />
-    <Project Path="tests/Ramsha.Tests/Ramsha.Tests.csproj" />
   </Folder>
   <Folder Name="/tests/framework/">
     <Project Path="tests/framework/Ramsha.AspNetCore.Tests/Ramsha.AspNetCore.Tests.csproj" />
