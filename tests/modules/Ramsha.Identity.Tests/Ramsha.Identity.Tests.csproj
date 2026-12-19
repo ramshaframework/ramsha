@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../../../src/framework/infrastructure/Ramsha.UnitOfWork.Abstractions/Ramsha.UnitOfWork.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Api/Ramsha.Identity.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Application/Ramsha.Identity.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Contracts/Ramsha.Identity.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Persistence/Ramsha.Organization.Persistence.csproj" />
+  </ItemGroup>
+</Project>

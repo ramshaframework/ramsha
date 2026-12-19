@@ -1,5 +1,4 @@
 using Ramsha.Organization.Shared;
-using Ramsha.Organization.Domain;
 using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
@@ -10,7 +9,7 @@ using Ramsha.Security.Claims;
 namespace Ramsha.Organization.Permissions;
 public sealed class PermissionOrganizationManagementAuthorizer(IPermissionManagementAccess workspace,
     IPrincipalAccessor principal, IPermissionChecker checker, ICurrentOrganization current,
-    IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options, OrganizationScopeManagementAuthorizer? scoped = null) : IOrganizationManagementAuthorizer
+    IOrganizationScopeAccessValidator access, IOptions<PermissionManagementOptions> options, IOrganizationScopeManagementAuthorizer? scoped = null) : IOrganizationManagementAuthorizer
 {
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default)
     {

@@ -1,0 +1,46 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../src/framework/aspnetcore/Ramsha.AspNetCore.Mvc/Ramsha.AspNetCore.Mvc.csproj" />
+    <ProjectReference Include="../../../src/framework/caching/Ramsha.Caching/Ramsha.Caching.csproj" />
+    <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../../../src/framework/entity-framework-core/Ramsha.EntityFrameworkCore/Ramsha.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Api/Ramsha.Identity.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Contracts/Ramsha.Identity.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Shared/Ramsha.Identity.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Api/Ramsha.Organization.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Application/Ramsha.Organization.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.AspNetCore/Ramsha.Organization.AspNetCore.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Permissions/Ramsha.Organization.Permissions.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Persistence/Ramsha.Organization.Persistence.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Shared/Ramsha.Organization.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization/Ramsha.Organization.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Api/Ramsha.Permissions.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Domain/Ramsha.Permissions.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions.Shared/Ramsha.Permissions.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Api/Ramsha.SettingsManagement.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Application/Ramsha.SettingsManagement.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Contracts/Ramsha.SettingsManagement.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Domain/Ramsha.SettingsManagement.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Shared/Ramsha.SettingsManagement.Shared.csproj" />
+    <ProjectReference Include="../../../src/modules/translations/Ramsha.Translations.Api/Ramsha.Translations.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/translations/Ramsha.Translations.Contracts/Ramsha.Translations.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/translations/Ramsha.Translations.Domain/Ramsha.Translations.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/translations/Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj" />
+  </ItemGroup>
+</Project>

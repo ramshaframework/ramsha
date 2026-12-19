@@ -37,7 +37,7 @@ using the module system, chained local events and unit-of-work completion.
 Run the [regression suite](tests/README.md) with .NET SDK 10.0:
 
 ```sh
-dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
+dotnet test Ramsha.slnx --configuration Release
 ```
 
 See [permissions API](docs/permissions-api.md) for bulk assignment updates and

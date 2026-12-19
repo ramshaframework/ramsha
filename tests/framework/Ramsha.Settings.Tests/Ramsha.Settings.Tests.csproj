@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+    <ProjectReference Include="../../../src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+    <ProjectReference Include="../../../src/framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Application/Ramsha.SettingsManagement.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Contracts/Ramsha.SettingsManagement.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/settings-management/Ramsha.SettingsManagement.Domain/Ramsha.SettingsManagement.Domain.csproj" />
+  </ItemGroup>
+</Project>

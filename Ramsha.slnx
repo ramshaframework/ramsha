@@ -1,0 +1,157 @@
+<Solution>
+  <Configurations>
+    <Platform Name="Any CPU" />
+    <Platform Name="x64" />
+    <Platform Name="x86" />
+  </Configurations>
+  <Folder Name="/samples/">
+    <Project Path="samples/Ramsha.Notes/Ramsha.Notes.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/">
+    <Project Path="src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/aspnetcore/">
+    <Project Path="src/framework/aspnetcore/Ramsha.AspNetCore.Authentication.Jwt/Ramsha.AspNetCore.Authentication.Jwt.csproj" />
+    <Project Path="src/framework/aspnetcore/Ramsha.AspNetCore.Mvc/Ramsha.AspNetCore.Mvc.csproj" />
+    <Project Path="src/framework/aspnetcore/Ramsha.AspNetCore/Ramsha.AspNetCore.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/caching/">
+    <Project Path="src/framework/caching/Ramsha.Caching.Redis/Ramsha.Caching.Redis.csproj" />
+    <Project Path="src/framework/caching/Ramsha.Caching/Ramsha.Caching.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/common/">
+    <Project Path="src/framework/common/Ramsha.Common.Application/Ramsha.Common.Application.csproj" />
+    <Project Path="src/framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj" />
+    <Project Path="src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/entity-framework-core/">
+    <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.PostgreSql/Ramsha.EntityFrameworkCore.PostgreSql.csproj" />
+    <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.SqlServer/Ramsha.EntityFrameworkCore.SqlServer.csproj" />
+    <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore.Sqlite/Ramsha.EntityFrameworkCore.Sqlite.csproj" />
+    <Project Path="src/framework/entity-framework-core/Ramsha.EntityFrameworkCore/Ramsha.EntityFrameworkCore.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/files/">
+    <Project Path="src/framework/files/Ramsha.Files/Ramsha.Files.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/infrastructure/">
+    <Project Path="src/framework/infrastructure/Ramsha.UnitOfWork.Abstractions/Ramsha.UnitOfWork.Abstractions.csproj" />
+    <Project Path="src/framework/infrastructure/Ramsha.UnitOfWork/Ramsha.UnitOfWork.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/localization/">
+    <Project Path="src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
+    <Project Path="src/framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/messaging/">
+    <Project Path="src/framework/messaging/Ramsha.LocalMessaging.Abstractions/Ramsha.LocalMessaging.Abstractions.csproj" />
+    <Project Path="src/framework/messaging/Ramsha.LocalMessaging/Ramsha.LocalMessaging.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/security/">
+    <Project Path="src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <Project Path="src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+  </Folder>
+  <Folder Name="/src/framework/settings/">
+    <Project Path="src/framework/settings/Ramsha.Settings/Ramsha.Settings.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/account/">
+    <Project Path="src/modules/account/Ramsha.Account.Api/Ramsha.Account.Api.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Application/Ramsha.Account.Application.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Auth.ApiAuth/Ramsha.Account.Auth.ApiAuth.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Auth.JwtAuth.Contracts/Ramsha.Account.Auth.JwtAuth.Contracts.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Auth.Shared/Ramsha.Account.Auth.Shared.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Auth.WebAuth/Ramsha.Account.Auth.WebAuth.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Contracts/Ramsha.Account.Contracts.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account.Web/Ramsha.Account.Web.csproj" />
+    <Project Path="src/modules/account/Ramsha.Account/Ramsha.Account.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/identity/">
+    <Project Path="src/modules/identity/Ramsha.Identity.Api/Ramsha.Identity.Api.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.Application/Ramsha.Identity.Application.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.AspNetCore/Ramsha.Identity.AspNetCore.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.Contracts/Ramsha.Identity.Contracts.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity.Shared/Ramsha.Identity.Shared.csproj" />
+    <Project Path="src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/jwt/">
+    <Project Path="src/modules/jwt/Ramsha.Jwt.Domain/Ramsha.Jwt.Domain.csproj" />
+    <Project Path="src/modules/jwt/Ramsha.Jwt.Persistence/Ramsha.Jwt.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/organization/">
+    <Project Path="src/modules/organization/Ramsha.Organization.Api/Ramsha.Organization.Api.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Application/Ramsha.Organization.Application.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.AspNetCore/Ramsha.Organization.AspNetCore.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Permissions/Ramsha.Organization.Permissions.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Persistence/Ramsha.Organization.Persistence.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Settings/Ramsha.Organization.Settings.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization.Shared/Ramsha.Organization.Shared.csproj" />
+    <Project Path="src/modules/organization/Ramsha.Organization/Ramsha.Organization.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/permissions/">
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Api/Ramsha.Permissions.Api.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Application/Ramsha.Permissions.Application.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Domain/Ramsha.Permissions.Domain.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Persistence/Ramsha.Permissions.Persistence.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions.Shared/Ramsha.Permissions.Shared.csproj" />
+    <Project Path="src/modules/permissions/Ramsha.Permissions/Ramsha.Permissions.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/settings-management/">
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Api/Ramsha.SettingsManagement.Api.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Application/Ramsha.SettingsManagement.Application.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.AspNetCore/Ramsha.SettingsManagement.AspNetCore.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Contracts/Ramsha.SettingsManagement.Contracts.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Domain/Ramsha.SettingsManagement.Domain.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Persistence/Ramsha.SettingsManagement.Persistence.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement.Shared/Ramsha.SettingsManagement.Shared.csproj" />
+    <Project Path="src/modules/settings-management/Ramsha.SettingsManagement/Ramsha.SettingsManagement.csproj" />
+  </Folder>
+  <Folder Name="/src/modules/translations/">
+    <Project Path="src/modules/translations/Ramsha.Translations.Api/Ramsha.Translations.Api.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations.Application/Ramsha.Translations.Application.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations.Contracts/Ramsha.Translations.Contracts.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations.Domain/Ramsha.Translations.Domain.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj" />
+    <Project Path="src/modules/translations/Ramsha.Translations/Ramsha.Translations.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Ramsha.TestKit/Ramsha.TestKit.csproj" />
+  </Folder>
+  <Folder Name="/tests/framework/">
+    <Project Path="tests/framework/Ramsha.AspNetCore.Tests/Ramsha.AspNetCore.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Caching.Tests/Ramsha.Caching.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Core.Tests/Ramsha.Core.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.EntityFrameworkCore.Tests/Ramsha.EntityFrameworkCore.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Files.Tests/Ramsha.Files.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Localization.Tests/Ramsha.Localization.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Security.Tests/Ramsha.Security.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Settings.Tests/Ramsha.Settings.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.UnitOfWork.Tests/Ramsha.UnitOfWork.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/integration/">
+    <Project Path="tests/integration/Ramsha.Architecture.Tests/Ramsha.Architecture.Tests.csproj" />
+    <Project Path="tests/integration/Ramsha.CrossModule.Tests/Ramsha.CrossModule.Tests.csproj" />
+    <Project Path="tests/integration/Ramsha.Samples.Tests/Ramsha.Samples.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tests/modules/">
+    <Project Path="tests/modules/Ramsha.Account.Tests/Ramsha.Account.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.Identity.Tests/Ramsha.Identity.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.Organization.Tests/Ramsha.Organization.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.Permissions.Tests/Ramsha.Permissions.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.SettingsManagement.Tests/Ramsha.SettingsManagement.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.Translations.Tests/Ramsha.Translations.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/cli/">
+    <Project Path="tools/cli/Ramsha.Cli.Console/Ramsha.Cli.Console.csproj" />
+    <Project Path="tools/cli/Ramsha.Cli.Core/Ramsha.Cli.Core.csproj" />
+    <Project Path="tools/cli/Ramsha.Cli.Infrastructure/Ramsha.Cli.Infrastructure.csproj" />
+  </Folder>
+  <Project Path="DemoApp/DemoApp.csproj" />
+  <Project Path="DemoModule/DemoModule.csproj" />
+  <Project Path="SimpleAppDemo/SimpleAppDemo.csproj" />
+</Solution>

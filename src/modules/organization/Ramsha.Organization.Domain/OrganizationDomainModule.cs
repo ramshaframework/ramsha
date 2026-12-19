@@ -9,6 +9,8 @@ public class OrganizationDomainModule : RamshaModule
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.TryAddTransient<OrganizationScopeManagementAuthorizer>();
+        context.Services.TryAddTransient<IOrganizationScopeManagementAuthorizer>(sp =>
+            sp.GetRequiredService<OrganizationScopeManagementAuthorizer>());
         // Replace only the framework fallback, not an application-provided reader.
         foreach (var fallback in context.Services.Where(d => d.ServiceType == typeof(IScopedRoleAssignmentReader)
             && d.ImplementationType == typeof(DefaultScopedRoleAssignmentReader)).ToArray())

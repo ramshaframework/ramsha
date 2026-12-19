@@ -1,0 +1,11 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/aspnetcore/Ramsha.AspNetCore/Ramsha.AspNetCore.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.JwtAuth.Contracts/Ramsha.Account.Auth.JwtAuth.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/jwt/Ramsha.Jwt.Domain/Ramsha.Jwt.Domain.csproj" />
+  </ItemGroup>
+</Project>

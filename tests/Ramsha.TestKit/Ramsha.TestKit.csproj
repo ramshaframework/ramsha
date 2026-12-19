@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>false</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <ProjectReference Include="../../src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
+    <ProjectReference Include="../../src/modules/identity/Ramsha.Identity.Shared/Ramsha.Identity.Shared.csproj" />
+    <ProjectReference Include="../../src/modules/translations/Ramsha.Translations.Shared/Ramsha.Translations.Shared.csproj" />
+    <ProjectReference Include="../../src/modules/settings-management/Ramsha.SettingsManagement.Shared/Ramsha.SettingsManagement.Shared.csproj" />
+    <ProjectReference Include="../../src/modules/permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
+  </ItemGroup>
+</Project>

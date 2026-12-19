@@ -4,7 +4,6 @@
   <ItemGroup>
     <ProjectReference Include="../../../framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
     <ProjectReference Include="../../permissions/Ramsha.Permissions.Contracts/Ramsha.Permissions.Contracts.csproj" />
-    <ProjectReference Include="../Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj" />
     <ProjectReference Include="../Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj" />
   </ItemGroup>
 </Project>

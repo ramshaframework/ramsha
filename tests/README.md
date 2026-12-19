@@ -1,9 +1,64 @@
 # Regression suite
 
-Run with .NET SDK 10.0 from the repository root:
+## Organized Structure
+
+The test suite is organized to mirror `src/`:
+
+```text
+tests/
+├── Directory.Build.props                  # Shared test settings (xunit, Moq, net10.0)
+├── Ramsha.TestKit/                        # Shared helpers (DirectoryQueryCounter, ModulePermissionTestPolicies, PermissionManagementTestServices, TestAuthentication, TestPermissionResolvers)
+├── framework/
+│   ├── Ramsha.Core.Tests/
+│   ├── Ramsha.Caching.Tests/
+│   ├── Ramsha.Localization.Tests/
+│   ├── Ramsha.UnitOfWork.Tests/
+│   ├── Ramsha.EntityFrameworkCore.Tests/
+│   ├── Ramsha.Files.Tests/
+│   ├── Ramsha.Security.Tests/
+│   ├── Ramsha.Settings.Tests/
+│   └── Ramsha.AspNetCore.Tests/
+├── modules/
+│   ├── Ramsha.Identity.Tests/
+│   ├── Ramsha.Organization.Tests/
+│   ├── Ramsha.Permissions.Tests/
+│   ├── Ramsha.SettingsManagement.Tests/
+│   ├── Ramsha.Translations.Tests/
+│   └── Ramsha.Account.Tests/
+└── integration/
+    ├── Ramsha.Architecture.Tests/
+    ├── Ramsha.CrossModule.Tests/
+    └── Ramsha.Samples.Tests/
+```
+
+Run tests using the helper scripts in `tests/`:
+
+**PowerShell (Windows / macOS / Linux):**
+
+```powershell
+./tests/run-tests.ps1                           # All test projects (Release)
+./tests/run-tests.ps1 framework                 # Only tests/framework/*
+./tests/run-tests.ps1 modules                   # Only tests/modules/*
+./tests/run-tests.ps1 integration               # Only tests/integration/*
+./tests/run-tests.ps1 Security                  # Projects matching *Security*
+./tests/run-tests.ps1 all -Configuration Debug -Filter "Category!=Slow"
+```
+
+**Bash (Linux / macOS):**
 
 ```sh
-dotnet test tests/Ramsha.Tests/Ramsha.Tests.csproj --configuration Release
+./tests/run-tests.sh                            # All test projects (Release)
+./tests/run-tests.sh framework                  # Only tests/framework/*
+./tests/run-tests.sh modules                    # Only tests/modules/*
+./tests/run-tests.sh integration                # Only tests/integration/*
+./tests/run-tests.sh Security                   # Projects matching *Security*
+./tests/run-tests.sh all Debug "FullyQualifiedName~Permission"
+```
+
+Or run an individual test project directly:
+
+```sh
+dotnet test tests/framework/Ramsha.Security.Tests/Ramsha.Security.Tests.csproj --configuration Release
 ```
 
 The test project references the source projects (not published Ramsha packages).
