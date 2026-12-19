@@ -12,6 +12,7 @@
     <ProjectReference Include="../../../src/framework/localization/Ramsha.Localization.Abstractions/Ramsha.Localization.Abstractions.csproj" />
     <ProjectReference Include="../../../src/framework/security/Ramsha.Authorization/Ramsha.Authorization.csproj" />
     <ProjectReference Include="../../../src/framework/security/Ramsha.Security/Ramsha.Security.csproj" />
+    <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
     <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
     <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
     <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Contracts/Ramsha.Organization.Contracts.csproj" />

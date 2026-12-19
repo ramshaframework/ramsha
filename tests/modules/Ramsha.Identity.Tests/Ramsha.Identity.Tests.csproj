@@ -17,6 +17,7 @@
     <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Persistence/Ramsha.Identity.Persistence.csproj" />
     <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity/Ramsha.Identity.csproj" />
     <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Domain/Ramsha.Organization.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Identity/Ramsha.Organization.Identity.csproj" />
     <ProjectReference Include="../../../src/modules/organization/Ramsha.Organization.Persistence/Ramsha.Organization.Persistence.csproj" />
   </ItemGroup>
 </Project>
