@@ -91,6 +91,7 @@ public sealed class JsonLocalizationResourcesStore
     public void Watch(IReadOnlyList<ResourceDefinition> resources)
     {
         var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
         lock (_watcherLock)
         {
             if (_disposed) return;
@@ -98,7 +99,7 @@ public sealed class JsonLocalizationResourcesStore
             // Register every resource before creating/enabling any watcher so a
             // synchronous FileSystemWatcher.Error notification cannot observe a
             // partially registered batch via re-entrant locking.
-            var watchPaths = new HashSet<string>(comparison);
+            var watchPaths = new HashSet<string>(comparer);
             foreach (var resource in resources)
             {
                 var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
