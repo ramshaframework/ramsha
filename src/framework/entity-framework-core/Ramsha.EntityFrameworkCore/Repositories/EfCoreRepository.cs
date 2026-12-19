@@ -345,7 +345,7 @@ where TEntity : class, IEntity
             .Include(includes);
 
             return await query.Where(criteria)
-            .AsNoTracking()
+            .AsNoTrackingWithIdentityResolution()
             .ToListAsync(cancellationToken);
         });
     }
@@ -358,7 +358,7 @@ where TEntity : class, IEntity
             var query = context.Set<TEntity>()
             .AsQueryable()
             .Include(includes)
-            .AsNoTracking();
+            .AsNoTrackingWithIdentityResolution();
 
             return await query.ToListAsync(cancellationToken);
         });
@@ -372,7 +372,7 @@ where TEntity : class, IEntity
             var query = context.Set<TEntity>()
            .AsQueryable()
            .Include(includes);
-            return await query.AsNoTracking()
+            return await query.AsNoTrackingWithIdentityResolution()
             .FirstOrDefaultAsync(criteria, cancellationToken);
         });
     }
@@ -465,7 +465,7 @@ where TEntity : class, IEntity
         {
             var query = await GetQueryAsync();
             var results = await ApplySpecification(query, specification)
-                   .AsNoTracking()
+                   .AsNoTrackingWithIdentityResolution()
                    .ToListAsync(cancellationToken);
             return PostProcess(results, specification.PostProcessingAction);
         });
@@ -483,7 +483,7 @@ where TEntity : class, IEntity
         {
             var query = await GetQueryAsync();
             return await ApplySpecification(query, specification)
-                   .AsNoTracking()
+                   .AsNoTrackingWithIdentityResolution()
                    .FirstOrDefaultAsync(cancellationToken);
         });
     }

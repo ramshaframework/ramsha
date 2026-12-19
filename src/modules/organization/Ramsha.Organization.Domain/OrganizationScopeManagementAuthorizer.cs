@@ -11,7 +11,7 @@ namespace Ramsha.Organization.Domain;
 /// A direct U grant of the exact capability preserves system-administrator behavior.</summary>
 public sealed class OrganizationScopeManagementAuthorizer(IPrincipalAccessor principals, IPermissionChecker checker,
     IPermissionStore grants, IUserFinder<Guid> users, ICurrentOrganization current, IOrganizationScopeAccessValidator access)
-    : IOrganizationManagementAuthorizer
+    : IOrganizationScopeManagementAuthorizer
 {
     public async Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null,
         CancellationToken cancellationToken = default)

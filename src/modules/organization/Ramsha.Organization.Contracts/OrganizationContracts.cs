@@ -86,5 +86,9 @@ public interface IOrganizationManagementAuthorizer
     Task AuthorizeAsync(string permissionName, Guid? companyId = null, Guid? branchId = null, CancellationToken cancellationToken = default);
 }
 
+/// <summary>Scope-aware authorizer contract implemented by Organization.Domain so
+/// integration modules can depend on Contracts without referencing Domain.</summary>
+public interface IOrganizationScopeManagementAuthorizer : IOrganizationManagementAuthorizer;
+
 public sealed record CompanyCreatedIntegrationEvent(Guid CompanyId);
 public sealed record BranchCreatedIntegrationEvent(Guid CompanyId, Guid BranchId);

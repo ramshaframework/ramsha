@@ -55,12 +55,16 @@ public sealed class BuiltInModulePermissionTests
         var definitions = app.Services.GetRequiredService<IPermissionDefinitionManager>();
         var all = await definitions.GetPermissionsAsync();
         Assert.Equal(all.Count, all.Select(p => p.Name).Distinct(StringComparer.Ordinal).Count());
+        // SettingsManagementPermissions.ManageGlobal is registered only by the opt-in
+        // OrganizationSettingsPermissionDefinitionProvider (with provider ["U"]).
+        Assert.DoesNotContain(all, p => p.Name == SettingsManagementPermissions.ManageGlobal);
         foreach (var type in new[] { typeof(IdentityPermissions), typeof(TranslationsPermissions), typeof(SettingsManagementPermissions),
             typeof(OrganizationPermissions), typeof(PermissionManagementPermissions) })
         {
             Assert.EndsWith(".Shared", type.Assembly.GetName().Name);
             foreach (var name in ModulePermissionTestPolicies.Names(type))
             {
+                if (name == SettingsManagementPermissions.ManageGlobal) continue;
                 var permission = Assert.Single(all.Where(p => p.Name == name));
                 Assert.NotNull(permission.LocalizableDisplayName);
                 var policy = await app.Services.GetRequiredService<IAuthorizationPolicyProvider>().GetPolicyAsync(name);
@@ -70,7 +74,8 @@ public sealed class BuiltInModulePermissionTests
         }
         foreach (var name in ModulePermissionTestPolicies.Names(typeof(IdentityPermissions))
             .Concat(ModulePermissionTestPolicies.Names(typeof(TranslationsPermissions)))
-            .Concat(ModulePermissionTestPolicies.Names(typeof(SettingsManagementPermissions))))
+            .Concat(ModulePermissionTestPolicies.Names(typeof(SettingsManagementPermissions)))
+            .Where(name => name != SettingsManagementPermissions.ManageGlobal))
             Assert.Equal(new[] { "U", "R" }, all.Single(p => p.Name == name).Providers);
     }
 
