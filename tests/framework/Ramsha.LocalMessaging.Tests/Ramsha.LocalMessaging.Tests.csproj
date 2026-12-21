@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../src/framework/messaging/Ramsha.LocalMessaging/Ramsha.LocalMessaging.csproj" />
+    <ProjectReference Include="../../../src/framework/messaging/Ramsha.LocalMessaging.Abstractions/Ramsha.LocalMessaging.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/framework/infrastructure/Ramsha.UnitOfWork.Abstractions/Ramsha.UnitOfWork.Abstractions.csproj" />
+  </ItemGroup>
+</Project>

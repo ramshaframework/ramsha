@@ -11,7 +11,9 @@ tests/
 ├── framework/
 │   ├── Ramsha.Core.Tests/
 │   ├── Ramsha.Caching.Tests/
+│   ├── Ramsha.Common.Domain.Tests/
 │   ├── Ramsha.Localization.Tests/
+│   ├── Ramsha.LocalMessaging.Tests/
 │   ├── Ramsha.UnitOfWork.Tests/
 │   ├── Ramsha.EntityFrameworkCore.Tests/
 │   ├── Ramsha.Files.Tests/
@@ -20,6 +22,7 @@ tests/
 │   └── Ramsha.AspNetCore.Tests/
 ├── modules/
 │   ├── Ramsha.Identity.Tests/
+│   ├── Ramsha.Jwt.Tests/
 │   ├── Ramsha.Organization.Tests/
 │   ├── Ramsha.Permissions.Tests/
 │   ├── Ramsha.SettingsManagement.Tests/

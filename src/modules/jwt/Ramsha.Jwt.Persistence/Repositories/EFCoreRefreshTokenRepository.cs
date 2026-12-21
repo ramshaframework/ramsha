@@ -14,7 +14,7 @@ public class EFCoreRefreshTokenRepository : EFCoreRepository<IJwtDbContext, Rams
         {
             var dbContext = await GetDbContextAsync();
             return await dbContext.RefreshTokens
-            .Where(x => x.UserId == userId && x.RevokedOn != null && DateTime.UtcNow >= x.ExpiresOn)
+            .Where(x => x.UserId == userId && x.RevokedOn == null && x.ExpiresOn > DateTime.UtcNow)
             .ToListAsync();
         });
     }

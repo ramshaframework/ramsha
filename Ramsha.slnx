@@ -125,9 +125,11 @@
   <Folder Name="/tests/framework/">
     <Project Path="tests/framework/Ramsha.AspNetCore.Tests/Ramsha.AspNetCore.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Caching.Tests/Ramsha.Caching.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.Common.Domain.Tests/Ramsha.Common.Domain.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Core.Tests/Ramsha.Core.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.EntityFrameworkCore.Tests/Ramsha.EntityFrameworkCore.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Files.Tests/Ramsha.Files.Tests.csproj" />
+    <Project Path="tests/framework/Ramsha.LocalMessaging.Tests/Ramsha.LocalMessaging.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Localization.Tests/Ramsha.Localization.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Security.Tests/Ramsha.Security.Tests.csproj" />
     <Project Path="tests/framework/Ramsha.Settings.Tests/Ramsha.Settings.Tests.csproj" />
@@ -141,6 +143,7 @@
   <Folder Name="/tests/modules/">
     <Project Path="tests/modules/Ramsha.Account.Tests/Ramsha.Account.Tests.csproj" />
     <Project Path="tests/modules/Ramsha.Identity.Tests/Ramsha.Identity.Tests.csproj" />
+    <Project Path="tests/modules/Ramsha.Jwt.Tests/Ramsha.Jwt.Tests.csproj" />
     <Project Path="tests/modules/Ramsha.Organization.Tests/Ramsha.Organization.Tests.csproj" />
     <Project Path="tests/modules/Ramsha.Permissions.Tests/Ramsha.Permissions.Tests.csproj" />
     <Project Path="tests/modules/Ramsha.SettingsManagement.Tests/Ramsha.SettingsManagement.Tests.csproj" />

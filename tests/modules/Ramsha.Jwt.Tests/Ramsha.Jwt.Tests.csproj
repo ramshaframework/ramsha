@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" />
+    <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
+    <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../src/framework/entity-framework-core/Ramsha.EntityFrameworkCore/Ramsha.EntityFrameworkCore.csproj" />
+    <ProjectReference Include="../../../src/framework/infrastructure/Ramsha.UnitOfWork.Abstractions/Ramsha.UnitOfWork.Abstractions.csproj" />
+    <ProjectReference Include="../../../src/modules/jwt/Ramsha.Jwt.Domain/Ramsha.Jwt.Domain.csproj" />
+    <ProjectReference Include="../../../src/modules/jwt/Ramsha.Jwt.Persistence/Ramsha.Jwt.Persistence.csproj" />
+  </ItemGroup>
+</Project>
