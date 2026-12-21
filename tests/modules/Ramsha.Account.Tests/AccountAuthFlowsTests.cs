@@ -6,6 +6,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Routing;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -299,12 +300,14 @@ public sealed class AccountAuthFlowsTests : IDisposable
         };
         _signIn.Setup(s => s.GetExternalAuthenticationSchemesAsync()).ReturnsAsync(schemes);
 
+        var httpContext = new DefaultHttpContext { RequestServices = provider };
         var controller = new WebAuthController(_signIn.Object, NullLogger<WebAuthController>.Instance)
         {
             Url = urlHelper.Object,
+            TempData = new TempDataDictionary(httpContext, Mock.Of<ITempDataProvider>()),
             ControllerContext = new ControllerContext
             {
-                HttpContext = new DefaultHttpContext { RequestServices = provider }
+                HttpContext = httpContext
             }
         };
 
