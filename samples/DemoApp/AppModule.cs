@@ -3,7 +3,6 @@ using DemoApp.Data;
 using DemoApp.Entities;
 using DemoApp.Permissions;
 using DemoApp.Settings;
-using DemoModule;
 using Ramsha;
 using Ramsha.Account.Api;
 using Ramsha.Account.Application;
@@ -77,10 +76,6 @@ public class AppModule : RamshaModule
     {
         var configuration = context.Services.GetConfiguration();
         base.BuildServices(context);
-
-
-        context.Services.AddTransient<ITestService, TestService>();
-
 
         context.Services.AddRamshaDbContext<AppDbContext>(option =>
         {

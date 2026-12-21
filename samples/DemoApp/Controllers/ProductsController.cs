@@ -1,7 +1,6 @@
 
 using DemoApp.Data;
 using DemoApp.Entities;
-using DemoModule;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Options;
 using Ramsha;

@@ -5,7 +5,9 @@
     <Platform Name="x86" />
   </Configurations>
   <Folder Name="/samples/">
+    <Project Path="samples/DemoApp/DemoApp.csproj" />
     <Project Path="samples/Ramsha.Notes/Ramsha.Notes.csproj" />
+    <Project Path="samples/SimpleAppDemo/SimpleAppDemo.csproj" />
   </Folder>
   <Folder Name="/src/framework/">
     <Project Path="src/framework/Ramsha.Core/Ramsha.Core.csproj" />
@@ -154,7 +156,4 @@
     <Project Path="tools/cli/Ramsha.Cli.Core/Ramsha.Cli.Core.csproj" />
     <Project Path="tools/cli/Ramsha.Cli.Infrastructure/Ramsha.Cli.Infrastructure.csproj" />
   </Folder>
-  <Project Path="DemoApp/DemoApp.csproj" />
-  <Project Path="DemoModule/DemoModule.csproj" />
-  <Project Path="SimpleAppDemo/SimpleAppDemo.csproj" />
 </Solution>

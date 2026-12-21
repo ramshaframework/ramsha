@@ -23,14 +23,14 @@
     <ProjectReference Include="../../../src/modules/translations/Ramsha.Translations.Persistence/Ramsha.Translations.Persistence.csproj" />
   </ItemGroup>
   <ItemGroup>
-    <Compile Include="../../../SimpleAppDemo/Data/AppDbContext.cs" Link="SettingsDemo/AppDbContext.cs" />
-    <Compile Include="../../../SimpleAppDemo/Identity/AppUser.cs" Link="SettingsDemo/AppUser.cs" />
-    <Compile Include="../../../SimpleAppDemo/Resources/AppResource.cs" Link="SettingsDemo/AppResource.cs" />
-    <Compile Include="../../../SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
-    <Compile Include="../../../SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
+    <Compile Include="../../../samples/SimpleAppDemo/Data/AppDbContext.cs" Link="SettingsDemo/AppDbContext.cs" />
+    <Compile Include="../../../samples/SimpleAppDemo/Identity/AppUser.cs" Link="SettingsDemo/AppUser.cs" />
+    <Compile Include="../../../samples/SimpleAppDemo/Resources/AppResource.cs" Link="SettingsDemo/AppResource.cs" />
+    <Compile Include="../../../samples/SimpleAppDemo/SettingDef.cs" Link="SettingsDemo/SettingDef.cs" />
+    <Compile Include="../../../samples/SimpleAppDemo/SettingsDemo/*.cs" Link="SettingsDemo/%(Filename)%(Extension)" />
   </ItemGroup>
   <ItemGroup>
-    <None Include="../../../SimpleAppDemo/appsettings.Development.json" Link="SettingsDemoFixtures/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../../SimpleAppDemo/SettingsDemo.http" Link="SettingsDemoFixtures/SettingsDemo.http" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../samples/SimpleAppDemo/appsettings.Development.json" Link="SettingsDemoFixtures/appsettings.Development.json" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../../samples/SimpleAppDemo/SettingsDemo.http" Link="SettingsDemoFixtures/SettingsDemo.http" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

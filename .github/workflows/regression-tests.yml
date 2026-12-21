@@ -32,7 +32,7 @@ jobs:
             Write-Error "Failed test projects: $($failed -join ', ')"
             exit 1
           }
-      - run: dotnet build SimpleAppDemo/SimpleAppDemo.csproj --configuration Release
+      - run: dotnet build samples/SimpleAppDemo/SimpleAppDemo.csproj --configuration Release
       - name: Report failed tests
         if: failure()
         shell: python
