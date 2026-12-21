@@ -4,8 +4,12 @@ using Ramsha.SettingsManagement.Shared;
 
 namespace Ramsha.SettingsManagement.Contracts;
 
+/// <summary>
+/// Declares base permissions for viewing, updating, and resetting managed settings.
+/// </summary>
 public sealed class SettingsManagementPermissionDefinitionProvider : IPermissionDefinitionProvider
 {
+    /// <inheritdoc />
     public void Define(IPermissionDefinitionContext context)
     {
         LocalizableString L(string key) => LocalizableString.Create<RamshaSettingsManagementUiResource>(key);

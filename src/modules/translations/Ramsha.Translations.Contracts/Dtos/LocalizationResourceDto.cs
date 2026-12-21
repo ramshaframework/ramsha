@@ -1,6 +1,6 @@
+namespace Ramsha.Translations.Contracts;
 
-
-namespace Ramsha.Translations.Contracts
-{
-    public record LocalizationResourceDto(string Name, List<string> Stores);
-}
+/// <summary>
+/// DTO describing a registered localization resource and its backing stores.
+/// </summary>
+public record LocalizationResourceDto(string Name, List<string> Stores);

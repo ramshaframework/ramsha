@@ -4,8 +4,12 @@ using Ramsha.Translations.Shared;
 
 namespace Ramsha.Translations.Contracts;
 
+/// <summary>
+/// Declares permissions for managing languages and dynamic translation texts.
+/// </summary>
 public sealed class TranslationsPermissionDefinitionProvider : IPermissionDefinitionProvider
 {
+    /// <inheritdoc />
     public void Define(IPermissionDefinitionContext context)
     {
         LocalizableString L(string key) => LocalizableString.Create<RamshaTranslationsUiResource>(key);

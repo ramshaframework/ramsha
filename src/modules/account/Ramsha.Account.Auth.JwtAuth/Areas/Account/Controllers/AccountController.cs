@@ -12,26 +12,28 @@ using Ramsha.Jwt.Domain;
 
 namespace Ramsha.Account.Auth.JwtAuth;
 
-
+/// <summary>
+/// Generic API controller handling JWT authentication, refresh token rotation, and token revocation.
+/// </summary>
 [Area("account")]
 [ControllerName("account")]
 public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, TJwtAuthResponse>(
-      UserManager<TUser> userManager,
+    UserManager<TUser> userManager,
     SignInManager<TUser> signInManager,
     RefreshTokenManager refreshTokenManager,
     IRefreshTokenRepository refreshTokenRepository,
     IOptionsSnapshot<RamshaJwTValidationOptions> jwtValidationOptions,
     IOptionsSnapshot<RamshaRefreshTokenOptions> refreshOptions,
     IRamshaCookieService cookieService,
-    RefreshTokenGenerator refreshTokenGenerator
-)
-: RamshaApiController
-where TId : IEquatable<TId>
-where TUser : RamshaIdentityUserBase<TId>
-where TJwtAuthRequest : RamshaJwtAuthenticateRequest, new()
-where TJwtAuthResponse : RamshaJwtAuthResponse, new()
-where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
+    RefreshTokenGenerator refreshTokenGenerator)
+    : RamshaApiController
+    where TId : IEquatable<TId>
+    where TUser : RamshaIdentityUserBase<TId>
+    where TJwtAuthRequest : RamshaJwtAuthenticateRequest, new()
+    where TJwtAuthResponse : RamshaJwtAuthResponse, new()
+    where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
 {
+    /// <summary>Revokes a refresh token and optionally signs out the current session.</summary>
     [HttpDelete("revoke-token")]
     public virtual async Task<IActionResult> RevokeAsync(string? refreshToken = null, bool autoSignout = true)
     {
@@ -58,6 +60,8 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         RemoveRefreshTokenFromCookie();
         return RamshaResult(RamshaResults.Success());
     }
+
+    /// <summary>Issues a fresh JWT access token for a valid, active refresh token.</summary>
     [HttpPost("refresh-token")]
     public virtual async Task<ActionResult<TJwtAuthResponse>> RefreshAsync(TJwtRefreshRequest request)
     {
@@ -80,7 +84,6 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
             return RamshaResult(RamshaResults.Invalid(message: "the token is revoked"));
         }
 
-
         // Expiration ends the session; an expired token must never bootstrap a new one.
         if (existRefreshToken.IsExpired)
         {
@@ -90,7 +93,9 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         var user = await userManager.FindByIdAsync(existRefreshToken.UserId);
 
         if (user is null)
+        {
             return RamshaResult(RamshaResults.NotFound(message: "no user found for this token"));
+        }
 
         var finalRefreshTokenValue = existRefreshToken.Token;
         var finalRefreshTokenExpiration = existRefreshToken.ExpiresOn;
@@ -109,29 +114,34 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         return MapResponseForRefresh(user, newAccessToken, finalRefreshTokenValue, finalRefreshTokenExpiration, rolesList);
     }
 
+    /// <summary>Deletes the refresh token HTTP-only cookie.</summary>
     protected virtual void RemoveRefreshTokenFromCookie()
     {
         cookieService.RemoveCookie(RamshaJwtAuthCookiesNames.RefreshToken);
     }
 
+    /// <summary>Reads the refresh token from the incoming cookie, if present.</summary>
     protected virtual string? GetRefreshTokenFromCookie()
     {
         return cookieService.GetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken);
     }
+
+    /// <summary>Writes the refresh token into an HTTP-only cookie using configured cookie options.</summary>
     protected virtual void SetRefreshTokenCookie(string refreshToken, DateTime refreshTokenExpiration)
     {
-        cookieService.SetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken,
-           refreshToken,
-           new()
-           {
-               HttpOnly = true,
-               Expires = refreshTokenExpiration.ToLocalTime(),
-               SameSite = refreshOptions.Value.CookieOptions.SameSite,
-               Secure = refreshOptions.Value.CookieOptions.Secure,
-           });
-
+        cookieService.SetCookieValue(
+            RamshaJwtAuthCookiesNames.RefreshToken,
+            refreshToken,
+            new()
+            {
+                HttpOnly = true,
+                Expires = refreshTokenExpiration.ToLocalTime(),
+                SameSite = refreshOptions.Value.CookieOptions.SameSite,
+                Secure = refreshOptions.Value.CookieOptions.Secure,
+            });
     }
 
+    /// <summary>Authenticates user credentials and returns a signed access token plus refresh cookie.</summary>
     [HttpPost("authenticate")]
     public virtual async Task<ActionResult<TJwtAuthResponse>> AuthenticateAsync(TJwtAuthRequest request)
     {
@@ -179,12 +189,15 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         return MapResponseForAuthenticate(user, request, accessToken, finalRefreshTokenExpiration, rolesList);
     }
 
-
-
-
-    protected virtual TJwtAuthResponse MapResponseForRefresh(TUser user, string accessToken, string refreshToken, DateTime refreshTokenExpiration, IEnumerable<string> roles)
+    /// <summary>Maps refreshed token data into the response DTO.</summary>
+    protected virtual TJwtAuthResponse MapResponseForRefresh(
+        TUser user,
+        string accessToken,
+        string refreshToken,
+        DateTime refreshTokenExpiration,
+        IEnumerable<string> roles)
     {
-        return new TJwtAuthResponse()
+        return new TJwtAuthResponse
         {
             UserId = user.Id.ToString(),
             AccessToken = accessToken,
@@ -197,9 +210,15 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         };
     }
 
-    protected virtual TJwtAuthResponse MapResponseForAuthenticate(TUser user, TJwtAuthRequest request, string accessToken, DateTime refreshTokenExpiration, IEnumerable<string> roles)
+    /// <summary>Maps authentication token data into the response DTO.</summary>
+    protected virtual TJwtAuthResponse MapResponseForAuthenticate(
+        TUser user,
+        TJwtAuthRequest request,
+        string accessToken,
+        DateTime refreshTokenExpiration,
+        IEnumerable<string> roles)
     {
-        return new TJwtAuthResponse()
+        return new TJwtAuthResponse
         {
             UserId = user.Id.ToString(),
             AccessToken = accessToken,
@@ -212,7 +231,7 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         };
     }
 
-
+    /// <summary>Extracts a <see cref="ClaimsPrincipal"/> from an expired HMAC-SHA256 JWT token.</summary>
     protected virtual ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
     {
         var tokenValidationParameters = new TokenValidationParameters
@@ -226,16 +245,17 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
             ValidateLifetime = false
         };
         var tokenHandler = new JwtSecurityTokenHandler();
-        SecurityToken securityToken;
-        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out securityToken);
+        var principal = tokenHandler.ValidateToken(token, tokenValidationParameters, out var securityToken);
         var jwtSecurityToken = securityToken as JwtSecurityToken;
         if (jwtSecurityToken == null || !jwtSecurityToken.Header.Alg.Equals(SecurityAlgorithms.HmacSha256, StringComparison.InvariantCultureIgnoreCase))
+        {
             throw new SecurityTokenException("Invalid token");
+        }
+
         return principal;
     }
 
-
-
+    /// <summary>Signs a new JWT access token containing the supplied claims.</summary>
     protected virtual string GenerateAccessTokenFromClaims(IEnumerable<Claim> claims)
     {
         var secretKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtValidationOptions.Value.SecurityKey));
@@ -245,13 +265,13 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
             audience: jwtValidationOptions.Value.Audience,
             claims: claims,
             expires: DateTime.UtcNow.Add(jwtValidationOptions.Value.AccessTokenExpiration),
-            signingCredentials: signinCredentials
-        );
+            signingCredentials: signinCredentials);
+
         var tokenString = new JwtSecurityTokenHandler().WriteToken(tokeOptions);
         return tokenString;
     }
 
-
+    /// <summary>Updates the user's security stamp and issues a fresh signed access token.</summary>
     protected virtual async Task<string> GenerateJwtTokenFromUser(TUser user)
     {
         await userManager.UpdateSecurityStampAsync(user);
@@ -259,7 +279,7 @@ where TJwtRefreshRequest : RamshaJwtRefreshRequest, new()
         return GenerateAccessTokenFromClaims(claims);
     }
 
-
+    /// <summary>Loads current claims for <paramref name="user"/> from the sign-in claims factory.</summary>
     protected virtual async Task<IList<Claim>> GetClaimsAsync(TUser user)
     {
         var result = await signInManager.ClaimsFactory.CreateAsync(user);

@@ -1,4 +1,4 @@
-﻿using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Common.Application;
 using Ramsha.LocalMessaging.Abstractions;
 using Ramsha.Translations.Contracts;
@@ -6,17 +6,22 @@ using Ramsha.Translations.Domain;
 
 namespace Ramsha.Translations.Application;
 
+/// <summary>
+/// Application module registering translation/language services and domain event handlers.
+/// </summary>
 public class TranslationsApplicationModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
     {
         base.Register(context);
         context
-        .DependsOn<TranslationsContractsModule>()
-        .DependsOn<TranslationsDomainModule>()
-        .DependsOn<CommonApplicationModule>();
+            .DependsOn<TranslationsContractsModule>()
+            .DependsOn<TranslationsDomainModule>()
+            .DependsOn<CommonApplicationModule>();
     }
 
+    /// <inheritdoc />
     public override void Prepare(PrepareContext context)
     {
         base.Prepare(context);
@@ -27,6 +32,7 @@ public class TranslationsApplicationModule : RamshaModule
         });
     }
 
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);

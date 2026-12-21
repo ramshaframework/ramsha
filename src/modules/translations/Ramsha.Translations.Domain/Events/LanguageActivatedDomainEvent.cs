@@ -1,6 +1,6 @@
+namespace Ramsha.Translations.Domain;
 
-
-namespace Ramsha.Translations.Domain
-{
-    public record LanguageActivatedDomainEvent(Language Language);
-}
+/// <summary>
+/// Domain event raised when a <see cref="Language"/> is activated.
+/// </summary>
+public record LanguageActivatedDomainEvent(Language Language);

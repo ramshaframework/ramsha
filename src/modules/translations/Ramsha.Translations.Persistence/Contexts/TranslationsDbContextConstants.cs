@@ -1,7 +1,10 @@
-namespace Ramsha.Translations.Persistence
+namespace Ramsha.Translations.Persistence;
+
+/// <summary>
+/// Database constants for the translations persistence module.
+/// </summary>
+public static class TranslationsDbContextConstants
 {
-    public static class TranslationsDbContextConstants
-    {
-        public const string ConnectionStringName = "RamshaTranslations";
-    }
+    /// <summary>Connection string name for the translations database context.</summary>
+    public const string ConnectionStringName = "RamshaTranslations";
 }

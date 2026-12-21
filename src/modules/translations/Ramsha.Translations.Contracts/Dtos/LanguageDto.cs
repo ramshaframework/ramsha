@@ -1,6 +1,6 @@
+namespace Ramsha.Translations.Contracts;
 
-
-namespace Ramsha.Translations.Contracts
-{
-    public record LanguageDto(int Id, string Culture, string DisplayName, bool IsActive = false, bool IsDefault = false);
-}
+/// <summary>
+/// DTO representing a configured application language.
+/// </summary>
+public record LanguageDto(int Id, string Culture, string DisplayName, bool IsActive = false, bool IsDefault = false);

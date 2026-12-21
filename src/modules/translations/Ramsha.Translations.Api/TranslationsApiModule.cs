@@ -4,14 +4,19 @@ using Ramsha.Translations.Contracts;
 
 namespace Ramsha.Translations.Api;
 
+/// <summary>
+/// API module registering language and translation management controllers.
+/// </summary>
 public class TranslationsApiModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);
         context.Services.AddAuthorization();
     }
 
+    /// <inheritdoc />
     public override void Prepare(PrepareContext context)
     {
         base.Prepare(context);
@@ -20,11 +25,12 @@ public class TranslationsApiModule : RamshaModule
             builder.AddApplicationPart(typeof(TranslationsController).Assembly));
     }
 
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
     {
         base.Register(context);
         context
-        .DependsOn<TranslationsContractsModule>()
-        .DependsOn<AspNetCoreMvcModule>();
+            .DependsOn<TranslationsContractsModule>()
+            .DependsOn<AspNetCoreMvcModule>();
     }
 }

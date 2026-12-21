@@ -1,86 +1,94 @@
-using Ramsha.Translations.Shared;
-
-using System.Collections.Immutable;
-using System.Globalization;
 using Ramsha.Common.Application;
 using Ramsha.Localization;
 using Ramsha.Translations.Contracts;
 using Ramsha.Translations.Domain;
 
-namespace Ramsha.Translations.Application
+namespace Ramsha.Translations.Application;
+
+/// <summary>
+/// Application service managing supported languages.
+/// </summary>
+public class LanguagesService(
+    LanguageManager languageManager,
+    ILanguageRepository repository) : RamshaService, ILanguagesService
 {
+    /// <inheritdoc />
+    public async Task<IRamshaResult> ActivateByCulture(string culture)
+        => await languageManager.ActivateByCulture(culture);
 
-    public class LanguagesService(
-        ILanguageRepository repository,
-         LanguageManager manager) : RamshaService, ILanguagesService
+    /// <inheritdoc />
+    public async Task<RamshaResult<LanguageDto?>> Create(string culture, string? displayName = null)
     {
-        public Task<PagedResult<LanguageDto>> GetPaged(PaginationParams paginationParams)
-        => repository.GetPagedAsync(paginationParams, l => l.ToDto());
-
-        public async Task<RamshaResult<LanguageDto?>> FindByCulture(string culture)
+        var result = await languageManager.Create(culture, displayName);
+        if (!result.Succeeded)
         {
-            if (string.IsNullOrWhiteSpace(culture)) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture);
-            string name;
-            try { name = CultureInfo.GetCultureInfo(culture).Name; }
-            catch (CultureNotFoundException) { return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture); }
-            if (name.Length == 0) return Invalid().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.InvalidCulture);
-            var language = await repository.FindAsync(x => x.Culture == name);
-            if (language is null)
-            {
-                return NotFound().WithLocalizedMessage<RamshaTranslationsResource>(TranslationsMessageKeys.NoLanguageFoundForThisCulture);
-            }
-
-            return language.ToDto();
+            return result.Error;
         }
 
-        public async Task<RamshaResult<LanguageDto?>> Create(string culture, string? displayName = null)
-        {
-            var result = await manager.Create(culture, displayName);
-            if (!result.Succeeded)
-            {
-                return result.Error;
-            }
-
-            return result.Value?.ToDto();
-        }
-
-        public Task<IRamshaResult> DeleteByCulture(string culture)
-        => manager.DeleteByCulture(culture);
-
-        public Task<IRamshaResult> DeactivateByCulture(string culture)
-        => manager.DeactivateByCulture(culture);
-
-        public Task<IRamshaResult> ActivateByCulture(string culture)
-        => manager.ActivateByCulture(culture);
-
-        public Task<IRamshaResult> SetDefaultByCulture(string culture)
-        => manager.SetDefaultByCulture(culture);
+        return result.Value?.ToDto();
     }
-    public class TranslationsService(
-     TranslationsManager manager,
+
+    /// <inheritdoc />
+    public async Task<IRamshaResult> DeactivateByCulture(string culture)
+        => await languageManager.DeactivateByCulture(culture);
+
+    /// <inheritdoc />
+    public async Task<IRamshaResult> DeleteByCulture(string culture)
+        => await languageManager.DeleteByCulture(culture);
+
+    /// <inheritdoc />
+    public async Task<RamshaResult<LanguageDto?>> FindByCulture(string culture)
+    {
+        var language = await repository.FindAsync(x => x.Culture == culture);
+        if (language is null)
+        {
+            return NotFound();
+        }
+
+        return language.ToDto();
+    }
+
+    /// <inheritdoc />
+    public async Task<PagedResult<LanguageDto>> GetPaged(PaginationParams paginationParams)
+    {
+        return await repository.GetPagedAsync(paginationParams, l => l.ToDto());
+    }
+
+    /// <inheritdoc />
+    public async Task<IRamshaResult> SetDefaultByCulture(string culture)
+        => await languageManager.SetDefaultByCulture(culture);
+}
+
+/// <summary>
+/// Application service managing dynamic translation overrides and resource metadata.
+/// </summary>
+public class TranslationsService(
+    TranslationsManager manager,
     ITranslationRepository repository,
     IResourcesDefinitionsProvider resourcesDefinitionsProvider) : RamshaService, ITranslationsService
+{
+    /// <inheritdoc />
+    public async Task<PagedResult<TranslationDto>> GetAll(PaginationParams paginationParams)
     {
-        public async Task<PagedResult<TranslationDto>> GetAll(PaginationParams paginationParams)
+        return await repository.GetPagedAsync(paginationParams, t => t.ToDto());
+    }
+
+    /// <inheritdoc />
+    public async Task<RamshaResult<IReadOnlyList<LocalizationResourceDto>>> GetAllResources()
+    {
+        var resources = await resourcesDefinitionsProvider.GetAllResourcesAsync();
+        return resources.Select(x => x.ToDto()).ToList();
+    }
+
+    /// <inheritdoc />
+    public async Task<RamshaResult<TranslationDto?>> SetAsync(string key, string value, string resourceName, string culture)
+    {
+        var domainResult = await manager.SetAsync(key, value, resourceName, culture);
+        if (!domainResult.Succeeded)
         {
-            return await repository.GetPagedAsync(paginationParams, t => t.ToDto());
+            return domainResult.Error!;
         }
 
-        public async Task<RamshaResult<IReadOnlyList<LocalizationResourceDto>>> GetAllResources()
-        {
-            var resources = await resourcesDefinitionsProvider.GetAllResourcesAsync();
-            return resources.Select(x => x.ToDto()).ToList();
-        }
-
-        public async Task<RamshaResult<TranslationDto?>> SetAsync(string key, string value, string resourceName, string culture)
-        {
-            var domainResult = await manager.SetAsync(key, value, resourceName, culture);
-            if (!domainResult.Succeeded)
-            {
-                return domainResult.Error!;
-            }
-
-            return domainResult.Value?.ToDto();
-        }
+        return domainResult.Value?.ToDto();
     }
 }

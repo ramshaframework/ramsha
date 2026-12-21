@@ -1,15 +1,14 @@
-
-
 using System.Security.Cryptography;
 using Microsoft.Extensions.Options;
 
-
 namespace Ramsha.Account.Auth.JwtAuth;
 
-public class RefreshTokenGenerator(
-    IOptionsSnapshot<RamshaRefreshTokenOptions> options
-    )
+/// <summary>
+/// Generates cryptographically random refresh tokens with configured expiration timestamps.
+/// </summary>
+public class RefreshTokenGenerator(IOptionsSnapshot<RamshaRefreshTokenOptions> options)
 {
+    /// <summary>Generates a new base64-encoded refresh token and UTC expiration.</summary>
     public RefreshTokenInfo Generate()
     {
         var randomNumber = new byte[32];

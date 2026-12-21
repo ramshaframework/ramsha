@@ -4,17 +4,21 @@ using Ramsha.Identity.Shared;
 
 namespace Ramsha.Account.Application;
 
+/// <summary>
+/// Type replacement extensions for customizing the account application service implementation.
+/// </summary>
 public static class RamshaTypeReplacementOptionsExtensions
 {
+    /// <summary>Resolves the effective account service interface and implementation types.</summary>
     public static (Type InterfaceType, Type ImplementationType) GetAccountServiceOrBase(this RamshaTypeReplacementOptions options)
     {
         var baseService = GetBaseAccountServiceType(options);
         return (options.GetOrSelf(baseService.InterfaceType), options.GetOrSelf(baseService.ImplementationType));
     }
 
-
+    /// <summary>Replaces the default account service with <typeparamref name="TService"/>.</summary>
     public static RamshaTypeReplacementOptions ReplaceAccountService<TService>(this RamshaTypeReplacementOptions options)
-    where TService : IRamshaAccountServiceBase
+        where TService : IRamshaAccountServiceBase
     {
         var service = GetBaseAccountServiceType(options);
         options.ReplaceBase(service.InterfaceType, typeof(TService));
@@ -22,7 +26,6 @@ public static class RamshaTypeReplacementOptionsExtensions
 
         return options;
     }
-
 
     private static (Type InterfaceType, Type ImplementationType) GetBaseAccountServiceType(RamshaTypeReplacementOptions options)
     {
@@ -38,16 +41,11 @@ public static class RamshaTypeReplacementOptionsExtensions
             entitiesTypes.UserClaimType,
             entitiesTypes.UserLoginType,
             entitiesTypes.UserTokenType,
-           options.GetOrSelf<RamshaRegisterDto>()
+            options.GetOrSelf<RamshaRegisterDto>());
 
-        );
         var interfaceType = typeof(IRamshaAccountService<>)
-        .MakeGenericType(
-           options.GetOrSelf<RamshaRegisterDto>()
-            );
+            .MakeGenericType(options.GetOrSelf<RamshaRegisterDto>());
 
         return (interfaceType, implementationType);
     }
-
-
 }

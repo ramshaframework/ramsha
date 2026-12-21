@@ -1,14 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Ramsha.SettingsManagement.Domain;
 
 namespace Ramsha.SettingsManagement.Persistence;
 
+/// <summary>
+/// EF Core model configuration helpers for the settings management table and indexes.
+/// </summary>
 public static class ModelBuilderExtensions
 {
+    /// <summary>Configures column lengths, concurrency token, and unique composite index for <see cref="Setting"/>.</summary>
     public static ModelBuilder ConfigureSettingsManagement(this ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Setting>(entity =>
