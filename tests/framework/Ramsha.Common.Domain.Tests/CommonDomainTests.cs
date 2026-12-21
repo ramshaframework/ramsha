@@ -40,22 +40,26 @@ public class CommonDomainTests
         }
         Assert.True(filters.IsEnabled<SoftDeleteFilter>());
 
-        var barrier = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var filterDisabled = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var siblingChecked = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
         var disabledTask = Task.Run(async () =>
         {
             using (filters.Disable<SoftDeleteFilter>())
             {
-                barrier.SetResult();
-                await Task.Delay(50);
+                filterDisabled.SetResult();
+                await siblingChecked.Task;
                 Assert.False(filters.IsEnabled<SoftDeleteFilter>());
             }
         });
-        var defaultTask = Task.Run(async () =>
+        var siblingTask = Task.Run(async () =>
         {
-            await barrier.Task;
+            await filterDisabled.Task;
             Assert.True(filters.IsEnabled<SoftDeleteFilter>());
+            siblingChecked.SetResult();
         });
-        await Task.WhenAll(disabledTask, defaultTask);
+
+        await Task.WhenAll(disabledTask, siblingTask);
     }
 
     [Fact]
