@@ -1,0 +1,16 @@
+# Common Ramsha Gotchas & Pitfalls
+
+Practical rules to avoid subtle bugs when building applications with Ramsha.
+
+1. **`PrepareOptions` vs `Configure` timing:** Options read inside `BuildServices` via `ExecutePreparedOptions<T>()` (e.g., `RamshaTypeReplacementOptions`, `RamshaCachingOptions`, `LocalMessagingOptions`, `IMvcBuilder`) **must** be modified via `PrepareOptions<T>(...)` (in `AddRamsha` or module `Prepare`), not `services.Configure<T>(...)`.
+2. **Module `DbContext` replacement:** Implement `I...DbContext`, call `modelBuilder.Configure*()` before `base.OnModelCreating`, and register via `options.ReplaceDbContext<I...DbContext>()` — do **not** inherit from the module's concrete DbContext.
+3. **HTTP UoW ownership & write buffering:** `POST`/`PUT`/`PATCH`/`DELETE` automatically run inside a transactional UoW and buffer responses in memory (default 8 MiB limit) until commit succeeds. Do **not** call `Current.CompleteAsync()` or `DisableBuffering` inside these handlers, and do **not** perform business writes in `GET` endpoints.
+4. **Custom `IClaimsTransformation` ordering:** If you register your own `IClaimsTransformation` **after** Ramsha modules, call `services.AddRamshaDynamicClaimsAuthentication()` again before building the service provider so Ramsha's dynamic claims wrapper isn't bypassed.
+5. **Dynamic claims vs Organization roles:** `Organization` RC/RCB memberships are **not** global Identity roles and are never promoted into role claims. Soft-deleted users never retain global roles even if soft-delete global query filters are disabled.
+6. **`RamshaRefreshToken` encapsulation:** Its properties (`UserId`, `Token`, `ExpiresOn`, `CreatedOn`, `RevokedOn`) have `internal set` — always create and revoke tokens through `RefreshTokenManager.CreateAsync` / `RevokeAsync`.
+7. **`OldAccessToken` is ignored on JWT refresh:** `Account.Auth.JwtAuth` always reloads fresh claims from the refresh token owner; never design auth flows expecting claims from an expired access token to be carried over.
+8. **`RamshaApiController` has no `ServiceProvider` property:** `RamshaControllerBase` resolves `Mediator`, `UnitOfWorkManager`, and `GlobalQueryFilterManager` from `HttpContext.RequestServices`.
+9. **Missing `IConfiguration` in standalone `ServiceCollection`:** Calling `services.AddRamsha(...)` outside `WebApplication.CreateBuilder()` requires `IConfiguration` to be registered first (otherwise `RegisterContext` creation throws).
+10. **LiteBus static handler registry:** `Ramsha.LocalMessaging` wraps LiteBus, which keeps a static process-wide `MessageRegistryAccessor.Instance`. If you spin up multiple DI containers/hosts for the same message assembly inside one process (for example in integration tests), handlers registered by the first container won't be re-registered into the second by LiteBus — share one host/fixture per assembly.
+11. **Mutating `AsyncLocal` state objects:** In custom ambient scopes, never mutate an object stored in `AsyncLocal<T>` in place — `ExecutionContext` copies the reference into child `Task.Run` calls. Replace the slot with a new instance and restore the previous value on dispose.
+12. **Do not keep both `.sln` and `.slnx`:** Having both solution files in the same root directory causes `dotnet` CLI ambiguity (`MSB1011`).

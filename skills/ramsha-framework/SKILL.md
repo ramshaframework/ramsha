@@ -1,6 +1,6 @@
 ---
 name: ramsha-framework
-description: Build, extend, configure, debug, and test .NET 10 applications and modules using the Ramsha Framework (modularity, AddRamsha/UseRamsha, RamshaEFDbContext, HTTP Unit of Work, Specifications, LocalMessaging, Results/Localization, Settings, Security/Dynamic Claims, and built-in Account/Identity/Jwt/Organization/Permissions/SettingsManagement/Translations modules). Use whenever working inside the Ramsha repository or any app built on Ramsha.
+description: Build, extend, configure, and debug .NET 10 applications and modules using the Ramsha Framework (modularity, AddRamsha/UseRamsha, RamshaEFDbContext, HTTP Unit of Work, Specifications, LocalMessaging, Results/Localization, Settings, Security/Dynamic Claims, and built-in Account/Identity/Jwt/Organization/Permissions/SettingsManagement/Translations modules). Use whenever creating or modifying an application built on Ramsha.
 ---
 
 # Ramsha Framework
@@ -13,7 +13,7 @@ Ramsha is a modular **.NET 10** application framework (76 `src/` projects: frame
 2. **Two bootstrap styles:**
    - **Standard ASP.NET Core host (most apps, `SimpleAppDemo`, templates):** `builder.Services.AddRamsha(r => ...)` + `app.UseRamsha()` (or `await app.UseRamshaAsync()`).
    - **Startup-module host:** `builder.AddRamshaApp<MyStartupModule>()` + `app.UseRamsha()`.
-3. **One `Ramsha.slnx` solution:** Root uses `.slnx` (do **not** add a `Ramsha.sln` alongside it — causes `MSB1011`).
+3. **One solution file:** Prefer `.slnx` (do **not** keep both `.sln` and `.slnx` in the same root directory — causes `MSB1011`).
 4. **Opt-in business modules:** `Account`, `Identity`, `Jwt`, `Organization`, `Permissions`, `SettingsManagement`, `Translations` are added explicitly via `RamshaBuilder` extensions (or `context.DependsOn<...>()`).
 5. **Explicit interface-based replacement:**
    - Replace module `DbContext`s via `options.ReplaceDbContext<I...DbContext>()` (never inherit from the module's concrete DbContext).
@@ -117,7 +117,7 @@ Async variants `PrepareAsync` and `BuildServicesAsync` are supported. Modules ar
 - **Always** call `modelBuilder.Configure*()` for every built-in module whose entities you map in a custom DbContext, and keep it **before** `base.OnModelCreating(modelBuilder)` when adding new model types so global filters apply consistently.
 - **Always** use `options.ReplaceDbContext<I...DbContext>()` when consolidating or overriding a module DbContext.
 - **Always** use `PrepareOptions<T>(...)` (not `services.Configure<T>(...)`) for options consumed during `BuildServices` (such as `RamshaTypeReplacementOptions`, `RamshaCachingOptions`, `LocalMessagingOptions`, `IMvcBuilder`).
-- **Always** register `IConfiguration` in standalone `ServiceCollection` unit tests before calling `services.AddRamsha(...)`.
+- **Always** register `IConfiguration` before calling `services.AddRamsha(...)` when using a standalone `ServiceCollection` outside `WebApplication.CreateBuilder()`.
 
 ## Reference Map
 
@@ -127,7 +127,7 @@ Read the relevant reference file before implementing or modifying code in that a
   -> [`references/framework-apis.md`](references/framework-apis.md)
 - **Built-in Business Modules** (Account + ApiAuth/JwtAuth/WebAuth, Identity, Jwt, Organization + Identity/Permissions/Settings, Permissions, SettingsManagement, Translations — builder methods, DbContext configuration, generic controllers, type replacements, routes & policies):
   -> [`references/business-modules.md`](references/business-modules.md)
-- **Testing & Gotchas** (multi-project test layout, `Ramsha.TestKit`, SQLite/UoW/LiteBus patterns, `tests/run-tests.{sh,ps1}`, `Ramsha.slnx`, real pitfalls & caveats):
-  -> [`references/testing-and-gotchas.md`](references/testing-and-gotchas.md)
+- **Common Pitfalls & Gotchas** (`PrepareOptions` vs `Configure`, DbContext replacement, HTTP UoW buffering, dynamic claims ordering, `RamshaRefreshToken`, `IConfiguration`, LiteBus static registry, `AsyncLocal` scoping):
+  -> [`references/gotchas.md`](references/gotchas.md)
 
-For deep design notes on specific features, also check `docs/` in the repo root (e.g. `docs/http-unit-of-work.md`, `docs/results.md`, `docs/specifications.md`, `docs/organization.md`, `docs/settings.md`, `docs/translations.md`, `docs/identity-dynamic-claims.md`, `docs/permissions-api.md`).
+For deep design notes on specific features, also check the Ramsha docs (`docs/http-unit-of-work.md`, `docs/results.md`, `docs/specifications.md`, `docs/organization.md`, `docs/settings.md`, `docs/translations.md`, `docs/identity-dynamic-claims.md`, `docs/permissions-api.md`).

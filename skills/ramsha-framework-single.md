@@ -1,6 +1,6 @@
 ---
 name: ramsha-framework
-description: Build, extend, configure, debug, and test .NET 10 applications and modules using the Ramsha Framework (modularity, AddRamsha/UseRamsha, RamshaEFDbContext, HTTP Unit of Work, Specifications, LocalMessaging, Results/Localization, Settings, Security/Dynamic Claims, and built-in Account/Identity/Jwt/Organization/Permissions/SettingsManagement/Translations modules). Use whenever working inside the Ramsha repository or any app built on Ramsha.
+description: Build, extend, configure, and debug .NET 10 applications and modules using the Ramsha Framework (modularity, AddRamsha/UseRamsha, RamshaEFDbContext, HTTP Unit of Work, Specifications, LocalMessaging, Results/Localization, Settings, Security/Dynamic Claims, and built-in Account/Identity/Jwt/Organization/Permissions/SettingsManagement/Translations modules). Use whenever creating or modifying an application built on Ramsha.
 ---
 
 # Ramsha Framework
@@ -13,7 +13,7 @@ Ramsha is a modular **.NET 10** application framework (76 `src/` projects: frame
 2. **Two bootstrap styles:**
    - **Standard ASP.NET Core host (most apps, `SimpleAppDemo`, templates):** `builder.Services.AddRamsha(r => ...)` + `app.UseRamsha()` (or `await app.UseRamshaAsync()`).
    - **Startup-module host:** `builder.AddRamshaApp<MyStartupModule>()` + `app.UseRamsha()`.
-3. **One `Ramsha.slnx` solution:** Root uses `.slnx` (do **not** add a `Ramsha.sln` alongside it — causes `MSB1011`).
+3. **One solution file:** Prefer `.slnx` (do **not** keep both `.sln` and `.slnx` in the same root directory — causes `MSB1011`).
 4. **Opt-in business modules:** `Account`, `Identity`, `Jwt`, `Organization`, `Permissions`, `SettingsManagement`, `Translations` are added explicitly via `RamshaBuilder` extensions (or `context.DependsOn<...>()`).
 5. **Explicit interface-based replacement:**
    - Replace module `DbContext`s via `options.ReplaceDbContext<I...DbContext>()` (never inherit from the module's concrete DbContext).
@@ -117,7 +117,7 @@ Async variants `PrepareAsync` and `BuildServicesAsync` are supported. Modules ar
 - **Always** call `modelBuilder.Configure*()` for every built-in module whose entities you map in a custom DbContext, and keep it **before** `base.OnModelCreating(modelBuilder)` when adding new model types so global filters apply consistently.
 - **Always** use `options.ReplaceDbContext<I...DbContext>()` when consolidating or overriding a module DbContext.
 - **Always** use `PrepareOptions<T>(...)` (not `services.Configure<T>(...)`) for options consumed during `BuildServices` (such as `RamshaTypeReplacementOptions`, `RamshaCachingOptions`, `LocalMessagingOptions`, `IMvcBuilder`).
-- **Always** register `IConfiguration` in standalone `ServiceCollection` unit tests before calling `services.AddRamsha(...)`.
+- **Always** register `IConfiguration` before calling `services.AddRamsha(...)` when using a standalone `ServiceCollection` outside `WebApplication.CreateBuilder()`.
 
 ## Contents
 
@@ -127,7 +127,7 @@ Async variants `PrepareAsync` and `BuildServicesAsync` are supported. Modules ar
 - [Key Architectural Rules](#key-architectural-rules)
 - [Framework APIs Reference](#ramsha-framework-apis-reference)
 - [Built-in Business Modules Reference](#ramsha-built-in-business-modules-reference)
-- [Testing Conventions & Gotchas](#ramsha-testing-conventions--gotchas)
+- [Common Gotchas & Pitfalls](#common-ramsha-gotchas--pitfalls)
 
 ---
 
@@ -290,7 +290,7 @@ services.AddRamshaDbContext<AppDbContext>(options =>
   context.PrepareOptions<LocalMessagingOptions>(o =>
       o.AddMessagesFromAssembly<OrdersModule>());
   ```
-- **Caveat:** LiteBus uses a static process-wide `MessageRegistryAccessor.Instance` — see **Testing Conventions & Gotchas** below.
+- **Caveat:** LiteBus uses a static process-wide `MessageRegistryAccessor.Instance` — see **Common Ramsha Gotchas & Pitfalls** below.
 
 ---
 
@@ -533,104 +533,21 @@ modelBuilder.ConfigureIdentity<AppUser, RamshaIdentityRole<int>, int>();
 
 ---
 
-## Ramsha Testing Conventions & Gotchas
+## Common Ramsha Gotchas & Pitfalls
 
-### 1. Test Solution Layout
+Practical rules to avoid subtle bugs when building applications with Ramsha.
 
-```text
-tests/
-├── Directory.Build.props          # Shared target/xUnit/Moq props (guarded to exclude Ramsha.TestKit)
-├── Ramsha.TestKit/                # Shared helpers (IsTestProject=false, namespace Ramsha.Tests)
-├── run-tests.ps1 / run-tests.sh   # Local runner scripts
-├── framework/                     # 11 projects (one per src/framework area)
-│   ├── Ramsha.Core.Tests/
-│   ├── Ramsha.Caching.Tests/
-│   ├── Ramsha.Common.Domain.Tests/
-│   ├── Ramsha.LocalMessaging.Tests/
-│   ├── Ramsha.Localization.Tests/
-│   ├── Ramsha.UnitOfWork.Tests/
-│   ├── Ramsha.EntityFrameworkCore.Tests/
-│   ├── Ramsha.Files.Tests/
-│   ├── Ramsha.Security.Tests/
-│   ├── Ramsha.Settings.Tests/
-│   └── Ramsha.AspNetCore.Tests/
-├── modules/                       # 7 projects (one per src/modules area)
-│   ├── Ramsha.Account.Tests/
-│   ├── Ramsha.Identity.Tests/
-│   ├── Ramsha.Jwt.Tests/
-│   ├── Ramsha.Organization.Tests/
-│   ├── Ramsha.Permissions.Tests/
-│   ├── Ramsha.SettingsManagement.Tests/
-│   └── Ramsha.Translations.Tests/
-└── integration/                   # 3 projects
-    ├── Ramsha.Architecture.Tests/
-    ├── Ramsha.CrossModule.Tests/
-    └── Ramsha.Samples.Tests/
-```
+1. **`PrepareOptions` vs `Configure` timing:** Options read inside `BuildServices` via `ExecutePreparedOptions<T>()` (e.g., `RamshaTypeReplacementOptions`, `RamshaCachingOptions`, `LocalMessagingOptions`, `IMvcBuilder`) **must** be modified via `PrepareOptions<T>(...)` (in `AddRamsha` or module `Prepare`), not `services.Configure<T>(...)`.
+2. **Module `DbContext` replacement:** Implement `I...DbContext`, call `modelBuilder.Configure*()` before `base.OnModelCreating`, and register via `options.ReplaceDbContext<I...DbContext>()` — do **not** inherit from the module's concrete DbContext.
+3. **HTTP UoW ownership & write buffering:** `POST`/`PUT`/`PATCH`/`DELETE` automatically run inside a transactional UoW and buffer responses in memory (default 8 MiB limit) until commit succeeds. Do **not** call `Current.CompleteAsync()` or `DisableBuffering` inside these handlers, and do **not** perform business writes in `GET` endpoints.
+4. **Custom `IClaimsTransformation` ordering:** If you register your own `IClaimsTransformation` **after** Ramsha modules, call `services.AddRamshaDynamicClaimsAuthentication()` again before building the service provider so Ramsha's dynamic claims wrapper isn't bypassed.
+5. **Dynamic claims vs Organization roles:** `Organization` RC/RCB memberships are **not** global Identity roles and are never promoted into role claims. Soft-deleted users never retain global roles even if soft-delete global query filters are disabled.
+6. **`RamshaRefreshToken` encapsulation:** Its properties (`UserId`, `Token`, `ExpiresOn`, `CreatedOn`, `RevokedOn`) have `internal set` — always create and revoke tokens through `RefreshTokenManager.CreateAsync` / `RevokeAsync`.
+7. **`OldAccessToken` is ignored on JWT refresh:** `Account.Auth.JwtAuth` always reloads fresh claims from the refresh token owner; never design auth flows expecting claims from an expired access token to be carried over.
+8. **`RamshaApiController` has no `ServiceProvider` property:** `RamshaControllerBase` resolves `Mediator`, `UnitOfWorkManager`, and `GlobalQueryFilterManager` from `HttpContext.RequestServices`.
+9. **Missing `IConfiguration` in standalone `ServiceCollection`:** Calling `services.AddRamsha(...)` outside `WebApplication.CreateBuilder()` requires `IConfiguration` to be registered first (otherwise `RegisterContext` creation throws).
+10. **LiteBus static handler registry:** `Ramsha.LocalMessaging` wraps LiteBus, which keeps a static process-wide `MessageRegistryAccessor.Instance`. If you spin up multiple DI containers/hosts for the same message assembly inside one process (for example in integration tests), handlers registered by the first container won't be re-registered into the second by LiteBus — share one host/fixture per assembly.
+11. **Mutating `AsyncLocal` state objects:** In custom ambient scopes, never mutate an object stored in `AsyncLocal<T>` in place — `ExecutionContext` copies the reference into child `Task.Run` calls. Replace the slot with a new instance and restore the previous value on dispose.
+12. **Do not keep both `.sln` and `.slnx`:** Having both solution files in the same root directory causes `dotnet` CLI ambiguity (`MSB1011`).
 
-Rules:
-- **Never** reference one test project from another (VSTest re-executes the referenced project's tests). Put shared helpers in `Ramsha.TestKit`.
-- Keep `Ramsha.slnx` updated when adding a test project (`tests/framework/`, `tests/modules/`, `tests/integration/`).
-- Run full suite with:
-  ```bash
-  dotnet test Ramsha.slnx --configuration Release
-  # or: ./tests/run-tests.sh
-  ```
-
----
-
-### 2. Proven Test Patterns
-
-#### A. Real SQLite persistence test (EF Core + Ramsha UoW)
-```csharp
-await using var connection = new SqliteConnection("Data Source=:memory:");
-await connection.OpenAsync();
-
-var builder = WebApplication.CreateBuilder();
-builder.Configuration[$"ConnectionStrings:{JwtDbContextConstants.ConnectionStringName}"] = "Data Source=:memory:";
-builder.Services.AddRamsha(r => r.AddModule<JwtPersistenceModule>());
-builder.Services.AddScoped(_ => new DbContextOptionsBuilder<JwtDbContext>().UseSqlite(connection).Options);
-await using var app = builder.Build();
-
-using (var initScope = app.Services.CreateScope())
-    await initScope.ServiceProvider.GetRequiredService<JwtDbContext>().Database.EnsureCreatedAsync();
-
-// Use separate CreateScope() instances for write and read verification so assertions
-// prove database persistence instead of hitting EF's change tracker.
-```
-
-#### B. Standalone `ServiceCollection` test calling `AddRamsha`
-Always register `IConfiguration` first:
-```csharp
-var services = new ServiceCollection();
-services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-services.AddRamsha(r => r.AddModule<MyModule>());
-```
-
-#### C. LocalMessaging (LiteBus) test
-Share one `ServiceProvider` across the test class using `IClassFixture<MessagingFixture>` (see gotcha #2 below).
-
-#### D. Controller unit tests (`RamshaApiController` vs MVC `Controller`)
-- `RamshaApiController` / `RamshaControllerBase` reads `Mediator`, `UnitOfWorkManager`, and `GlobalQueryFilterManager` from **`HttpContext.RequestServices`** — it has **no** `ServiceProvider` property.
-- MVC `Controller.View(...)` (e.g. `Account.Auth.WebAuth`) requires `TempData = new TempDataDictionary(httpContext, Mock.Of<ITempDataProvider>())` and `Url = urlHelperMock` when not running through `WebApplicationFactory`.
-- `RamshaActionResult` inherits `ObjectResult`; on error, `Value` is `RamshaActionResultError` (with `.Code`, `.Message`, `.Errors`). Assert exact `StatusCodes.Status*` and `RamshaResultStatus.*`.
-
-#### E. Clean async isolation tests
-Never use `await Task.Delay(...)` to coordinate tasks — use paired `TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)` signals for deterministic execution.
-
----
-
-### 3. Common Ramsha Gotchas
-
-1. **Missing `IConfiguration` in unit tests:** `services.AddRamsha(...)` calls `GetConfiguration()` during `RegisterContext` creation and throws if `IConfiguration` is not registered. Either use `WebApplication.CreateBuilder()` or add `services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build())`.
-2. **LiteBus static `MessageRegistryAccessor.Instance`:** Building two separate `ServiceProvider`s for the same message assembly inside one process causes LiteBus to skip re-registering handlers in the second DI container (`The required service of type '...Handler' is not registered`). In tests, share one `ServiceProvider` via `IClassFixture`.
-3. **Mutating `AsyncLocal` state objects:** When writing custom ambient scopes, never mutate an object stored in `AsyncLocal<T>` in place — `ExecutionContext` copies the reference into child `Task.Run` calls. Replace the slot with a new instance and restore `previous` on dispose (fixed in `GlobalQueryFilterManager<TFilter>`).
-4. **Module DbContext replacement:** Implement `I...DbContext`, call `modelBuilder.Configure*()`, and use `options.ReplaceDbContext<I...DbContext>()` — do **not** inherit from the module's concrete DbContext.
-5. **Options timing (`PrepareOptions` vs `Configure`):** Options read inside `BuildServices` via `ExecutePreparedOptions<T>()` (e.g., `RamshaTypeReplacementOptions`, `RamshaCachingOptions`, `LocalMessagingOptions`, `IMvcBuilder`) **must** be modified via `PrepareOptions<T>(...)`, not `services.Configure<T>(...)`.
-6. **Dual solution files:** Do not keep `Ramsha.sln` and `Ramsha.slnx` together in the repo root (breaks `dotnet` CLI with `MSB1011`).
-7. **`RamshaRefreshToken` encapsulation:** Its properties have `internal set` — always create/revoke through `RefreshTokenManager.CreateAsync` / `RevokeAsync`.
-8. **Soft-delete & dynamic claims:** `EntityFrameworkCoreModule` enables the `ISoftDelete` global filter by default, and Identity's dynamic claims contributor treats soft-deleted users as having zero roles even when that filter is disabled.
-9. **HTTP UoW write buffering:** `POST`/`PUT`/`PATCH`/`DELETE` buffer responses in memory (default 8 MiB limit) until commit succeeds. Do not call `DisableBuffering` or `Current.CompleteAsync()` inside these handlers.
-10. **Custom `IClaimsTransformation` ordering:** If registered **after** Ramsha modules, call `services.AddRamshaDynamicClaimsAuthentication()` again before building the provider so Ramsha's dynamic claims wrapper isn't bypassed.
-
-For deep design notes on specific features, also check `docs/` in the repo root (e.g. `docs/http-unit-of-work.md`, `docs/results.md`, `docs/specifications.md`, `docs/organization.md`, `docs/settings.md`, `docs/translations.md`, `docs/identity-dynamic-claims.md`, `docs/permissions-api.md`).
+For deep design notes on specific features, also check the Ramsha docs (`docs/http-unit-of-work.md`, `docs/results.md`, `docs/specifications.md`, `docs/organization.md`, `docs/settings.md`, `docs/translations.md`, `docs/identity-dynamic-claims.md`, `docs/permissions-api.md`).

@@ -157,7 +157,7 @@ services.AddRamshaDbContext<AppDbContext>(options =>
   context.PrepareOptions<LocalMessagingOptions>(o =>
       o.AddMessagesFromAssembly<OrdersModule>());
   ```
-- **Caveat:** LiteBus uses a static process-wide `MessageRegistryAccessor.Instance` — see `references/testing-and-gotchas.md`.
+- **Caveat:** LiteBus uses a static process-wide `MessageRegistryAccessor.Instance` — see `references/gotchas.md`.
 
 ---
 
