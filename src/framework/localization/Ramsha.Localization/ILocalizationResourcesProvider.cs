@@ -1,8 +1,12 @@
+namespace Ramsha.Localization;
 
-namespace Ramsha.Localization
+/// <summary>
+/// Provides access to all registered localization resource definitions.
+/// </summary>
+public interface IResourcesDefinitionsProvider
 {
-    public interface IResourcesDefinitionsProvider
-    {
-        Task<IReadOnlyList<ResourceDefinition>> GetAllResourcesAsync();
-    }
+    /// <summary>
+    /// Returns all known localization resource definitions.
+    /// </summary>
+    Task<IReadOnlyList<ResourceDefinition>> GetAllResourcesAsync();
 }

@@ -2,8 +2,17 @@ using Microsoft.Extensions.Logging;
 
 namespace Ramsha.Localization;
 
+/// <summary>
+/// Validates localization resource definitions for circular inheritance dependencies.
+/// </summary>
 public static class ResourceValidator
 {
+    /// <summary>
+    /// Validates all resources registered in <paramref name="options"/> and logs any circular dependencies.
+    /// </summary>
+    /// <param name="options">Localization options containing resource definitions.</param>
+    /// <param name="logger">Optional logger for reporting validation errors.</param>
+    /// <returns><see langword="true"/> if all resources are valid; otherwise, <see langword="false"/>.</returns>
     public static bool ValidateResources(RamshaLocalizationOptions options, ILogger logger = null)
     {
         if (options?.Resources == null)
@@ -19,8 +28,10 @@ public static class ResourceValidator
         {
             if (HasCircularDependencies(resource.Name, allResources, out var cyclePath))
             {
-                logger?.LogError("Circular dependency detected for resource '{ResourceName}': {Cycle}",
-                    resource.Name, cyclePath);
+                logger?.LogError(
+                    "Circular dependency detected for resource '{ResourceName}': {Cycle}",
+                    resource.Name,
+                    cyclePath);
                 hasErrors = true;
             }
         }
@@ -28,15 +39,24 @@ public static class ResourceValidator
         return !hasErrors;
     }
 
+    /// <summary>
+    /// Checks whether the specified resource participates in a circular <c>Extends</c> dependency chain.
+    /// </summary>
+    /// <param name="resourceName">The logical name of the resource to inspect.</param>
+    /// <param name="allResources">All available resource definitions.</param>
+    /// <param name="cyclePath">Receives the formatted cycle path when a cycle is detected.</param>
+    /// <returns><see langword="true"/> if a cycle is detected; otherwise, <see langword="false"/>.</returns>
     public static bool HasCircularDependencies(
-      string resourceName,
-      IDictionary<string, ResourceDefinition> allResources,
-      out string cyclePath)
+        string resourceName,
+        IDictionary<string, ResourceDefinition> allResources,
+        out string cyclePath)
     {
         cyclePath = string.Empty;
 
-        if (!allResources.TryGetValue(resourceName, out var resource))
+        if (!allResources.TryGetValue(resourceName, out var _))
+        {
             return false;
+        }
 
         var visited = new HashSet<string>();
         var path = new List<string>();
@@ -53,7 +73,9 @@ public static class ResourceValidator
         cyclePath = string.Empty;
 
         if (!allResources.TryGetValue(currentResourceName, out var currentResource))
+        {
             return false;
+        }
 
         if (currentPath.Contains(currentResourceName))
         {
@@ -64,7 +86,9 @@ public static class ResourceValidator
         }
 
         if (visited.Contains(currentResourceName))
+        {
             return false;
+        }
 
         currentPath.Add(currentResourceName);
 
@@ -84,6 +108,4 @@ public static class ResourceValidator
 
         return false;
     }
-
-
 }

@@ -1,6 +1,8 @@
-﻿namespace Ramsha.Localization.Abstractions;
+namespace Ramsha.Localization.Abstractions;
 
-public class LocalizationAbstractionsModule:RamshaModule
+/// <summary>
+/// Ramsha module providing localization abstractions without concrete store registrations.
+/// </summary>
+public class LocalizationAbstractionsModule : RamshaModule
 {
-
 }

@@ -1,16 +1,36 @@
-
-using Microsoft.Extensions.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using Microsoft.Extensions.Options;
 
 namespace Ramsha.Files;
 
-public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<LocalFileStorage>? logger = null) : IFileStorage
+/// <summary>
+/// <see cref="IFileStorage"/> implementation that persists files on the local filesystem
+/// with path-traversal and reparse-point checks and atomic same-directory staging.
+/// </summary>
+/// <param name="options">Configured file storage options.</param>
+/// <param name="logger">Optional logger for upload cleanup and deletion errors.</param>
+public class LocalFileStorage(
+    IOptions<RamshaFilesOptions> options,
+    ILogger<LocalFileStorage>? logger = null) : IFileStorage
 {
-    public LocalFileStorage(IOptions<RamshaFilesOptions> options) : this(options, null) { }
     private readonly ILogger<LocalFileStorage> _logger = logger ?? NullLogger<LocalFileStorage>.Instance;
     private readonly RamshaFilesOptions _options = options.Value;
-    public async Task<RamshaResult<FileStoreResponse>> SaveAsync(Stream stream, FileStoreInfo storeInfo, CancellationToken cancellationToken = default)
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="LocalFileStorage"/> without a logger.
+    /// </summary>
+    /// <param name="options">Configured file storage options.</param>
+    public LocalFileStorage(IOptions<RamshaFilesOptions> options)
+        : this(options, null)
+    {
+    }
+
+    /// <inheritdoc />
+    public async Task<RamshaResult<FileStoreResponse>> SaveAsync(
+        Stream stream,
+        FileStoreInfo storeInfo,
+        CancellationToken cancellationToken = default)
     {
         var relativePath = string.IsNullOrWhiteSpace(storeInfo.Directory)
             ? Path.GetFileName(storeInfo.FileName)
@@ -21,44 +41,73 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<Loca
         Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
 
         if (!storeInfo.Overwrite && File.Exists(fullPath))
+        {
             return RamshaResults.Invalid("File already exists");
+        }
 
         // Stage next to the destination so publication uses a same-filesystem
         // rename. Never truncate the old file until the new content is complete.
-        var temporary = Path.Combine(Path.GetDirectoryName(fullPath)!, $".ramsha-upload-{Guid.NewGuid():N}.tmp");
+        var temporary = Path.Combine(
+            Path.GetDirectoryName(fullPath)!,
+            $".ramsha-upload-{Guid.NewGuid():N}.tmp");
+
         try
         {
-            await using (var fileStream = new FileStream(temporary, FileMode.CreateNew,
-                FileAccess.Write, FileShare.None, _options.BufferSize, FileOptions.Asynchronous))
+            await using (var fileStream = new FileStream(
+                temporary,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                _options.BufferSize,
+                FileOptions.Asynchronous))
             {
                 await stream.CopyToAsync(fileStream, cancellationToken);
                 await fileStream.FlushAsync(cancellationToken);
             }
+
             cancellationToken.ThrowIfCancellationRequested();
+
             // Revalidate the target tree after a potentially long upload. The root
             // still must not be writable by untrusted local processes (TOCTOU).
             BuildFullPath(relativePath, storeInfo.IsPublic);
-            try { File.Move(temporary, fullPath, storeInfo.Overwrite); }
+
+            try
+            {
+                File.Move(temporary, fullPath, storeInfo.Overwrite);
+            }
             catch (IOException) when (!storeInfo.Overwrite && File.Exists(fullPath))
-            { return RamshaResults.Invalid("File already exists"); }
+            {
+                return RamshaResults.Invalid("File already exists");
+            }
+
             return new FileStoreResponse(new RamshaFileInfo(relativePath, storeInfo.IsPublic), null);
         }
         finally
         {
-            try { File.Delete(temporary); }
+            try
+            {
+                File.Delete(temporary);
+            }
             catch (Exception cleanupError)
-            { _logger.LogWarning(cleanupError, "Failed to clean up a staged file upload"); }
+            {
+                _logger.LogWarning(cleanupError, "Failed to clean up a staged file upload");
+            }
         }
     }
 
-    public Task<IRamshaResult> DeleteAsync(RamshaFileInfo fileInfo, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public Task<IRamshaResult> DeleteAsync(
+        RamshaFileInfo fileInfo,
+        CancellationToken cancellationToken = default)
     {
         try
         {
             var fullPath = BuildFullPath(fileInfo.RelativePath, fileInfo.IsPublic);
 
             if (!File.Exists(fullPath))
+            {
                 return Task.FromResult<IRamshaResult>(RamshaResults.NotFound());
+            }
 
             File.Delete(fullPath);
 
@@ -71,18 +120,26 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<Loca
         }
     }
 
-    public Task<bool> ExistsAsync(RamshaFileInfo fileInfo, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public Task<bool> ExistsAsync(
+        RamshaFileInfo fileInfo,
+        CancellationToken cancellationToken = default)
     {
         var fullPath = BuildFullPath(fileInfo.RelativePath, fileInfo.IsPublic);
         return Task.FromResult(File.Exists(fullPath));
     }
 
-    public Task<Stream?> ReadAsync(RamshaFileInfo fileInfo, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public Task<Stream?> ReadAsync(
+        RamshaFileInfo fileInfo,
+        CancellationToken cancellationToken = default)
     {
         var fullPath = BuildFullPath(fileInfo.RelativePath, fileInfo.IsPublic);
 
         if (!File.Exists(fullPath))
+        {
             return Task.FromResult<Stream?>(null);
+        }
 
         Stream stream = new FileStream(
             fullPath,
@@ -98,11 +155,13 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<Loca
     private string BuildFullPath(string relativePath, bool isPublic)
     {
         var root = Path.GetFullPath(isPublic
-       ? _options.PublicRootFilesPath
-       : _options.RootFilesPath);
+            ? _options.PublicRootFilesPath
+            : _options.RootFilesPath);
 
         if (Path.IsPathRooted(relativePath))
+        {
             throw new InvalidOperationException("Invalid file path");
+        }
 
         var full = Path.GetFullPath(Path.Combine(root, relativePath));
         var comparison = OperatingSystem.IsWindows()
@@ -114,7 +173,9 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<Loca
 
         // A shared string prefix is not a directory boundary (Files vs FilesBackup).
         if (!full.StartsWith(rootPrefix, comparison))
+        {
             throw new InvalidOperationException("Invalid file path");
+        }
 
         // Do not follow existing symlinks/junctions inside the storage tree.
         // The tree must still be writable only by trusted processes to avoid
@@ -135,11 +196,15 @@ public class LocalFileStorage(IOptions<RamshaFilesOptions> options, ILogger<Loca
         try
         {
             if ((File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
+            {
                 throw new InvalidOperationException("Symbolic links are not allowed in file storage");
+            }
         }
-        catch (FileNotFoundException) { }
-        catch (DirectoryNotFoundException) { }
+        catch (FileNotFoundException)
+        {
+        }
+        catch (DirectoryNotFoundException)
+        {
+        }
     }
-
-
 }

@@ -1,4 +1,3 @@
-
 using LiteBus.Commands;
 using LiteBus.Commands.Abstractions;
 using LiteBus.Messaging.Abstractions;
@@ -8,23 +7,29 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Ramsha.LocalMessaging;
 
+/// <summary>
+/// LiteBus command module that registers newly discovered non-generic handlers
+/// with Ramsha property injection support.
+/// </summary>
 public sealed class RamshaCommandModule : IModule
 {
     private readonly Action<CommandModuleBuilder> _builder;
 
-
+    /// <summary>
+    /// Initializes a new instance of <see cref="RamshaCommandModule"/>.
+    /// </summary>
+    /// <param name="builder">Callback used to register command handlers.</param>
     public RamshaCommandModule(Action<CommandModuleBuilder> builder)
     {
         _builder = builder ?? throw new ArgumentNullException(nameof(builder));
     }
 
-
+    /// <inheritdoc />
     public void Build(IModuleConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(configuration);
 
         var messageRegistry = MessageRegistryAccessor.Instance;
-
         var startIndex = messageRegistry.Handlers.Count;
 
         var moduleBuilder = new CommandModuleBuilder(messageRegistry);
@@ -41,7 +46,10 @@ public sealed class RamshaCommandModule : IModule
             typeof(CommandMediator)));
     }
 
-    private static void RegisterNewHandlers(IModuleConfiguration configuration, IMessageRegistry messageRegistry, int startIndex)
+    private static void RegisterNewHandlers(
+        IModuleConfiguration configuration,
+        IMessageRegistry messageRegistry,
+        int startIndex)
     {
         var newHandlers = messageRegistry.Handlers.Skip(startIndex);
 
@@ -54,16 +62,14 @@ public sealed class RamshaCommandModule : IModule
                 if (handlerType.IsGenericType)
                 {
                     configuration.DependencyRegistry.Register(new DependencyDescriptor(
-                       handlerType,
-                     handlerType
-                       ));
+                        handlerType,
+                        handlerType));
                 }
                 else
                 {
                     configuration.DependencyRegistry.Register(new DependencyDescriptor(
-                   handlerType,
-                   sp => sp.CreateInstanceWithPropInjection(handlerType)
-                   ));
+                        handlerType,
+                        sp => sp.CreateInstanceWithPropInjection(handlerType)));
                 }
             }
         }

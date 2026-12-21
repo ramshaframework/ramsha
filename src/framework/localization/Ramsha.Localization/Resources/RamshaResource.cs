@@ -4,7 +4,7 @@ namespace Ramsha.Localization;
 
 /// <summary>
 /// Built-in framework messages. Application resources can inherit these defaults
-/// through ResourceDefinition.Extend&lt;RamshaResource&gt;().
+/// through <see cref="ResourceDefinition.Extend{TResource}"/> with <see cref="RamshaResource"/>.
 /// </summary>
 [ResourceName("Ramsha")]
 public class RamshaResource;
