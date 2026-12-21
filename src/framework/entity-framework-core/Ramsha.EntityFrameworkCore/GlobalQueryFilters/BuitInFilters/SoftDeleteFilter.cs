@@ -1,15 +1,16 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Linq.Expressions;
-using System.Threading.Tasks;
 using Ramsha.Common.Domain;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// Built-in EF Core global query filter excluding soft-deleted (<see cref="ISoftDelete"/>) entities.
+/// </summary>
+/// <typeparam name="TDbContext">The DbContext type.</typeparam>
 public class SoftDeleteFilterProvider<TDbContext> : EFGlobalQueryFilterProvider<TDbContext, ISoftDelete>
-where TDbContext : RamshaEFDbContext<TDbContext>
+    where TDbContext : RamshaEFDbContext<TDbContext>
 {
+    /// <inheritdoc />
     protected override Expression<Func<ISoftDelete, bool>> CreateFilterExpression(TDbContext dbContext)
     {
         return softDelete => !softDelete.DeletionDate.HasValue;

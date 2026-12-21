@@ -1,36 +1,50 @@
 using Ramsha.Common.Domain;
 
-namespace Ramsha.EntityFrameworkCore
+namespace Ramsha.EntityFrameworkCore;
+
+/// <summary>
+/// Specification evaluator applying string-based EF Core <c>Include</c> navigation paths.
+/// </summary>
+public sealed class IncludeStringEvaluator : IEvaluator
 {
-    public sealed class IncludeStringEvaluator : IEvaluator
+    private IncludeStringEvaluator()
     {
-        private IncludeStringEvaluator() { }
-        public static IncludeStringEvaluator Instance { get; } = new();
+    }
 
-        public bool IsCriteriaEvaluator => false;
+    /// <summary>Singleton instance of <see cref="IncludeStringEvaluator"/>.</summary>
+    public static IncludeStringEvaluator Instance { get; } = new();
 
-        public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    /// <inheritdoc />
+    public bool IsCriteriaEvaluator => false;
+
+    /// <inheritdoc />
+    public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    {
+        if (specification is Specification<T> spec)
         {
-            if (specification is Specification<T> spec)
+            if (spec.OneOrManyIncludeStrings.IsEmpty)
             {
-                if (spec.OneOrManyIncludeStrings.IsEmpty) return query;
-                if (spec.OneOrManyIncludeStrings.SingleOrDefault is { } includeStr)
-                {
-                    return query.Include(includeStr);
-                }
-
-                foreach (var includeString in spec.OneOrManyIncludeStrings.List)
-                {
-                    query = query.Include(includeString);
-                }
                 return query;
             }
 
-            foreach (var includeString in specification.IncludeStrings)
+            if (spec.OneOrManyIncludeStrings.SingleOrDefault is { } includeStr)
+            {
+                return query.Include(includeStr);
+            }
+
+            foreach (var includeString in spec.OneOrManyIncludeStrings.List)
             {
                 query = query.Include(includeString);
             }
+
             return query;
         }
+
+        foreach (var includeString in specification.IncludeStrings)
+        {
+            query = query.Include(includeString);
+        }
+
+        return query;
     }
 }

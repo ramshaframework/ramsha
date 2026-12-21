@@ -7,14 +7,20 @@ using Ramsha.Localization;
 
 namespace Ramsha.AspNetCore;
 
+/// <summary>
+/// Default <see cref="IRamshaRequestLocalizationOptionsProvider"/> reading live supported languages
+/// and defaults from <see cref="ILocalizationLanguagesProvider"/> on every request.
+/// </summary>
 public class RamshaRequestLocalizationOptionsProvider(IServiceScopeFactory scopeFactory)
     : IRamshaRequestLocalizationOptionsProvider
 {
     private Action<RequestLocalizationOptions>? _optionsAction;
 
+    /// <inheritdoc />
     public virtual void InitializeOptions(Action<RequestLocalizationOptions>? optionsAction = null)
         => _optionsAction = optionsAction;
 
+    /// <inheritdoc />
     public virtual async Task<RequestLocalizationOptions> GetOptionsAsync()
     {
         // Read current provider state, rather than retaining the first request's
@@ -30,6 +36,7 @@ public class RamshaRequestLocalizationOptionsProvider(IServiceScopeFactory scope
             cultures = configuration.SupportedLanguages.Select(l => CultureInfo.GetCultureInfo(l.Culture))
                 .Append(CultureInfo.GetCultureInfo(configuration.DefaultLanguage.Culture)).DistinctBy(c => c.Name).ToArray();
         }
+
         var preferred = defaultLanguage?.Culture ?? configuration.DefaultLanguage.Culture;
         var defaultCulture = cultures.FirstOrDefault(c => string.Equals(c.Name, preferred, StringComparison.OrdinalIgnoreCase)) ?? cultures[0];
         var options = new RequestLocalizationOptions
@@ -40,7 +47,10 @@ public class RamshaRequestLocalizationOptionsProvider(IServiceScopeFactory scope
         };
         foreach (var configure in scope.ServiceProvider.GetRequiredService<IOptions<RamshaRequestLocalizationOptions>>()
             .Value.RequestLocalizationOptionConfigurators)
+        {
             await configure(scope.ServiceProvider, options);
+        }
+
         _optionsAction?.Invoke(options);
         return options;
     }

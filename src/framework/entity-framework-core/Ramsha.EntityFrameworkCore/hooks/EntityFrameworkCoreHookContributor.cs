@@ -3,8 +3,13 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// Initialization hook that applies pending EF Core migrations for all registered
+/// <see cref="IRamshaEFDbContext"/> instances during startup.
+/// </summary>
 public class EntityFrameworkCoreInitHookContributor : IInitHookContributor
 {
+    /// <inheritdoc />
     public async Task OnInitialize(InitContext context)
     {
         var provider = context.ServiceProvider;

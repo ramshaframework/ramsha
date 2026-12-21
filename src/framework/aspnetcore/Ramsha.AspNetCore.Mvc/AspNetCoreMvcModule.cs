@@ -1,4 +1,3 @@
-﻿
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Routing;
@@ -8,16 +7,20 @@ using Scalar.AspNetCore;
 
 namespace Ramsha.AspNetCore.Mvc;
 
+/// <summary>
+/// Ramsha module configuring ASP.NET Core MVC, OpenAPI/Scalar endpoints,
+/// and client configuration/localization HTTP endpoints.
+/// </summary>
 public class AspNetCoreMvcModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
     {
         base.Register(context);
-
         context.DependsOn<AspNetCoreModule>();
-
     }
 
+    /// <inheritdoc />
     public override void Prepare(PrepareContext context)
     {
         base.Prepare(context);
@@ -30,7 +33,7 @@ public class AspNetCoreMvcModule : RamshaModule
         });
     }
 
-
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);
@@ -50,33 +53,30 @@ public class AspNetCoreMvcModule : RamshaModule
         context.Services.AddOpenApi();
 
         context.Services.AddSingleton<IOptionsSnapshot<ScalarOptions>>(sp =>
-       {
-           ScalarOptions options = new();
-           return new StaticOptions<ScalarOptions>(options);
-       });
+        {
+            ScalarOptions options = new();
+            return new StaticOptions<ScalarOptions>(options);
+        });
 
         context.Services.Configure<RamshaEndpointRouterOptions>(options =>
-         {
-             options.EndpointConfigureActions.Add(endpointContext =>
-             {
-                 endpointContext.Endpoints.MapControllerRoute("defaultWithArea", "{area}/{controller=Home}/{action=Index}/{id?}");
-                 endpointContext.Endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
-                 endpointContext.Endpoints.MapRazorPages().WithStaticAssets();
-                 endpointContext.Endpoints.MapOpenApi("/openapi/{documentName}.json");
-                 endpointContext.Endpoints.MapScalarApiReference(options =>
-                 {
-                     options.Title = "Weather Forecast API Sample";
-                     options.Theme = ScalarTheme.Default;
-                     options.Favicon = "/favicon.svg";
-                     options.Layout = ScalarLayout.Modern;
-                     options.DarkMode = true;
-                     options.CustomCss = "* { font-family: 'Monaco'; }";
-                     options.OpenApiRoutePattern = "/openapi/{documentName}.json";
-                 });
-             });
-         });
-
-
+        {
+            options.EndpointConfigureActions.Add(endpointContext =>
+            {
+                endpointContext.Endpoints.MapControllerRoute("defaultWithArea", "{area}/{controller=Home}/{action=Index}/{id?}");
+                endpointContext.Endpoints.MapControllerRoute("default", "{controller=Home}/{action=Index}/{id?}").WithStaticAssets();
+                endpointContext.Endpoints.MapRazorPages().WithStaticAssets();
+                endpointContext.Endpoints.MapOpenApi("/openapi/{documentName}.json");
+                endpointContext.Endpoints.MapScalarApiReference(options =>
+                {
+                    options.Title = "Weather Forecast API Sample";
+                    options.Theme = ScalarTheme.Default;
+                    options.Favicon = "/favicon.svg";
+                    options.Layout = ScalarLayout.Modern;
+                    options.DarkMode = true;
+                    options.CustomCss = "* { font-family: 'Monaco'; }";
+                    options.OpenApiRoutePattern = "/openapi/{documentName}.json";
+                });
+            });
+        });
     }
-
 }

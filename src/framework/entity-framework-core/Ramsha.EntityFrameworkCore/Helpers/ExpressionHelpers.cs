@@ -1,15 +1,27 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Linq.Expressions;
-using System.Threading.Tasks;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// Helpers for composing and rebinding LINQ expression trees used by global query filters.
+/// </summary>
 public static class ExpressionHelpers
 {
-    public enum CombineOperator { And, Or }
+    /// <summary>
+    /// Logical operator used when combining two predicate expressions.
+    /// </summary>
+    public enum CombineOperator
+    {
+        /// <summary>Logical short-circuit AND (<c>&amp;&amp;</c>).</summary>
+        And,
 
+        /// <summary>Logical short-circuit OR (<c>||</c>).</summary>
+        Or
+    }
+
+    /// <summary>
+    /// Combines two predicate expressions targeting <typeparamref name="T"/> into a single lambda.
+    /// </summary>
     public static Expression<Func<T, bool>> CombineExpressions<T>(
         Expression<Func<T, bool>> left,
         Expression<Func<T, bool>> right,
@@ -30,7 +42,9 @@ public static class ExpressionHelpers
         return Expression.Lambda<Func<T, bool>>(body, param);
     }
 
-
+    /// <summary>
+    /// Rewrites an interface-typed lambda expression to take <paramref name="entityType"/> as its parameter.
+    /// </summary>
     public static LambdaExpression ConvertToEntityType(LambdaExpression interfaceLambda, Type entityType)
     {
         var parameter = Expression.Parameter(entityType, "e");
@@ -39,6 +53,9 @@ public static class ExpressionHelpers
         return Expression.Lambda(body!, parameter);
     }
 
+    /// <summary>
+    /// Replaces occurrences of parameter <paramref name="from"/> with <paramref name="to"/> inside <paramref name="body"/>.
+    /// </summary>
     public static Expression ReplaceParameter(Expression body, ParameterExpression from, ParameterExpression to)
     {
         return new ParameterReplaceVisitor(from, to).Visit(body)!;
@@ -59,4 +76,3 @@ public static class ExpressionHelpers
             => node == _from ? _to : base.VisitParameter(node);
     }
 }
-

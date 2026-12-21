@@ -1,34 +1,25 @@
-﻿using Microsoft.AspNetCore.Builder;
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Http.Features;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
-using Ramsha.AspNetCore.Security.Claims;
 using Ramsha.Common.Domain;
-using Ramsha.Security.Claims;
-
 
 namespace Ramsha.AspNetCore;
 
+/// <summary>
+/// Core Ramsha module for ASP.NET Core hosting, pipeline composition, exception handling,
+/// dynamic claims, localization, cookies, and request-scoped units of work.
+/// </summary>
 public class AspNetCoreModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
     {
         base.Register(context);
-        context
-        .DependsOn<CommonDomainModule>();
+        context.DependsOn<CommonDomainModule>();
     }
 
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);
         context.Services.AddRamshaAspNetCoreService();
     }
 }
-
-
-
-
-
-

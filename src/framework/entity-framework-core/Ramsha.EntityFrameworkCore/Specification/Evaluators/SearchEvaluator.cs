@@ -1,57 +1,68 @@
 using System.Runtime.InteropServices;
 using Ramsha.Common.Domain;
 
-namespace Ramsha.EntityFrameworkCore
+namespace Ramsha.EntityFrameworkCore;
+
+/// <summary>
+/// Specification evaluator translating grouped <see cref="SearchExpressionInfo{T}"/> criteria
+/// into parameterized EF Core <c>LIKE</c> predicates.
+/// </summary>
+public class SearchEvaluator : IEvaluator
 {
-    public class SearchEvaluator : IEvaluator
+    private SearchEvaluator()
     {
-        private SearchEvaluator() { }
-        public static SearchEvaluator Instance { get; } = new SearchEvaluator();
+    }
 
-        public bool IsCriteriaEvaluator { get; } = true;
+    /// <summary>Singleton instance of <see cref="SearchEvaluator"/>.</summary>
+    public static SearchEvaluator Instance { get; } = new();
 
-        public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    /// <inheritdoc />
+    public bool IsCriteriaEvaluator { get; } = true;
+
+    /// <inheritdoc />
+    public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    {
+        if (specification is Specification<T> spec)
         {
-            if (specification is Specification<T> spec)
+            if (spec.OneOrManySearchExpressions.IsEmpty)
             {
-                if (spec.OneOrManySearchExpressions.IsEmpty) return query;
-
-                if (spec.OneOrManySearchExpressions.SingleOrDefault is { } searchExpression)
-                {
-                    return query.ApplySingleLike(searchExpression);
-                }
-
-                // The search expressions are already sorted by SearchGroup.
-                var span = CollectionsMarshal.AsSpan(spec.OneOrManySearchExpressions.List);
-                return ApplyLike(query, span);
+                return query;
             }
 
-
-            // We'll never reach this point for our specifications.
-            // This is just to cover the case where users have custom ISpecification<T> implementation but use our evaluator.
-            // We'll fall back to LINQ for this case.
-
-            foreach (var searchGroup in specification.SearchCriteria.GroupBy(x => x.SearchGroup))
+            if (spec.OneOrManySearchExpressions.SingleOrDefault is { } searchExpression)
             {
-                query = query.ApplyLikesAsOrGroup(searchGroup);
+                return query.ApplySingleLike(searchExpression);
             }
 
-            return query;
+            // The search expressions are already sorted by SearchGroup.
+            var span = CollectionsMarshal.AsSpan(spec.OneOrManySearchExpressions.List);
+            return ApplyLike(query, span);
         }
 
-        private static IQueryable<T> ApplyLike<T>(IQueryable<T> source, ReadOnlySpan<SearchExpressionInfo<T>> span) where T : class
+        // We'll never reach this point for our specifications.
+        // This is just to cover the case where users have custom ISpecification<T> implementation but use our evaluator.
+        // We'll fall back to LINQ for this case.
+        foreach (var searchGroup in specification.SearchCriteria.GroupBy(x => x.SearchGroup))
         {
-            var groupStart = 0;
-            for (var i = 1; i <= span.Length; i++)
-            {
-                // If we reached the end of the span or the group has changed, we slice and process the group.
-                if (i == span.Length || span[i].SearchGroup != span[groupStart].SearchGroup)
-                {
-                    source = source.ApplyLikesAsOrGroup(span[groupStart..i]);
-                    groupStart = i;
-                }
-            }
-            return source;
+            query = query.ApplyLikesAsOrGroup(searchGroup);
         }
+
+        return query;
+    }
+
+    private static IQueryable<T> ApplyLike<T>(IQueryable<T> source, ReadOnlySpan<SearchExpressionInfo<T>> span) where T : class
+    {
+        var groupStart = 0;
+        for (var i = 1; i <= span.Length; i++)
+        {
+            // If we reached the end of the span or the group has changed, we slice and process the group.
+            if (i == span.Length || span[i].SearchGroup != span[groupStart].SearchGroup)
+            {
+                source = source.ApplyLikesAsOrGroup(span[groupStart..i]);
+                groupStart = i;
+            }
+        }
+
+        return source;
     }
 }

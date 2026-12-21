@@ -2,8 +2,10 @@ using Ramsha.Localization.Abstractions;
 
 namespace Ramsha.AspNetCore.Mvc;
 
-/// <summary>HTTP exposure of localization data. AspNetCoreMvcModule enables reads
-/// and discovers resources classified with ExposeToClient when the map is empty, without a database dependency.</summary>
+/// <summary>
+/// HTTP exposure of localization data. AspNetCoreMvcModule enables reads
+/// and discovers resources classified with ExposeToClient when the map is empty, without a database dependency.
+/// </summary>
 public class RamshaLocalizationEndpointOptions
 {
     /// <summary>Enables localization resource endpoints and the application configuration localization section.</summary>
@@ -30,6 +32,9 @@ public class RamshaLocalizationEndpointOptions
     }
 }
 
+/// <summary>
+/// Authorization rules applied to a localization or bootstrap endpoint resource.
+/// </summary>
 public class RamshaLocalizationEndpointAccess
 {
     /// <summary>Public by default for UI reads. Set false to require an authenticated identity.</summary>

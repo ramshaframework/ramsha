@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.AspNetCore.Mvc;
 
+/// <summary>
+/// Extension methods for converting <see cref="RamshaResult"/> values in ASP.NET Core MVC.
+/// </summary>
 public static class RamshaResultExtension
 {
-
 }

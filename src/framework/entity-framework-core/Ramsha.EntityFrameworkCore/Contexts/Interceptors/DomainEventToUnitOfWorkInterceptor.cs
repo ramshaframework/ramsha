@@ -1,19 +1,22 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Ramsha.Common.Domain;
-using Ramsha.LocalMessaging.Abstractions;
-using Ramsha.UnitOfWork;
 using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// EF Core <see cref="SaveChangesInterceptor"/> that transfers domain events from tracked
+/// <see cref="IHasDomainEvent"/> entities onto the active unit of work after save succeeds.
+/// </summary>
+/// <param name="unitOfWorkManager">Manager providing the current active unit of work.</param>
 public class DomainEventToUnitOfWorkInterceptor(IUnitOfWorkManager unitOfWorkManager) : SaveChangesInterceptor
 {
-    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public override ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
     {
         var context = eventData.Context;
         if (context is not null)
@@ -24,23 +27,33 @@ public class DomainEventToUnitOfWorkInterceptor(IUnitOfWorkManager unitOfWorkMan
         return base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 
-    private IEnumerable<IHasDomainEvent> GetEntitiesHasDomainEvents(DbContext context)
+    private static IEnumerable<IHasDomainEvent> GetEntitiesHasDomainEvents(DbContext context)
     {
-        return context.ChangeTracker.Entries<IHasDomainEvent>()
-                         .Select(e => e.Entity)
-                         .Where(x => x.GetEvents().Any())
-                         .ToArray();
+        return context.ChangeTracker
+            .Entries<IHasDomainEvent>()
+            .Select(e => e.Entity)
+            .Where(x => x.GetEvents().Any())
+            .ToArray();
     }
 
     private void EnqueueEvents(DbContext? context)
     {
-        if (context == null) return;
+        if (context == null)
+        {
+            return;
+        }
 
         var entities = GetEntitiesHasDomainEvents(context);
-        if (!entities.Any()) return;
+        if (!entities.Any())
+        {
+            return;
+        }
 
         var uow = unitOfWorkManager.Current;
-        if (uow is null) return;
+        if (uow is null)
+        {
+            return;
+        }
 
         foreach (var entity in entities)
         {
@@ -48,6 +61,7 @@ public class DomainEventToUnitOfWorkInterceptor(IUnitOfWorkManager unitOfWorkMan
             {
                 uow.EnqueueLocalEvent(new UoWLocalEvent(e.Data));
             }
+
             entity.ClearEvents();
         }
     }

@@ -1,18 +1,14 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Query;
-using Microsoft.EntityFrameworkCore.Query.Internal;
 using Ramsha.Common.Domain;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// EF Core global query filter provider bound to <typeparamref name="TDbContext"/>.
+/// </summary>
+/// <typeparam name="TDbContext">The target DbContext type.</typeparam>
 public interface IEFGlobalQueryFilterProvider<TDbContext> : IGlobalQueryFilterProvider<TDbContext>
-     where TDbContext : RamshaEFDbContext<TDbContext>
+    where TDbContext : RamshaEFDbContext<TDbContext>
 {
-
 }
 
 // public class AbpEntityQueryProvider : EntityQueryProvider
@@ -96,10 +92,3 @@ public interface IEFGlobalQueryFilterProvider<TDbContext> : IGlobalQueryFilterPr
 //         return baseKey;
 //     }
 // }
-
-
-
-
-
-
-

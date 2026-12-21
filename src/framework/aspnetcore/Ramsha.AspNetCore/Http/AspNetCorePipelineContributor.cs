@@ -1,11 +1,14 @@
-
 using Microsoft.AspNetCore.Builder;
 using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.AspNetCore;
 
+/// <summary>
+/// Registers the default ordered ASP.NET Core middleware entries on the Ramsha pipeline.
+/// </summary>
 public class AspNetCorePipelineContributor : IRamshaPipelineContributor
 {
+    /// <inheritdoc />
     public void Configure(RamshaPipelineContext context)
     {
         var aspNetCoreOptions = context.GetOptions<AspNetCoreOptions>().Value;
@@ -15,7 +18,6 @@ public class AspNetCorePipelineContributor : IRamshaPipelineContributor
             CanMove = false,
             CanRemove = false
         };
-
 
         context.Pipeline.Use(AspNetCorePipelineEntries.Localization, app =>
         {

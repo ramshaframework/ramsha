@@ -5,8 +5,17 @@ using Ramsha.Common.Domain;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// Builds configured <see cref="DbContextOptions{TContext}"/> instances using registered
+/// <see cref="RamshaDbContextOptions"/> pre-configuration and provider delegates.
+/// </summary>
 public static class RamshaDbContextOptionsFactory
 {
+    /// <summary>
+    /// Creates <see cref="DbContextOptions{TContext}"/> for <typeparamref name="TDbContext"/>.
+    /// </summary>
+    /// <typeparam name="TDbContext">The DbContext type to configure.</typeparam>
+    /// <param name="serviceProvider">Scoped service provider resolving options and connection strings.</param>
     public static DbContextOptions<TDbContext> Create<TDbContext>(IServiceProvider serviceProvider)
         where TDbContext : RamshaEFDbContext<TDbContext>
     {
@@ -16,8 +25,7 @@ public static class RamshaDbContextOptionsFactory
             creationContext.ConnectionString,
             serviceProvider,
             creationContext.ConnectionStringName,
-            creationContext.ExistingConnection
-        );
+            creationContext.ExistingConnection);
 
         var options = GetDbContextOptions<TDbContext>(serviceProvider);
 
@@ -42,7 +50,7 @@ public static class RamshaDbContextOptionsFactory
         var preConfigureActions = options.PreConfigureActions.FirstOrDefault(x => x.Key == typeof(TDbContext)).Value;
         if (preConfigureActions is not null && preConfigureActions.Count > 0)
         {
-            foreach (var preConfigureAction in preConfigureActions!)
+            foreach (var preConfigureAction in preConfigureActions)
             {
                 ((Action<RamshaDbContextConfigurationContext<TDbContext>>)preConfigureAction).Invoke(context);
             }
@@ -87,13 +95,11 @@ public static class RamshaDbContextOptionsFactory
 
         var connectionStringName = ConnectionStringAttribute.GetNameOrNull<TDbContext>();
         var connectionString = serviceProvider
-        .GetRequiredService<IConnectionStringResolver>()
-        .Resolve(connectionStringName);
-
+            .GetRequiredService<IConnectionStringResolver>()
+            .Resolve(connectionStringName);
 
         return new DbContextCreationContext(
             connectionStringName,
-            connectionString
-        );
+            connectionString);
     }
 }

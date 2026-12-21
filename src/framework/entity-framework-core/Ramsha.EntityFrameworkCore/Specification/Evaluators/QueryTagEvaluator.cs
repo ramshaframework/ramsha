@@ -1,37 +1,50 @@
 using Ramsha.Common.Domain;
 
-namespace Ramsha.EntityFrameworkCore
+namespace Ramsha.EntityFrameworkCore;
+
+/// <summary>
+/// Specification evaluator applying EF Core SQL query tags via <c>TagWith</c>.
+/// </summary>
+public class QueryTagEvaluator : IEvaluator
 {
-    public class QueryTagEvaluator : IEvaluator
+    private QueryTagEvaluator()
     {
-        private QueryTagEvaluator() { }
-        public static QueryTagEvaluator Instance { get; } = new QueryTagEvaluator();
+    }
 
-        public bool IsCriteriaEvaluator { get; } = true;
+    /// <summary>Singleton instance of <see cref="QueryTagEvaluator"/>.</summary>
+    public static QueryTagEvaluator Instance { get; } = new();
 
-        public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    /// <inheritdoc />
+    public bool IsCriteriaEvaluator { get; } = true;
+
+    /// <inheritdoc />
+    public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    {
+        if (specification is Specification<T> spec)
         {
-            if (specification is Specification<T> spec)
+            if (spec.OneOrManyQueryTags.IsEmpty)
             {
-                if (spec.OneOrManyQueryTags.IsEmpty) return query;
-
-                if (spec.OneOrManyQueryTags.HasSingleItem)
-                {
-                    return query.TagWith(spec.OneOrManyQueryTags.Single);
-                }
-
-                foreach (var tag in spec.OneOrManyQueryTags.List)
-                {
-                    query = query.TagWith(tag);
-                }
                 return query;
             }
 
-            foreach (var tag in specification.QueryTags)
+            if (spec.OneOrManyQueryTags.HasSingleItem)
+            {
+                return query.TagWith(spec.OneOrManyQueryTags.Single);
+            }
+
+            foreach (var tag in spec.OneOrManyQueryTags.List)
             {
                 query = query.TagWith(tag);
             }
+
             return query;
         }
+
+        foreach (var tag in specification.QueryTags)
+        {
+            query = query.TagWith(tag);
+        }
+
+        return query;
     }
 }

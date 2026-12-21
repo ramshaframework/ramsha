@@ -1,4 +1,3 @@
-
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Ramsha.Common.Domain;
@@ -6,17 +5,29 @@ using Ramsha.Security.Users;
 
 namespace Ramsha.EntityFrameworkCore;
 
+/// <summary>
+/// EF Core <see cref="SaveChangesInterceptor"/> that stamps <see cref="IEntityCreation"/>
+/// audit fields on newly added entities.
+/// </summary>
+/// <param name="currentUser">Accessor supplying the current user's identifier.</param>
 public class EntityCreationInterceptor(ICurrentUser currentUser) : SaveChangesInterceptor
 {
-    public async override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(
+        DbContextEventData eventData,
+        InterceptionResult<int> result,
+        CancellationToken cancellationToken = default)
     {
         var context = eventData.Context;
-        if (context is null) return result;
+        if (context is null)
+        {
+            return ValueTask.FromResult(result);
+        }
 
         var entries = context.ChangeTracker
-        .Entries<IEntityCreation>()
-        .Where(x => x.State == EntityState.Added)
-        .ToList();
+            .Entries<IEntityCreation>()
+            .Where(x => x.State == EntityState.Added)
+            .ToList();
 
         foreach (var entry in entries)
         {
@@ -24,12 +35,15 @@ public class EntityCreationInterceptor(ICurrentUser currentUser) : SaveChangesIn
             entry.Entity.CreatedBy = currentUser.Id;
         }
 
-        return result;
+        return ValueTask.FromResult(result);
     }
 
-    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData eventData, int result, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public override ValueTask<int> SavedChangesAsync(
+        SaveChangesCompletedEventData eventData,
+        int result,
+        CancellationToken cancellationToken = default)
     {
-
         return base.SavedChangesAsync(eventData, result, cancellationToken);
     }
 }

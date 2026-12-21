@@ -1,37 +1,48 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Query;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Ramsha;
 using Ramsha.Common.Domain;
 using Ramsha.EntityFrameworkCore;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
+/// <summary>
+/// Extension methods for registering Ramsha EF Core DbContexts and their repositories and query filters.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers a Ramsha EF Core DbContext by runtime interface and concrete types.
+    /// </summary>
+    /// <param name="services">The DI service collection.</param>
+    /// <param name="dbContextInterfaceType">The DbContext interface type implementing <see cref="IRamshaEFDbContext"/>.</param>
+    /// <param name="dbContextType">The concrete DbContext implementation type.</param>
+    /// <param name="optionsBuilder">Optional callback to configure repositories, replacements, and query filters.</param>
     public static IServiceCollection AddRamshaDbContext(
-    this IServiceCollection services,
-    Type dbContextInterfaceType,
-    Type dbContextType,
-    Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
+        this IServiceCollection services,
+        Type dbContextInterfaceType,
+        Type dbContextType,
+        Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
     {
         if (services == null)
+        {
             throw new ArgumentNullException(nameof(services));
+        }
 
         if (dbContextInterfaceType == null)
+        {
             throw new ArgumentNullException(nameof(dbContextInterfaceType));
+        }
 
         if (dbContextType == null)
+        {
             throw new ArgumentNullException(nameof(dbContextType));
+        }
 
         if (!typeof(IRamshaEFDbContext).IsAssignableFrom(dbContextInterfaceType))
+        {
             throw new ArgumentException($"{dbContextInterfaceType.Name} must implement IRamshaEFDbContext.", nameof(dbContextInterfaceType));
+        }
 
         services.AddMemoryCache();
 
@@ -46,18 +57,14 @@ public static class ServiceCollectionExtensions
         optionsBuilder?.Invoke(options);
 
         var createMethod = typeof(RamshaDbContextOptionsFactory)
-          .GetMethod(nameof(RamshaDbContextOptionsFactory.Create))!
-          .MakeGenericMethod(dbContextType);
+            .GetMethod(nameof(RamshaDbContextOptionsFactory.Create))!
+            .MakeGenericMethod(dbContextType);
 
         var dbContextOptionsType = typeof(DbContextOptions<>).MakeGenericType(dbContextType);
 
-        services.TryAddScoped(dbContextOptionsType, sp =>
-        {
-            return createMethod.Invoke(null, new object?[] { sp });
-        });
+        services.TryAddScoped(dbContextOptionsType, sp => createMethod.Invoke(null, new object?[] { sp }));
 
         services.AddScoped(dbContextInterfaceType, sp => sp.GetRequiredService(dbContextType));
-
 
         foreach (var entry in options.ReplacedDbContextTypes)
         {
@@ -83,10 +90,17 @@ public static class ServiceCollectionExtensions
         return services;
     }
 
+    /// <summary>
+    /// Registers a Ramsha EF Core DbContext along with its interface abstraction.
+    /// </summary>
+    /// <typeparam name="TDbContextInterface">The DbContext interface type.</typeparam>
+    /// <typeparam name="TDbContext">The concrete DbContext type.</typeparam>
+    /// <param name="services">The DI service collection.</param>
+    /// <param name="optionsBuilder">Optional callback to configure repositories, replacements, and query filters.</param>
     public static IServiceCollection AddRamshaDbContext<TDbContextInterface, TDbContext>(
         this IServiceCollection services,
-           Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
-           where TDbContextInterface : class, IRamshaEFDbContext
+        Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
+        where TDbContextInterface : class, IRamshaEFDbContext
         where TDbContext : RamshaEFDbContext<TDbContext>, TDbContextInterface
     {
         services.AddMemoryCache();
@@ -96,7 +110,6 @@ public static class ServiceCollectionExtensions
         services.AddScoped<TDbContextInterface>(sp => sp.GetRequiredService<TDbContext>());
         services.AddScoped<IRamshaEFDbContext>(sp => sp.GetRequiredService<TDbContext>());
         services.AddScoped<IEFDbContext>(sp => sp.GetRequiredService<TDbContext>());
-
 
         var options = new EfDbContextRegistrationOptions(typeof(TDbContext), services);
 
@@ -125,9 +138,16 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
+
+    /// <summary>
+    /// Registers a concrete Ramsha EF Core DbContext.
+    /// </summary>
+    /// <typeparam name="TDbContext">The concrete DbContext type.</typeparam>
+    /// <param name="services">The DI service collection.</param>
+    /// <param name="optionsBuilder">Optional callback to configure repositories, replacements, and query filters.</param>
     public static IServiceCollection AddRamshaDbContext<TDbContext>(
         this IServiceCollection services,
-           Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
+        Action<IDbContextRegistrationOptionsBaseBuilder>? optionsBuilder = null)
         where TDbContext : RamshaEFDbContext<TDbContext>
     {
         services.AddMemoryCache();
@@ -164,14 +184,15 @@ public static class ServiceCollectionExtensions
 
         return services;
     }
-
-
 }
 
-// Retained for source/binary compatibility. New options use the non-generic
-// extension so the extension type does not partition EF's service-provider cache.
+/// <summary>
+/// Retained for source/binary compatibility. New options use the non-generic
+/// extension so the extension type does not partition EF's service-provider cache.
+/// </summary>
+/// <typeparam name="TDbContext">The DbContext type.</typeparam>
 public class RamshaDbContextOptionsExtension<TDbContext> : RamshaDbContextOptionsExtension
-where TDbContext : RamshaEFDbContext<TDbContext>
+    where TDbContext : RamshaEFDbContext<TDbContext>
 {
 }
 
@@ -181,16 +202,17 @@ where TDbContext : RamshaEFDbContext<TDbContext>
 /// </summary>
 public class RamshaDbContextOptionsExtension : IDbContextOptionsExtension
 {
+    /// <inheritdoc />
     public void ApplyServices(IServiceCollection services)
     {
-
-
     }
 
+    /// <inheritdoc />
     public void Validate(IDbContextOptions options)
     {
     }
 
+    /// <inheritdoc />
     public DbContextOptionsExtensionInfo Info => new RamshaOptionsExtensionInfo(this);
 
     private class RamshaOptionsExtensionInfo : DbContextOptionsExtensionInfo

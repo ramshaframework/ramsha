@@ -1,20 +1,19 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
 
 namespace Ramsha.AspNetCore;
 
+/// <summary>
+/// ASP.NET Core <see cref="IExceptionHandler"/> that logs unhandled exceptions and writes
+/// localized JSON <see cref="RamshaErrorResult"/> responses.
+/// </summary>
 public class RamshaGlobalExceptionHandler(
-    ILogger<RamshaGlobalExceptionHandler> logger
-    )
-     : IExceptionHandler
+    ILogger<RamshaGlobalExceptionHandler> logger) : IExceptionHandler
 {
+    /// <inheritdoc />
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
         Exception exception,
@@ -22,7 +21,11 @@ public class RamshaGlobalExceptionHandler(
     {
         logger.LogError(exception, "An exception occurred: {Message}", exception.Message);
 
-        if (httpContext.Response.HasStarted) return false;
+        if (httpContext.Response.HasStarted)
+        {
+            return false;
+        }
+
         var errorResult = exception.ToKnownError().LocalizeForResponse(httpContext);
 
         httpContext.Response.StatusCode = errorResult.GetHttpStatusCode();
@@ -36,10 +39,4 @@ public class RamshaGlobalExceptionHandler(
 
         return true;
     }
-
-
-
-
-
-
 }
