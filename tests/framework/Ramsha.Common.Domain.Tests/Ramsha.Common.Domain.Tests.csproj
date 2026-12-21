@@ -3,5 +3,7 @@
     <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
     <ProjectReference Include="../../../src/framework/Ramsha.Core/Ramsha.Core.csproj" />
     <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Domain/Ramsha.Common.Domain.csproj" />
+    <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Application/Ramsha.Common.Application.csproj" />
+    <ProjectReference Include="../../../src/framework/common/Ramsha.Common.Contracts/Ramsha.Common.Contracts.csproj" />
   </ItemGroup>
 </Project>

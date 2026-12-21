@@ -3,6 +3,12 @@
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../../Ramsha.TestKit/Ramsha.TestKit.csproj" />
     <ProjectReference Include="../../../src/framework/aspnetcore/Ramsha.AspNetCore/Ramsha.AspNetCore.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Api/Ramsha.Account.Api.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Application/Ramsha.Account.Application.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Contracts/Ramsha.Account.Contracts.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.ApiAuth/Ramsha.Account.Auth.ApiAuth.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.WebAuth/Ramsha.Account.Auth.WebAuth.csproj" />
+    <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.Shared/Ramsha.Account.Auth.Shared.csproj" />
     <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.JwtAuth.Contracts/Ramsha.Account.Auth.JwtAuth.Contracts.csproj" />
     <ProjectReference Include="../../../src/modules/account/Ramsha.Account.Auth.JwtAuth/Ramsha.Account.Auth.JwtAuth.csproj" />
     <ProjectReference Include="../../../src/modules/identity/Ramsha.Identity.Domain/Ramsha.Identity.Domain.csproj" />
