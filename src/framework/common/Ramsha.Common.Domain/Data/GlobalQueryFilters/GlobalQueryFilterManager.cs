@@ -74,9 +74,10 @@ public class GlobalQueryFilterManager<TFilter> : IGlobalQueryFilterManager<TFilt
             return NullDisposable.Instance;
         }
 
-        _filter.Value!.IsEnabled = true;
+        var previous = _filter.Value;
+        _filter.Value = new GlobalQueryFilterState(true);
 
-        return new OnDispose(() => Disable());
+        return new OnDispose(() => _filter.Value = previous!);
     }
 
     public IDisposable Disable()
@@ -86,9 +87,10 @@ public class GlobalQueryFilterManager<TFilter> : IGlobalQueryFilterManager<TFilt
             return NullDisposable.Instance;
         }
 
-        _filter.Value!.IsEnabled = false;
+        var previous = _filter.Value;
+        _filter.Value = new GlobalQueryFilterState(false);
 
-        return new OnDispose(() => Enable());
+        return new OnDispose(() => _filter.Value = previous!);
     }
 
     private void EnsureInitialized()

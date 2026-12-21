@@ -6,8 +6,24 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Tests;
 
-public class LocalMessagingTests
+public class LocalMessagingTests(LocalMessagingTests.MessagingFixture fixture)
+    : IClassFixture<LocalMessagingTests.MessagingFixture>
 {
+    public sealed class MessagingFixture : IAsyncDisposable
+    {
+        public ServiceProvider Provider { get; }
+
+        public MessagingFixture()
+        {
+            var services = new ServiceCollection();
+            services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+            services.AddSingleton<EventSink>();
+            services.AddRamsha(r => r.AddModule<MessagingTestModule>());
+            Provider = services.BuildServiceProvider();
+        }
+
+        public ValueTask DisposeAsync() => Provider.DisposeAsync();
+    }
     public sealed record AddNumbersCommand(int A, int B) : IRamshaCommand<int>;
     public sealed record PingCommand(string Value) : IRamshaCommand;
     public sealed record DoubleQuery(int Number) : IRamshaQuery<int>;
@@ -66,15 +82,6 @@ public class LocalMessagingTests
             => context.PrepareOptions<LocalMessagingOptions>(o => o.AddMessagesFromAssembly<MessagingTestModule>());
     }
 
-    private static ServiceProvider BuildProvider()
-    {
-        var services = new ServiceCollection();
-        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
-        services.AddSingleton<EventSink>();
-        services.AddRamsha(r => r.AddModule<MessagingTestModule>());
-        return services.BuildServiceProvider();
-    }
-
     [Fact]
     public void LocalMessagingOptions_deduplicates_assemblies_and_records_command_handlers()
     {
@@ -90,8 +97,7 @@ public class LocalMessagingTests
     [Fact]
     public async Task Mediator_dispatches_typed_and_result_commands_and_queries()
     {
-        await using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
+        using var scope = fixture.Provider.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IRamshaMediator>();
 
         Assert.Equal(7, await mediator.Send(new AddNumbersCommand(3, 4)));
@@ -112,9 +118,9 @@ public class LocalMessagingTests
     [Fact]
     public async Task LocalBus_and_UnitOfWorkLocalBus_publish_single_and_multiple_events()
     {
-        await using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
+        using var scope = fixture.Provider.CreateScope();
         var sink = scope.ServiceProvider.GetRequiredService<EventSink>();
+        sink.Received.Clear();
         var bus = scope.ServiceProvider.GetRequiredService<ILocalBus>();
         var uowBus = scope.ServiceProvider.GetRequiredService<IUnitOfWorkLocalEventBus>();
 
@@ -129,8 +135,7 @@ public class LocalMessagingTests
     [Fact]
     public async Task LocalBus_honors_ThrowIfNoHandler_option()
     {
-        await using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
+        using var scope = fixture.Provider.CreateScope();
         var bus = scope.ServiceProvider.GetRequiredService<ILocalBus>();
 
         await bus.Publish(new UnhandledEvent("ignored"), new LocalBusPublishOptions { ThrowIfNoHandler = false });
@@ -141,8 +146,7 @@ public class LocalMessagingTests
     [Fact]
     public async Task Mediator_propagates_cancellation_token_to_handlers()
     {
-        await using var provider = BuildProvider();
-        using var scope = provider.CreateScope();
+        using var scope = fixture.Provider.CreateScope();
         var mediator = scope.ServiceProvider.GetRequiredService<IRamshaMediator>();
         using var cts = new CancellationTokenSource();
         cts.Cancel();
