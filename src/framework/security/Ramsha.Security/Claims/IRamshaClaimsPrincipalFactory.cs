@@ -1,14 +1,15 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Security.Claims;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace Ramsha.Security.Claims;
 
+/// <summary>
+/// Builds or enriches a <see cref="ClaimsPrincipal"/> by running registered transformers.
+/// </summary>
 public interface IRamshaClaimsPrincipalFactory
 {
+    /// <summary>
+    /// Creates a new principal or transforms <paramref name="existsClaimsPrincipal"/> using registered transformers.
+    /// </summary>
+    /// <param name="existsClaimsPrincipal">An optional existing principal to enrich.</param>
     Task<ClaimsPrincipal> CreateAsync(ClaimsPrincipal? existsClaimsPrincipal = null);
 }

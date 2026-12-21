@@ -2,114 +2,57 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.UnitOfWork;
 
-internal class ChildUnitOfWork : IUnitOfWork
+internal class ChildUnitOfWork(IUnitOfWork parent) : IUnitOfWork
 {
-    public Guid Id => _parent.Id;
+    public Guid Id => parent.Id;
+    public IUnitOfWorkOptions Options => parent.Options;
+    public IUnitOfWork? Outer => parent.Outer;
+    public bool IsReserved => parent.IsReserved;
+    public bool IsDisposed => parent.IsDisposed;
+    public bool IsCompleted => parent.IsCompleted;
+    public bool IsRolledBack => parent.IsRolledBack;
+    public string? ReservationName => parent.ReservationName;
+    public IServiceProvider ServiceProvider => parent.ServiceProvider;
+    public Dictionary<string, object> Items => parent.Items;
 
-    public IUnitOfWorkOptions Options => _parent.Options;
+    public void SetOuter(IUnitOfWork? outer) => parent.SetOuter(outer);
 
-    public IUnitOfWork? Outer => _parent.Outer;
+    public void Initialize(UnitOfWorkOptions options) => parent.Initialize(options);
 
-    public bool IsReserved => _parent.IsReserved;
+    public void Reserve(string reservationName) => parent.Reserve(reservationName);
 
-    public bool IsDisposed => _parent.IsDisposed;
-
-    public bool IsCompleted => _parent.IsCompleted;
-    public bool IsRolledBack => _parent.IsRolledBack;
-
-    public string? ReservationName => _parent.ReservationName;
-
-    public IServiceProvider ServiceProvider => _parent.ServiceProvider;
-
-    public Dictionary<string, object> Items => _parent.Items;
-
-    private readonly IUnitOfWork _parent;
-
-    public ChildUnitOfWork(IUnitOfWork parent)
-    {
-        _parent = parent;
-    }
-
-    public void SetOuter(IUnitOfWork? outer)
-    {
-        _parent.SetOuter(outer);
-    }
-
-    public void Initialize(UnitOfWorkOptions options)
-    {
-        _parent.Initialize(options);
-    }
-
-    public void Reserve(string reservationName)
-    {
-        _parent.Reserve(reservationName);
-    }
-
-    public void RequireAtomicTransaction() => _parent.RequireAtomicTransaction();
+    public void RequireAtomicTransaction() => parent.RequireAtomicTransaction();
 
     public Task SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        return _parent.SaveChangesAsync(cancellationToken);
-    }
+        => parent.SaveChangesAsync(cancellationToken);
 
     public Task CompleteAsync(CancellationToken cancellationToken = default)
-    {
-        return Task.CompletedTask;
-    }
+        => Task.CompletedTask;
 
     public Task RollbackAsync(CancellationToken cancellationToken = default)
-    {
-        return _parent.RollbackAsync(cancellationToken);
-    }
+        => parent.RollbackAsync(cancellationToken);
 
+    public IDatabaseApi? FindDatabaseApi(string key) => parent.FindDatabaseApi(key);
 
-
-
-
-    public IDatabaseApi? FindDatabaseApi(string key)
-    {
-        return _parent.FindDatabaseApi(key);
-    }
-
-    public void AddDatabaseApi(string key, IDatabaseApi api)
-    {
-        _parent.AddDatabaseApi(key, api);
-    }
+    public void AddDatabaseApi(string key, IDatabaseApi api) => parent.AddDatabaseApi(key, api);
 
     public IDatabaseApi GetOrAddDatabaseApi(string key, Func<IDatabaseApi> factory)
-    {
-        return _parent.GetOrAddDatabaseApi(key, factory);
-    }
+        => parent.GetOrAddDatabaseApi(key, factory);
 
-    public ITransactionApi? FindTransactionApi(string key)
-    {
-        return _parent.FindTransactionApi(key);
-    }
+    public ITransactionApi? FindTransactionApi(string key) => parent.FindTransactionApi(key);
 
-    public void AddTransactionApi(string key, ITransactionApi api)
-    {
-        _parent.AddTransactionApi(key, api);
-    }
+    public void AddTransactionApi(string key, ITransactionApi api) => parent.AddTransactionApi(key, api);
 
     public ITransactionApi GetOrAddTransactionApi(string key, Func<ITransactionApi> factory)
-    {
-        return _parent.GetOrAddTransactionApi(key, factory);
-    }
+        => parent.GetOrAddTransactionApi(key, factory);
 
     public void Dispose()
     {
-
     }
 
-    public override string ToString()
-    {
-        return $"[UnitOfWork {Id}]";
-    }
+    public override string ToString() => $"[UnitOfWork {Id}]";
 
-    public void OnCompleted(Func<Task> handler) => _parent.OnCompleted(handler);
+    public void OnCompleted(Func<Task> handler) => parent.OnCompleted(handler);
 
-    public void EnqueueLocalEvent(UoWLocalEvent @event)
-    {
-        _parent.EnqueueLocalEvent(@event);
-    }
+    public void EnqueueLocalEvent(UoWLocalEvent @event) => parent.EnqueueLocalEvent(@event);
 }

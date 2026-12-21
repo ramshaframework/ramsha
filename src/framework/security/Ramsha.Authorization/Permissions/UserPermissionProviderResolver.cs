@@ -1,12 +1,15 @@
 using Ramsha.Security.Claims;
 
-
 namespace Ramsha.Authorization;
 
+/// <summary>
+/// Permission value resolver that evaluates direct user grants (provider name <c>U</c>).
+/// </summary>
+/// <param name="store">The persisted permission store.</param>
 public class UserPermissionValueResolver(IPermissionStore store)
- : PermissionValueResolver("U")
+    : PermissionValueResolver("U")
 {
-
+    /// <inheritdoc />
     public override async Task<PermissionStatus> ResolveAsync(PermissionResolveContext context)
     {
         var userId = context.Principal.FindAuthenticatedUserId();
@@ -19,5 +22,3 @@ public class UserPermissionValueResolver(IPermissionStore store)
         return result ? PermissionStatus.Allow : PermissionStatus.None;
     }
 }
-
-

@@ -1,31 +1,48 @@
 using System.Security.Claims;
 using Ramsha.Security.Claims;
 
-
 namespace Ramsha.Authorization;
 
+/// <summary>
+/// Default <see cref="IPermissionChecker"/> evaluating eligible permission value resolvers
+/// against authenticated identities only. Any <see cref="PermissionStatus.Deny"/> short-circuits to denied.
+/// </summary>
+/// <param name="providerManager">Manager supplying registered permission value resolvers.</param>
+/// <param name="definitionStore">Catalog of registered permission definitions.</param>
+/// <param name="principalAccessor">Optional accessor supplying the ambient principal.</param>
 public class PermissionChecker(
-        PermissionProviderResolversManager providerManager,
-        IPermissionDefinitionStore definitionStore,
-        IPrincipalAccessor? principalAccessor = null) : IPermissionChecker
+    PermissionProviderResolversManager providerManager,
+    IPermissionDefinitionStore definitionStore,
+    IPrincipalAccessor? principalAccessor = null) : IPermissionChecker
 {
-    // Keep the original constructor for directly constructed/binary consumers.
+    /// <summary>
+    /// Initializes a new instance of <see cref="PermissionChecker"/> without an ambient principal accessor.
+    /// Retained for directly constructed/binary consumers.
+    /// </summary>
+    /// <param name="providers">Manager supplying registered permission value resolvers.</param>
+    /// <param name="definitions">Catalog of registered permission definitions.</param>
     public PermissionChecker(PermissionProviderResolversManager providers, IPermissionDefinitionStore definitions)
-        : this(providers, definitions, null) { }
+        : this(providers, definitions, null)
+    {
+    }
 
+    /// <inheritdoc />
     public Task<bool> IsAssignedAsync(string name)
         => IsAssignedAsync(principalAccessor?.Principal, name);
 
+    /// <inheritdoc />
     public async Task<bool> IsAssignedAsync(ClaimsPrincipal? claimsPrincipal, string permissionName)
     {
         if (claimsPrincipal.FindAuthenticatedUserId() is null)
+        {
             return false;
-
+        }
 
         var permission = await definitionStore.GetPermissionAsync(permissionName);
         if (permission is null)
+        {
             return false;
-
+        }
 
         var allowed = false;
         // Providers receive no unauthenticated identities whose claims could shadow
@@ -54,10 +71,6 @@ public class PermissionChecker(
         return allowed;
     }
 
-    private bool ShouldSkipResolver(List<string> permissionAllowedProviders, string resolverProviderName)
-    => permissionAllowedProviders.Any() &&
-                !permissionAllowedProviders.Contains(resolverProviderName);
-
-
-
+    private static bool ShouldSkipResolver(List<string> permissionAllowedProviders, string resolverProviderName)
+        => permissionAllowedProviders.Any() && !permissionAllowedProviders.Contains(resolverProviderName);
 }

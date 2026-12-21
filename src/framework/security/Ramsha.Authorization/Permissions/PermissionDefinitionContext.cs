@@ -1,5 +1,9 @@
 namespace Ramsha.Authorization;
 
+/// <summary>
+/// Default <see cref="IPermissionDefinitionContext"/> collecting groups and applying deferred
+/// group and permission configuration callbacks.
+/// </summary>
 public class PermissionDefinitionContext : IPermissionDefinitionContext
 {
     private readonly Dictionary<string, PermissionGroupDefinition> _groups = new(StringComparer.Ordinal);
@@ -8,21 +12,36 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
     private bool _applying;
     private bool _completed;
 
-    // Kept for compatibility. Configuration callbacks should use the supplied builders.
+    /// <summary>
+    /// Gets the collected permission groups keyed by name.
+    /// Kept for compatibility; configuration callbacks should use the supplied builders.
+    /// </summary>
     public Dictionary<string, PermissionGroupDefinition> Groups => _groups;
 
-    public PermissionDefinitionContext() { }
+    /// <summary>
+    /// Initializes a new instance of <see cref="PermissionDefinitionContext"/>.
+    /// </summary>
+    public PermissionDefinitionContext()
+    {
+    }
 
+    /// <inheritdoc />
     public void Group(string name, Action<PermissionGroupBuilder> configure)
     {
         EnsureCollecting();
         if (_groups.ContainsKey(name))
-            throw new ArgumentException($"Permission group '{name}' is already defined. Use ConfigureGroup to extend an existing group.", nameof(name));
+        {
+            throw new ArgumentException(
+                $"Permission group '{name}' is already defined. Use ConfigureGroup to extend an existing group.",
+                nameof(name));
+        }
+
         var group = new PermissionGroupDefinition { Name = name };
         configure(new PermissionGroupBuilder(group));
         _groups.Add(name, group);
     }
 
+    /// <inheritdoc />
     public void ConfigureGroup(string name, Action<PermissionGroupBuilder> configure)
     {
         EnsureCollecting();
@@ -30,6 +49,7 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
         _groupConfigurations.Add((name, configure));
     }
 
+    /// <inheritdoc />
     public void ConfigurePermission(string name, Action<PermissionBuilder> configure)
     {
         EnsureCollecting();
@@ -46,7 +66,11 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
             foreach (var (name, configure) in _groupConfigurations)
             {
                 if (!_groups.TryGetValue(name, out var group))
-                    throw new InvalidOperationException($"Cannot configure permission group '{name}': it was not defined by any provider.");
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot configure permission group '{name}': it was not defined by any provider.");
+                }
+
                 configure(new PermissionGroupBuilder(group));
             }
 
@@ -60,14 +84,23 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
                 for (var i = 0; i < pending.Count;)
                 {
                     var (name, configure) = pending[i];
-                    if (!permissions.TryGetValue(name, out var permission)) { i++; continue; }
+                    if (!permissions.TryGetValue(name, out var permission))
+                    {
+                        i++;
+                        continue;
+                    }
+
                     configure(new PermissionBuilder(permission));
                     pending.RemoveAt(i);
                     permissions = BuildPermissionIndex(_groups.Values);
                     progressed = true;
                 }
+
                 if (!progressed)
-                    throw new InvalidOperationException($"Cannot configure permission(s) {string.Join(", ", pending.Select(p => $"'{p.Name}'"))}: no definition was found after applying available configurations.");
+                {
+                    throw new InvalidOperationException(
+                        $"Cannot configure permission(s) {string.Join(", ", pending.Select(p => $"'{p.Name}'"))}: no definition was found after applying available configurations.");
+                }
             }
         }
         finally
@@ -85,14 +118,32 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
         void Visit(PermissionDefinition permission)
         {
             if (!visiting.Add(permission))
+            {
                 throw new InvalidOperationException($"Cycle detected in permission definition '{permission.Name}'.");
+            }
+
             if (!permissions.TryAdd(permission.Name, permission))
-                throw new InvalidOperationException($"Permission '{permission.Name}' is already defined. Use ConfigurePermission to customize an existing permission.");
-            foreach (var child in permission.Children) Visit(child);
+            {
+                throw new InvalidOperationException(
+                    $"Permission '{permission.Name}' is already defined. Use ConfigurePermission to customize an existing permission.");
+            }
+
+            foreach (var child in permission.Children)
+            {
+                Visit(child);
+            }
+
             visiting.Remove(permission);
         }
+
         foreach (var group in groups)
-            foreach (var permission in group.Permissions) Visit(permission);
+        {
+            foreach (var permission in group.Permissions)
+            {
+                Visit(permission);
+            }
+        }
+
         return permissions;
     }
 
@@ -105,6 +156,9 @@ public class PermissionDefinitionContext : IPermissionDefinitionContext
     private void EnsureCollecting()
     {
         if (_applying || _completed)
-            throw new InvalidOperationException("Permission configuration can only be registered during provider Define calls, before configurations are applied.");
+        {
+            throw new InvalidOperationException(
+                "Permission configuration can only be registered during provider Define calls, before configurations are applied.");
+        }
     }
 }

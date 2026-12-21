@@ -1,15 +1,16 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
-using Ramsha.Authorization;
 
 namespace Ramsha.Authorization;
 
+/// <summary>
+/// ASP.NET Core <see cref="AuthorizationHandler{TRequirement}"/> that evaluates
+/// <see cref="PermissionAuthorizationRequirement"/> via <see cref="IPermissionChecker"/>.
+/// </summary>
+/// <param name="permissionChecker">The permission checker used to evaluate assignments.</param>
 public class PermissionAuthorizationHandler(IPermissionChecker permissionChecker)
-   : AuthorizationHandler<PermissionAuthorizationRequirement>
+    : AuthorizationHandler<PermissionAuthorizationRequirement>
 {
+    /// <inheritdoc />
     protected override async Task HandleRequirementAsync(
         AuthorizationHandlerContext context,
         PermissionAuthorizationRequirement requirement)

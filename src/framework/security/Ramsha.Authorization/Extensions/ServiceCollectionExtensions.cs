@@ -1,26 +1,27 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Ramsha.Authorization;
 
+/// <summary>
+/// Extension methods for registering Ramsha permission authorization services.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers permission definition stores, checker, policy provider, authorization handler,
+    /// and discovered value resolvers and definition providers.
+    /// </summary>
+    /// <param name="services">The service collection to configure.</param>
+    /// <returns>The same <see cref="IServiceCollection"/> instance for chaining.</returns>
     public static IServiceCollection AddAuthorizationServices(this IServiceCollection services)
     {
-
         services.AddTransient<IPermissionDefinitionManager, PermissionDefinitionManager>();
 
-        // register definition stores 
+        // Register definition stores.
         services.AddSingleton<InMemoryPermissionDefinitionStore>();
         services.AddTransient<IPermissionDefinitionStore>(p => p.GetRequiredService<InMemoryPermissionDefinitionStore>());
-
-
-
 
         services.AddSingleton<IPermissionDefinitionContext, PermissionDefinitionContext>();
 
@@ -34,31 +35,21 @@ public static class ServiceCollectionExtensions
         services.AddScoped<PermissionProviderResolversManager>();
         services.TryAddScoped<IRolePermissionKeyProvider, ClaimsRolePermissionKeyProvider>();
 
-
         var permissionResolverInterfaceType = typeof(IPermissionValueResolver);
-
         var permissionResolvers = RamshaTypeHelpers.GetImplementationTypes<AuthorizationModule>(permissionResolverInterfaceType);
         foreach (var resolver in permissionResolvers)
         {
             services.AddTransient(permissionResolverInterfaceType, resolver);
             services.AddTransient(resolver);
-
         }
-
-
-
-
-
 
         var definitionProviderInterfaceType = typeof(IPermissionDefinitionProvider);
         var definitionProviderTypes = RamshaTypeHelpers.GetImplementationTypes<AuthorizationModule>(definitionProviderInterfaceType);
         foreach (var provider in definitionProviderTypes)
         {
             services.AddTransient(provider);
-
             services.AddTransient(definitionProviderInterfaceType, provider);
         }
-
 
         return services;
     }

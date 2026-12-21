@@ -3,12 +3,20 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.UnitOfWork;
 
-public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceScopeFactory scopeFactory) : IUnitOfWorkManager
+/// <summary>
+/// Default <see cref="IUnitOfWorkManager"/> implementation managing scoped unit-of-work lifetimes
+/// and ambient stack restoration.
+/// </summary>
+/// <param name="ambientUnitOfWork">Accessor storing the ambient unit of work.</param>
+/// <param name="scopeFactory">Factory used to create an isolated DI scope per root unit of work.</param>
+public class UnitOfWorkManager(
+    ICurrentUnitOfWork ambientUnitOfWork,
+    IServiceScopeFactory scopeFactory) : IUnitOfWorkManager
 {
+    /// <inheritdoc />
     public IUnitOfWork? Current => ambientUnitOfWork.GetActive();
 
-
-
+    /// <inheritdoc />
     public IUnitOfWork Begin(UnitOfWorkOptions options, bool requiresNew = false)
     {
         var currentUow = Current;
@@ -18,12 +26,10 @@ public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceSco
         }
 
         return CreateNewUnitOfWork(uow => uow.Initialize(options));
-
     }
 
     private IUnitOfWork CreateNewUnitOfWork(Action<IUnitOfWork> configure)
     {
-
         var outer = ambientUnitOfWork.UnitOfWork;
         var scope = scopeFactory.CreateScope();
 
@@ -57,13 +63,11 @@ public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceSco
             scope.Dispose();
             throw;
         }
-
-
     }
 
+    /// <inheritdoc />
     public IUnitOfWork Reserve(string reservationName, bool requiresNew = false)
     {
-
         if (!requiresNew &&
             ambientUnitOfWork.UnitOfWork != null &&
             ambientUnitOfWork.UnitOfWork.IsReservedFor(reservationName))
@@ -74,6 +78,7 @@ public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceSco
         return CreateNewUnitOfWork(uow => uow.Reserve(reservationName));
     }
 
+    /// <inheritdoc />
     public void BeginReserved(string reservationName, UnitOfWorkOptions options)
     {
         if (!TryBeginReserved(reservationName, options))
@@ -82,9 +87,9 @@ public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceSco
         }
     }
 
+    /// <inheritdoc />
     public bool TryBeginReserved(string reservationName, UnitOfWorkOptions options)
     {
-
         var uow = ambientUnitOfWork.UnitOfWork;
 
         while (uow != null && !uow.IsReservedFor(reservationName))
@@ -98,7 +103,6 @@ public class UnitOfWorkManager(ICurrentUnitOfWork ambientUnitOfWork, IServiceSco
         }
 
         uow.Initialize(options);
-
         return true;
     }
 }
