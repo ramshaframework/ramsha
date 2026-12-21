@@ -12,7 +12,7 @@ public class CommonDomainTests
     private sealed class GuidEntity : Entity<Guid>;
     private sealed class NonGenericEntity : IEntity
     {
-        public object[] GetKeys() => [];
+        public object GetId() => 1;
     }
     private sealed class NotAnEntity;
 

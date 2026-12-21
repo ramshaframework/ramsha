@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.LocalMessaging;
 using Ramsha.LocalMessaging.Abstractions;
@@ -68,6 +69,7 @@ public class LocalMessagingTests
     private static ServiceProvider BuildProvider()
     {
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         services.AddSingleton<EventSink>();
         services.AddRamsha(r => r.AddModule<MessagingTestModule>());
         return services.BuildServiceProvider();

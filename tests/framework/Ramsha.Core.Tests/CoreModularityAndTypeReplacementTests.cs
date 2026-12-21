@@ -1,10 +1,11 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Ramsha.Tests;
 
 public class CoreModularityAndTypeReplacementTests
 {
-    private sealed class BaseService;
+    private class BaseService;
     private sealed class DerivedService : BaseService;
     private sealed class UnrelatedService;
     private sealed class TypedKey : IRamshaTypedKey;
@@ -77,6 +78,7 @@ public class CoreModularityAndTypeReplacementTests
     public void RamshaBuilder_deduplicates_modules_and_runs_dependencies_before_root()
     {
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         var engine = services.AddRamsha(builder =>
         {
             builder.AddModule<RootModule>();
@@ -97,6 +99,7 @@ public class CoreModularityAndTypeReplacementTests
     public async Task Engine_rejects_configuring_the_same_instance_twice()
     {
         var services = new ServiceCollection();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
         var engine = services.AddRamsha(builder => builder.AddModule<DependencyModule>());
 
         await Assert.ThrowsAsync<RamshaException>(() => engine.ConfigureAsync());
