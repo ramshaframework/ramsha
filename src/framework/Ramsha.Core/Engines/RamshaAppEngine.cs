@@ -1,4 +1,3 @@
-
 using System.Reflection;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -7,18 +6,31 @@ using Microsoft.Extensions.Hosting;
 
 namespace Ramsha;
 
+/// <summary>
+/// Base class for module-bootstrapped Ramsha application engines.
+/// </summary>
 public abstract class RamshaAppEngine : RamshaEngine, IRamshaAppEngine
 {
+    /// <inheritdoc />
     public Type StartupModuleType { get; }
+
+    /// <inheritdoc />
     public IServiceCollection Services => _services;
+
+    /// <inheritdoc />
     public string? ApplicationName { get; }
+
+    /// <inheritdoc />
     public string InstanceId { get; }
+
+    /// <summary>Gets the creation options supplied during construction.</summary>
     protected readonly AppCreationOptions _creationOptions;
+
     internal RamshaAppEngine(
-         Type startupModuleType,
-         IServiceCollection services,
-         Action<AppCreationOptions>? optionsAction = null)
-         : base(services)
+        Type startupModuleType,
+        IServiceCollection services,
+        Action<AppCreationOptions>? optionsAction = null)
+        : base(services)
     {
         StartupModuleType = startupModuleType;
         var options = new AppCreationOptions(services);
@@ -29,10 +41,12 @@ public abstract class RamshaAppEngine : RamshaEngine, IRamshaAppEngine
         ApplicationName = GetApplicationName(_creationOptions);
     }
 
+    /// <inheritdoc />
     public virtual void Dispose()
     {
     }
 
+    /// <inheritdoc />
     public override async Task ConfigureAsync()
     {
         await base.ConfigureAsync();
@@ -74,22 +88,16 @@ public abstract class RamshaAppEngine : RamshaEngine, IRamshaAppEngine
         }
     }
 
+    /// <inheritdoc />
     protected override IReadOnlyList<IModuleDescriptor> LoadModules(IServiceCollection services)
     {
-        var loader = Services
-          .GetSingletonInstance<IModuleLoader>();
+        var loader = Services.GetSingletonInstance<IModuleLoader>();
+        var logger = Services.GetBootstrapLogger<RamshaEngine>();
 
-        var logger = Services
-            .GetBootstrapLogger<RamshaEngine>();
-
-        return loader.LoadModules(
-                Services,
-                StartupModuleType,
-                logger
-            );
+        return loader.LoadModules(Services, StartupModuleType, logger);
     }
 
-
+    /// <inheritdoc />
     protected override void ConfigureCoreServices(IServiceCollection services)
     {
         base.ConfigureCoreServices(services);
@@ -97,7 +105,7 @@ public abstract class RamshaAppEngine : RamshaEngine, IRamshaAppEngine
         var moduleLoader = new RamshaModuleLoader();
         services.TryAddSingleton<IModuleLoader>(moduleLoader);
 
-        services.AddSingleton<IRamshaHostEnvironment>(new RamshaHostEnvironment()
+        services.AddSingleton<IRamshaHostEnvironment>(new RamshaHostEnvironment
         {
             EnvironmentName = _creationOptions?.Environment
         });
@@ -105,11 +113,8 @@ public abstract class RamshaAppEngine : RamshaEngine, IRamshaAppEngine
         if (!services.IsAdded<IConfiguration>())
         {
             services.ReplaceConfiguration(
-                ConfigurationHelper.BuildConfiguration(
-                    _creationOptions?.Configuration
-                )
+                ConfigurationHelper.BuildConfiguration(_creationOptions?.Configuration)
             );
         }
     }
-
 }

@@ -1,12 +1,11 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha;
 
+/// <summary>
+/// Utility extension methods for <see cref="List{T}"/>.
+/// </summary>
 public static class ListExtensions
 {
+    /// <summary>Moves the first item matching <paramref name="selector"/> to <paramref name="targetIndex"/>.</summary>
     public static void MoveItem<T>(this List<T> source, Predicate<T> selector, int targetIndex)
     {
         if (!targetIndex.IsBetween(0, source.Count - 1))

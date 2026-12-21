@@ -1,15 +1,13 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.Core;
 
+/// <summary>
+/// Thread-safe helper methods for generating pseudo-random numbers and shuffling collections.
+/// </summary>
 public static class RandomHelper
 {
     private static readonly Random Rnd = new Random();
 
-
+    /// <summary>Returns a random integer in [<paramref name="minValue"/>, <paramref name="maxValue"/>).</summary>
     public static int GetRandom(int minValue, int maxValue)
     {
         lock (Rnd)
@@ -18,7 +16,7 @@ public static class RandomHelper
         }
     }
 
-
+    /// <summary>Returns a non-negative random integer less than <paramref name="maxValue"/>.</summary>
     public static int GetRandom(int maxValue)
     {
         lock (Rnd)
@@ -27,6 +25,7 @@ public static class RandomHelper
         }
     }
 
+    /// <summary>Returns a non-negative random integer.</summary>
     public static int GetRandom()
     {
         lock (Rnd)
@@ -35,16 +34,19 @@ public static class RandomHelper
         }
     }
 
+    /// <summary>Selects a random element from <paramref name="objs"/>.</summary>
     public static T GetRandomOf<T>(params T[] objs)
     {
         return objs[GetRandom(0, objs.Length)];
     }
 
-
+    /// <summary>Selects a random element from <paramref name="list"/>.</summary>
     public static T GetRandomOfList<T>(IList<T> list)
     {
         return list[GetRandom(0, list.Count)];
     }
+
+    /// <summary>Returns a new list containing <paramref name="items"/> in random order.</summary>
     public static List<T> GenerateRandomizedList<T>(IEnumerable<T> items)
     {
         var currentList = new List<T>(items);

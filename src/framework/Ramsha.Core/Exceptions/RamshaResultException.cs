@@ -1,24 +1,29 @@
 namespace Ramsha;
 
+/// <summary>
+/// Exception carrying a structured <see cref="RamshaResultStatus"/>, optional named errors, and diagnostic context.
+/// </summary>
 [Serializable]
 public class RamshaErrorException : RamshaException
 {
+    private readonly string? _providedMessage;
+
+    /// <summary>Initializes a new instance of <see cref="RamshaErrorException"/>.</summary>
     public RamshaErrorException(
         RamshaResultStatus status,
         string? message = null,
         IEnumerable<NamedError>? errors = null,
         RamshaErrorContext? context = null,
-        Exception? innerException = null
-    )
+        Exception? innerException = null)
         : base(message, innerException)
     {
-
         _providedMessage = message;
         Status = status;
         Errors = errors;
         Context = context;
     }
 
+    /// <summary>Initializes a new instance of <see cref="RamshaErrorException"/> with localization code and arguments.</summary>
     public RamshaErrorException(
         RamshaResultStatus status,
         string? message = null,
@@ -33,17 +38,23 @@ public class RamshaErrorException : RamshaException
         LocalizationArguments = arguments;
     }
 
-    private readonly string? _providedMessage;
-
+    /// <summary>Gets optional named validation or field errors.</summary>
     public IEnumerable<NamedError>? Errors { get; }
+
+    /// <summary>Gets optional structured error diagnostic context.</summary>
     public RamshaErrorContext? Context { get; }
+
+    /// <summary>Gets the standardized result status code.</summary>
     public RamshaResultStatus Status { get; }
 
+    /// <summary>Attaches a key-value pair to <see cref="Exception.Data"/> and returns this instance.</summary>
     public RamshaErrorException WithData(string name, object value)
     {
         Data[name] = value;
         return this;
     }
+
+    /// <inheritdoc />
     public override RamshaErrorResult ToResult() =>
         new(
             Status: Status,
@@ -57,8 +68,7 @@ public class RamshaErrorException : RamshaException
                         InnerExceptions = InnerException is null
                             ? null
                             : [new(InnerException)],
-                    }
-                )
+                    })
                 : Context with
                 {
                     ExceptionMeta = new(this)
@@ -75,6 +85,10 @@ public class RamshaErrorException : RamshaException
                                     Context.ExceptionMeta.Value,
                                 ],
                     },
-                }
-        ) { LocalizationArguments = LocalizationArguments, LocalizationKey = LocalizationKey, LocalizationResourceType = LocalizationResourceType };
+                })
+        {
+            LocalizationArguments = LocalizationArguments,
+            LocalizationKey = LocalizationKey,
+            LocalizationResourceType = LocalizationResourceType
+        };
 }

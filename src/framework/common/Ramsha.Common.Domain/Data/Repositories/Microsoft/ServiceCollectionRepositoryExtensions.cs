@@ -1,29 +1,33 @@
-
-using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Common.Domain;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
+/// <summary>
+/// DI registration helpers for default and custom Ramsha repositories.
+/// </summary>
 public static class ServiceCollectionRepositoryExtensions
 {
+    /// <summary>Registers a concrete custom repository type as transient.</summary>
     public static IServiceCollection RegisterCustomRepository(
         this IServiceCollection services,
-        Type repositoryType
-    )
+        Type repositoryType)
     {
         services.AddTransient(repositoryType);
         return services;
     }
+
+    /// <summary>Registers a custom repository implementation against its interface with property injection.</summary>
     public static IServiceCollection RegisterCustomRepository(
-    this IServiceCollection services,
-    Type repositoryInterface,
-    Type repositoryImplementation
-)
+        this IServiceCollection services,
+        Type repositoryInterface,
+        Type repositoryImplementation)
     {
         services.AddTransient(repositoryInterface, p => p.CreateInstanceWithPropInjection(repositoryImplementation));
         return services;
     }
+
+    /// <summary>Registers default <see cref="IRepository{TEntity}"/> (and keyed overload) mappings for <paramref name="entityType"/>.</summary>
     public static IServiceCollection RegisterDefaultRepository(
         this IServiceCollection services,
         Type entityType,
@@ -43,7 +47,6 @@ public static class ServiceCollectionRepositoryExtensions
             if (repositoryInterfaceWithPk.IsAssignableFrom(repositoryImplementationType))
             {
                 RegisterRepository(services, repositoryInterfaceWithPk, repositoryImplementationType, replaceExisting);
-
             }
         }
 
@@ -67,10 +70,4 @@ public static class ServiceCollectionRepositoryExtensions
             services.TryAdd(descriptor);
         }
     }
-
-
-
-
-
 }
-

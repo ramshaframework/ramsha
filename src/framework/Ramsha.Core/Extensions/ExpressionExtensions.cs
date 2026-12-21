@@ -1,25 +1,19 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Linq.Expressions;
-using System.Threading.Tasks;
 
 namespace Ramsha;
-
-
 
 // Source - https://stackoverflow.com/a/58844065
 // Posted by MurariAlex, modified by community. See post 'Timeline' for change history
 // Retrieved 2026-04-03, License - CC BY-SA 4.0
 
 /// <summary>
-///     Provides extension methods to the <see cref="Expression" /> class.
+/// Provides extension methods to the <see cref="Expression" /> class.
 /// </summary>
 public static class ExpressionExtensions
 {
     /// <summary>
-    ///     Converts the property accessor lambda expression to a textual representation of it's path. <br />
-    ///     The textual representation consists of the properties that the expression access flattened and separated by a dot character (".").
+    /// Converts the property accessor lambda expression to a textual representation of its path. <br />
+    /// The textual representation consists of the properties that the expression accesses flattened and separated by a dot character (".").
     /// </summary>
     /// <param name="expression">The property selector expression.</param>
     /// <returns>The extracted textual representation of the expression's path.</returns>
@@ -34,8 +28,8 @@ public static class ExpressionExtensions
     }
 
     /// <summary>
-    ///     Recursively parses an expression tree representing a property accessor to extract a textual representation of it's path. <br />
-    ///     The textual representation consists of the properties accessed by the expression tree flattened and separated by a dot character (".").
+    /// Recursively parses an expression tree representing a property accessor to extract a textual representation of its path. <br />
+    /// The textual representation consists of the properties accessed by the expression tree flattened and separated by a dot character (".").
     /// </summary>
     /// <param name="expression">The expression tree to parse.</param>
     /// <param name="path">The extracted textual representation of the expression's path.</param>
@@ -96,8 +90,8 @@ public static class ExpressionExtensions
     }
 
     /// <summary>
-    ///     Removes all casts or conversion operations from the nodes of the provided <see cref="Expression" />.
-    ///     Used to prevent type boxing when manipulating expression trees.
+    /// Removes all casts or conversion operations from the nodes of the provided <see cref="Expression" />.
+    /// Used to prevent type boxing when manipulating expression trees.
     /// </summary>
     /// <param name="expression">The expression to remove the conversion operations.</param>
     /// <returns>The expression without conversion or cast operations.</returns>

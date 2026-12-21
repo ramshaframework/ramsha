@@ -1,8 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha;
 
+/// <summary>
+/// Lightweight list of plain error message strings with an optional correlation identifier.
+/// </summary>
 public record ErrorList(IEnumerable<string> ErrorMessages, string? CorrelationId = null);

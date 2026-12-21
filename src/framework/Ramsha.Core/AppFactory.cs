@@ -1,23 +1,22 @@
-using System;
-using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Ramsha;
 
+/// <summary>
+/// Entry point factory for creating and configuring Ramsha application engines.
+/// </summary>
 public static class RamshaFactory
 {
+    /// <summary>Creates and configures an internal Ramsha application engine rooted at <typeparamref name="TStartupModule"/>.</summary>
     public static IInternalRamshaAppEngine CreateApp<TStartupModule>(
-      Action<AppCreationOptions>? optionsAction = null)
-      where TStartupModule : IRamshaModule
+        Action<AppCreationOptions>? optionsAction = null)
+        where TStartupModule : IRamshaModule
     {
         return CreateApp(typeof(TStartupModule), optionsAction);
     }
 
+    /// <summary>Creates and configures an internal Ramsha application engine rooted at <paramref name="startupModuleType"/>.</summary>
     public static IInternalRamshaAppEngine CreateApp(
         [NotNull] Type startupModuleType,
         Action<AppCreationOptions>? optionsAction = null)
@@ -26,7 +25,9 @@ public static class RamshaFactory
         Task.Run(() => app.ConfigureAsync()).GetAwaiter().GetResult();
         return app;
     }
-    public async static Task<IInternalRamshaAppEngine> CreateAppAsync<TStartupModule>(
+
+    /// <summary>Asynchronously creates and configures an internal Ramsha application engine rooted at <typeparamref name="TStartupModule"/>.</summary>
+    public static async Task<IInternalRamshaAppEngine> CreateAppAsync<TStartupModule>(
         Action<AppCreationOptions>? optionsAction = null)
         where TStartupModule : IRamshaModule
     {
@@ -35,7 +36,8 @@ public static class RamshaFactory
         return app;
     }
 
-    public async static Task<IInternalRamshaAppEngine> CreateAppAsync(
+    /// <summary>Asynchronously creates and configures an internal Ramsha application engine rooted at <paramref name="startupModuleType"/>.</summary>
+    public static async Task<IInternalRamshaAppEngine> CreateAppAsync(
         [NotNull] Type startupModuleType,
         Action<AppCreationOptions>? optionsAction = null)
     {
@@ -44,7 +46,8 @@ public static class RamshaFactory
         return app;
     }
 
-    public async static Task<IExternalRamshaAppEngine> CreateAppAsync<TStartupModule>(
+    /// <summary>Asynchronously creates and configures an external Ramsha application engine attached to <paramref name="services"/>.</summary>
+    public static async Task<IExternalRamshaAppEngine> CreateAppAsync<TStartupModule>(
         [NotNull] IServiceCollection services,
         Action<AppCreationOptions>? optionsAction = null)
         where TStartupModule : IRamshaModule
@@ -52,7 +55,8 @@ public static class RamshaFactory
         return await CreateAppAsync(typeof(TStartupModule), services, optionsAction);
     }
 
-    public async static Task<IExternalRamshaAppEngine> CreateAppAsync(
+    /// <summary>Asynchronously creates and configures an external Ramsha application engine attached to <paramref name="services"/>.</summary>
+    public static async Task<IExternalRamshaAppEngine> CreateAppAsync(
         [NotNull] Type startupModuleType,
         [NotNull] IServiceCollection services,
         Action<AppCreationOptions>? optionsAction = null)
@@ -62,8 +66,7 @@ public static class RamshaFactory
         return app;
     }
 
-
-
+    /// <summary>Creates and configures an external Ramsha application engine attached to <paramref name="services"/>.</summary>
     public static IExternalRamshaAppEngine CreateApp<TStartupModule>(
         [NotNull] IServiceCollection services,
         Action<AppCreationOptions>? optionsAction = null)
@@ -72,10 +75,11 @@ public static class RamshaFactory
         return CreateApp(typeof(TStartupModule), services, optionsAction);
     }
 
+    /// <summary>Creates and configures an external Ramsha application engine attached to <paramref name="services"/>.</summary>
     public static IExternalRamshaAppEngine CreateApp(
-    Type startupModuleType,
-    [NotNull] IServiceCollection services,
-    Action<AppCreationOptions>? optionsAction = null)
+        Type startupModuleType,
+        [NotNull] IServiceCollection services,
+        Action<AppCreationOptions>? optionsAction = null)
     {
         var app = new ExternalRamshaAppEngine(startupModuleType, services, options =>
         {
@@ -84,7 +88,4 @@ public static class RamshaFactory
         Task.Run(() => app.ConfigureAsync()).GetAwaiter().GetResult();
         return app;
     }
-
-
-
 }

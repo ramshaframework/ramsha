@@ -1,9 +1,11 @@
-﻿using static Ramsha.RamshaErrorsCodes;
 using System.Text.Json.Serialization;
-
+using static Ramsha.RamshaErrorsCodes;
 
 namespace Ramsha;
 
+/// <summary>
+/// Represents an HTTP 403 forbidden error result.
+/// </summary>
 [method: JsonConstructor]
 public record ForbiddenError(
     string Code = FORBIDDEN,
@@ -15,9 +17,9 @@ public record ForbiddenError(
     Code,
     Message,
     Errors,
-    Context
-)
+    Context)
 {
+    /// <summary>Initializes a <see cref="ForbiddenError"/> carrying localization format arguments.</summary>
     public ForbiddenError(
         string Code = FORBIDDEN,
         string? Message = null,
@@ -29,6 +31,7 @@ public record ForbiddenError(
         LocalizationArguments = arguments;
     }
 
+    /// <summary>Implicitly wraps this error in a completed <see cref="Task{IRamshaResult}"/>.</summary>
     public static implicit operator Task<IRamshaResult>(ForbiddenError error)
-     => Task.FromResult<IRamshaResult>(error);
+        => Task.FromResult<IRamshaResult>(error);
 }

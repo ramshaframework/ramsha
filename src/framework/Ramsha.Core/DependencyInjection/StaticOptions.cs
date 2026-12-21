@@ -1,31 +1,24 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Options;
 
 namespace Ramsha;
 
+/// <summary>
+/// Static <see cref="IOptionsSnapshot{TOptions}"/> implementation returning a fixed options instance.
+/// </summary>
 public class StaticOptions<TOptions> : IOptionsSnapshot<TOptions>
-where TOptions : class
+    where TOptions : class
 {
     private readonly TOptions _options;
 
+    /// <summary>Initializes a new instance wrapping <paramref name="options"/>.</summary>
     public StaticOptions(TOptions options)
     {
         _options = options;
     }
 
-    public TOptions Value
-    {
-        get
-        {
-            return _options;
-        }
-    }
+    /// <inheritdoc />
+    public TOptions Value => _options;
 
-    public TOptions Get(string name)
-    {
-        return _options;
-    }
+    /// <inheritdoc />
+    public TOptions Get(string name) => _options;
 }

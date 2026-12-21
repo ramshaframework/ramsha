@@ -1,4 +1,3 @@
-
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
@@ -6,6 +5,9 @@ using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Ramsha;
 
+/// <summary>
+/// Context passed to <see cref="IRamshaModule.Register"/> to declare dependencies on other modules.
+/// </summary>
 public class RegisterContext
 {
     private readonly IRamshaModuleRegistry _registry;
@@ -14,6 +16,7 @@ public class RegisterContext
     private readonly ILogger _logger;
     private readonly IConfiguration _configuration;
 
+    /// <summary>Initializes a new instance of <see cref="RegisterContext"/>.</summary>
     public RegisterContext(
         IRamshaModuleRegistry registry,
         Type currentModule,
@@ -28,16 +31,19 @@ public class RegisterContext
         _configuration = configuration ?? services.GetConfiguration();
     }
 
+    /// <summary>Gets the application configuration.</summary>
     public IConfiguration Configuration => _configuration;
+
+    /// <summary>Gets the bootstrap logger used during registration.</summary>
     public ILogger Logger => _logger;
 
-
-
+    /// <summary>Declares a dependency on module <typeparamref name="TModule"/>.</summary>
     public RegisterContext DependsOn<TModule>() where TModule : IRamshaModule
     {
         return DependsOn(typeof(TModule));
     }
 
+    /// <summary>Declares a dependency on <paramref name="moduleType"/> and registers it recursively if absent.</summary>
     public RegisterContext DependsOn(Type moduleType)
     {
         if (!typeof(IRamshaModule).IsAssignableFrom(moduleType))
@@ -81,6 +87,5 @@ public class RegisterContext
         instance.Register(dependencyContext);
 
         _logger?.LogInformation("module: {Module} registered", moduleType.Name);
-
     }
 }

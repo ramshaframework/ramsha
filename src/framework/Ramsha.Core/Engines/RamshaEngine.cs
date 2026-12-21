@@ -3,11 +3,21 @@ using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
 
+/// <summary>
+/// Base orchestrator for loading Ramsha modules, executing prepare/build phases, and running init/shutdown hooks.
+/// </summary>
 public abstract class RamshaEngine : IRamshaEngine
 {
+    /// <inheritdoc />
     public IReadOnlyList<IModuleDescriptor> Modules { get; private set; } = null!;
+
+    /// <summary>Indicates whether <see cref="ConfigureAsync"/> has already completed.</summary>
     protected bool _configured;
+
+    /// <summary>Service collection bound to this engine.</summary>
     protected readonly IServiceCollection _services;
+
+    /// <inheritdoc />
     public IServiceProvider ServiceProvider { get; private set; } = default!;
 
     internal RamshaEngine(IServiceCollection services)
@@ -18,40 +28,40 @@ public abstract class RamshaEngine : IRamshaEngine
         ConfigureCoreServices(_services);
     }
 
-
+    /// <summary>Registers core framework services and object accessors.</summary>
     protected virtual void ConfigureCoreServices(IServiceCollection services)
     {
         services.AddRamshaCoreServices();
         services.AddObjectAccessor<IServiceProvider>();
     }
 
+    /// <summary>Stores the built service provider and updates its object accessor.</summary>
     protected virtual void InternalSetServiceProvider(IServiceProvider serviceProvider)
     {
         ServiceProvider = serviceProvider;
         ServiceProvider.GetRequiredService<ObjectAccessor<IServiceProvider>>().Value = ServiceProvider;
     }
 
+    /// <summary>Replays bootstrap logs and invokes registered initialization hooks.</summary>
     protected virtual async Task InitializeAsync()
     {
-        using (var scope = ServiceProvider.CreateScope())
-        {
-            ReplayLogs(scope.ServiceProvider);
-            await scope.ServiceProvider
-                .GetRequiredService<IRamshaHooksManager>()
-                .Initialize(new InitContext(scope.ServiceProvider));
-        }
+        using var scope = ServiceProvider.CreateScope();
+        ReplayLogs(scope.ServiceProvider);
+        await scope.ServiceProvider
+            .GetRequiredService<IRamshaHooksManager>()
+            .Initialize(new InitContext(scope.ServiceProvider));
     }
 
+    /// <inheritdoc />
     public virtual async Task ShutdownAsync()
     {
-        using (var scope = ServiceProvider.CreateScope())
-        {
-            await scope.ServiceProvider
-                .GetRequiredService<IRamshaHooksManager>()
-                .Shutdown(new ShutdownContext(scope.ServiceProvider));
-        }
+        using var scope = ServiceProvider.CreateScope();
+        await scope.ServiceProvider
+            .GetRequiredService<IRamshaHooksManager>()
+            .Shutdown(new ShutdownContext(scope.ServiceProvider));
     }
 
+    /// <summary>Executes <see cref="IRamshaModule.BuildServicesAsync"/> for each module in dependency order.</summary>
     protected virtual async Task ConfigureModulesService(BuildServicesContext context, IReadOnlyList<IModuleDescriptor> modules)
     {
         foreach (var module in modules)
@@ -60,7 +70,6 @@ public abstract class RamshaEngine : IRamshaEngine
             {
                 await module.Instance.BuildServicesAsync(context);
             }
-
             catch (Exception ex)
             {
                 throw new Exception($"An error occurred during {nameof(IRamshaModule.BuildServicesAsync)} phase of the module {module.Type.AssemblyQualifiedName}. See the inner exception for details.", ex);
@@ -68,6 +77,7 @@ public abstract class RamshaEngine : IRamshaEngine
         }
     }
 
+    /// <summary>Executes <see cref="IRamshaModule.PrepareAsync"/> for each module in dependency order.</summary>
     protected virtual async Task PrepareModules(PrepareContext context, IReadOnlyList<IModuleDescriptor> modules)
     {
         foreach (var module in modules)
@@ -83,7 +93,7 @@ public abstract class RamshaEngine : IRamshaEngine
         }
     }
 
-
+    /// <inheritdoc />
     public virtual async Task ConfigureAsync()
     {
         if (_configured)
@@ -91,10 +101,8 @@ public abstract class RamshaEngine : IRamshaEngine
             throw new RamshaException("Ramsha has already configured before");
         }
 
-
         Modules = LoadModules(_services);
         RamshaAssemblyHelpers.LoadSolutionDlls();
-
 
         var prepareContext = new PrepareContext(_services);
         _services.AddSingleton(prepareContext);
@@ -110,9 +118,10 @@ public abstract class RamshaEngine : IRamshaEngine
         _configured = true;
     }
 
-
+    /// <summary>Discovers and orders module descriptors for this engine.</summary>
     protected abstract IReadOnlyList<IModuleDescriptor> LoadModules(IServiceCollection services);
 
+    /// <summary>Replays buffered bootstrap logs into the configured <see cref="ILogger{TCategoryName}"/>.</summary>
     protected virtual void ReplayLogs(IServiceProvider serviceProvider)
     {
         var logger = serviceProvider.GetService<ILogger<RamshaEngine>>();
@@ -125,7 +134,4 @@ public abstract class RamshaEngine : IRamshaEngine
         bootstrapLogger.ReplayTo(logger);
         bootstrapLogger.ClearEntries();
     }
-
-
-
 }

@@ -1,41 +1,40 @@
 using System.Collections;
 using System.Diagnostics.CodeAnalysis;
 
-namespace Ramsha.Common.Domain
+namespace Ramsha.Common.Domain;
+
+internal abstract class Iterator<TSource> : IEnumerable<TSource>, IEnumerator<TSource>
 {
-    internal abstract class Iterator<TSource> : IEnumerable<TSource>, IEnumerator<TSource>
+    private readonly int _threadId = Environment.CurrentManagedThreadId;
+
+    private protected int _state;
+    private protected TSource _current = default!;
+
+    public Iterator<TSource> GetEnumerator()
     {
-        private readonly int _threadId = Environment.CurrentManagedThreadId;
+        var enumerator = _state == 0 && _threadId == Environment.CurrentManagedThreadId ? this : Clone();
+        enumerator._state = 1;
+        return enumerator;
+    }
 
-        private protected int _state;
-        private protected TSource _current = default!;
+    public abstract Iterator<TSource> Clone();
+    public abstract bool MoveNext();
 
-        public Iterator<TSource> GetEnumerator()
-        {
-            var enumerator = _state == 0 && _threadId == Environment.CurrentManagedThreadId ? this : Clone();
-            enumerator._state = 1;
-            return enumerator;
-        }
+    public TSource Current => _current;
+    IEnumerator<TSource> IEnumerable<TSource>.GetEnumerator() => GetEnumerator();
 
-        public abstract Iterator<TSource> Clone();
-        public abstract bool MoveNext();
+    [ExcludeFromCodeCoverage]
+    object? IEnumerator.Current => Current;
 
-        public TSource Current => _current;
-        IEnumerator<TSource> IEnumerable<TSource>.GetEnumerator() => GetEnumerator();
+    [ExcludeFromCodeCoverage]
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
-        [ExcludeFromCodeCoverage]
-        object? IEnumerator.Current => Current;
+    [ExcludeFromCodeCoverage]
+    void IEnumerator.Reset() => throw new NotSupportedException();
 
-        [ExcludeFromCodeCoverage]
-        IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
-
-        [ExcludeFromCodeCoverage]
-        void IEnumerator.Reset() => throw new NotSupportedException();
-
-        public virtual void Dispose()
-        {
-            _current = default!;
-            _state = -1;
-        }
+    public virtual void Dispose()
+    {
+        _current = default!;
+        _state = -1;
     }
 }

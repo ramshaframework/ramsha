@@ -1,6 +1,8 @@
 namespace Ramsha;
 
-/// <summary>Controls which IStringLocalizer resource supplies error-code messages.</summary>
+/// <summary>
+/// Controls which IStringLocalizer resource supplies error-code messages.
+/// </summary>
 public class RamshaErrorLocalizationOptions
 {
     /// <summary>

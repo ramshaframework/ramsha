@@ -1,35 +1,37 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyModel;
 
 namespace Ramsha;
 
+/// <summary>
+/// Discovers loaded assemblies that directly or transitively reference Ramsha marker types.
+/// </summary>
 public class RamshaAssemblyHelpers
 {
-    private static bool _loaded = false;
+    private static bool _loaded;
     private static List<Assembly> _cachedAssemblies = [];
     private static readonly object _lock = new();
 
+    /// <summary>Caches non-dynamic loaded assemblies excluding framework prefixes.</summary>
     public static void LoadSolutionDlls(string[]? exclude = null)
     {
         lock (_lock)
         {
-            if (_loaded) return;
+            if (_loaded)
+            {
+                return;
+            }
 
             exclude ??= ["Microsoft.", "System.", "AspNetCore"];
 
             _cachedAssemblies = AppDomain.CurrentDomain.GetAssemblies()
-            .Where(a => !a.IsDynamic && !string.IsNullOrWhiteSpace(a.FullName) && !exclude.Any(a.FullName.StartsWith))
-            .ToList();
+                .Where(a => !a.IsDynamic && !string.IsNullOrWhiteSpace(a.FullName) && !exclude.Any(a.FullName.StartsWith))
+                .ToList();
 
             _loaded = true;
         }
     }
 
-
+    /// <summary>Returns assemblies that directly or transitively reference the assembly declaring <paramref name="type"/>.</summary>
     public static IEnumerable<Assembly> GetAssembliesWithAccessTo(Type type)
     {
         var target = type.Assembly.GetName().Name!;
@@ -38,7 +40,9 @@ public class RamshaAssemblyHelpers
         foreach (var asm in _cachedAssemblies)
         {
             if (HasReferenceRecursive(asm, target, new HashSet<string>()))
+            {
                 result.Add(asm);
+            }
         }
 
         result.Add(type.Assembly);
@@ -48,32 +52,42 @@ public class RamshaAssemblyHelpers
     private static bool HasReferenceRecursive(Assembly asm, string target, HashSet<string> visited)
     {
         if (!visited.Add(asm.GetName().Name!))
+        {
             return false;
+        }
 
         try
         {
             foreach (var r in asm.GetReferencedAssemblies())
             {
                 if (string.Equals(r.Name, target, StringComparison.OrdinalIgnoreCase))
+                {
                     return true;
+                }
 
                 var loaded = _cachedAssemblies
                     .FirstOrDefault(a => string.Equals(a.GetName().Name, r.Name, StringComparison.OrdinalIgnoreCase));
 
                 if (loaded != null && HasReferenceRecursive(loaded, target, visited))
+                {
                     return true;
+                }
             }
         }
-        catch { }
+        catch
+        {
+        }
 
         return false;
     }
 
+    /// <summary>Returns assemblies with transitive access to <see cref="IRamshaModule"/>.</summary>
     public static IEnumerable<Assembly> GetAssembliesWithAccessToRamsha()
     {
         return GetAssembliesWithAccessTo(typeof(IRamshaModule));
     }
 
+    /// <summary>Returns assemblies that directly reference the assembly declaring <paramref name="referenceMarker"/>.</summary>
     public static IEnumerable<Assembly> GetAssembliesWithDirectReferenceTo(Type referenceMarker)
     {
         var ramshaAssembly = referenceMarker.Assembly;
@@ -85,7 +99,7 @@ public class RamshaAssemblyHelpers
                 try
                 {
                     return a.GetReferencedAssemblies()
-                            .Any(r => string.Equals(r.Name, ramshaName, StringComparison.OrdinalIgnoreCase));
+                        .Any(r => string.Equals(r.Name, ramshaName, StringComparison.OrdinalIgnoreCase));
                 }
                 catch
                 {
@@ -98,5 +112,4 @@ public class RamshaAssemblyHelpers
 
         return referencing.Distinct().ToList();
     }
-
 }

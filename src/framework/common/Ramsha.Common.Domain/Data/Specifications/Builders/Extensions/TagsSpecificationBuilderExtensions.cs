@@ -1,12 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.Common.Domain;
 
 public static partial class SpecificationBuilderExtensions
 {
+    /// <summary>Adds a diagnostic query tag to the specification.</summary>
     public static ISpecificationBuilder<T, TResult> TagWith<T, TResult>(
         this ISpecificationBuilder<T, TResult> builder,
         string tag)
@@ -15,6 +11,7 @@ public static partial class SpecificationBuilderExtensions
         return builder;
     }
 
+    /// <summary>Conditionally adds a diagnostic query tag to the specification.</summary>
     public static ISpecificationBuilder<T, TResult> TagWith<T, TResult>(
         this ISpecificationBuilder<T, TResult> builder,
         string tag,
@@ -24,11 +21,13 @@ public static partial class SpecificationBuilderExtensions
         return builder;
     }
 
+    /// <summary>Adds a diagnostic query tag to the specification.</summary>
     public static ISpecificationBuilder<T> TagWith<T>(
         this ISpecificationBuilder<T> builder,
         string tag)
         => TagWith(builder, tag, true);
 
+    /// <summary>Conditionally adds a diagnostic query tag to the specification.</summary>
     public static ISpecificationBuilder<T> TagWith<T>(
         this ISpecificationBuilder<T> builder,
         string tag,
@@ -42,4 +41,3 @@ public static partial class SpecificationBuilderExtensions
         return builder;
     }
 }
-

@@ -1,17 +1,18 @@
-using System;
-using System.Collections.Generic;
 using System.ComponentModel;
-using System.Linq;
 using System.Reflection;
-using System.Runtime.InteropServices;
-using System.Threading.Tasks;
 
 namespace Ramsha.Common.Domain;
 
+/// <summary>
+/// Utility helpers for converting entity identifiers and discovering primary key types.
+/// </summary>
 public static class EntityHelper
 {
+    /// <summary>
+    /// Converts a string representation into the strongly typed identifier <typeparamref name="TId"/>.
+    /// </summary>
     public static TId? ConvertId<TId>(string stringId)
-    where TId : IEquatable<TId>
+        where TId : IEquatable<TId>
     {
         var id = default(TId);
 
@@ -24,8 +25,14 @@ public static class EntityHelper
         {
             id = (TId)Convert.ChangeType(stringId, typeof(TId));
         }
+
         return id;
     }
+
+    /// <summary>
+    /// Finds the primary key type parameter declared by <see cref="IEntity{TId}"/> on <paramref name="entityType"/>,
+    /// or <see langword="null"/> if the entity has no single typed key.
+    /// </summary>
     public static Type? FindPrimaryKeyType(Type entityType)
     {
         if (!typeof(IEntity).IsAssignableFrom(entityType))

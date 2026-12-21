@@ -1,58 +1,79 @@
-namespace Ramsha.Common.Domain
+namespace Ramsha.Common.Domain;
+
+/// <summary>
+/// Applies specification <c>Where</c> filter predicates to queries and in-memory sequences.
+/// </summary>
+public class WhereEvaluator : IEvaluator, IInMemoryEvaluator
 {
-    public class WhereEvaluator : IEvaluator, IInMemoryEvaluator
+    /// <summary>Gets the singleton evaluator instance.</summary>
+    public static WhereEvaluator Instance { get; } = new WhereEvaluator();
+
+    private WhereEvaluator()
     {
-        public static WhereEvaluator Instance { get; } = new WhereEvaluator();
-        private WhereEvaluator() { }
+    }
 
-        public bool IsCriteriaEvaluator { get; } = true;
+    /// <inheritdoc />
+    public bool IsCriteriaEvaluator { get; } = true;
 
-        public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    /// <inheritdoc />
+    public IQueryable<T> GetQuery<T>(IQueryable<T> query, ISpecification<T> specification) where T : class
+    {
+        if (specification is Specification<T> spec)
         {
-            if (specification is Specification<T> spec)
+            if (spec.OneOrManyWhereExpressions.IsEmpty)
             {
-                if (spec.OneOrManyWhereExpressions.IsEmpty) return query;
-                if (spec.OneOrManyWhereExpressions.SingleOrDefault is { } whereExpression)
-                {
-                    return query.Where(whereExpression.Filter);
-                }
-
-                foreach (var whereExpr in spec.OneOrManyWhereExpressions.List)
-                {
-                    query = query.Where(whereExpr.Filter);
-                }
                 return query;
             }
 
-            foreach (var whereExpression in specification.WhereExpressions)
+            if (spec.OneOrManyWhereExpressions.SingleOrDefault is { } whereExpression)
             {
-                query = query.Where(whereExpression.Filter);
+                return query.Where(whereExpression.Filter);
             }
+
+            foreach (var whereExpr in spec.OneOrManyWhereExpressions.List)
+            {
+                query = query.Where(whereExpr.Filter);
+            }
+
             return query;
         }
 
-        public IEnumerable<T> Evaluate<T>(IEnumerable<T> query, ISpecification<T> specification)
+        foreach (var whereExpression in specification.WhereExpressions)
         {
-            if (specification is Specification<T> spec)
-            {
-                if (spec.OneOrManyWhereExpressions.IsEmpty) return query;
-                if (spec.OneOrManyWhereExpressions.SingleOrDefault is { } whereExpression)
-                {
-                    return query.Where(whereExpression.FilterFunc);
-                }
+            query = query.Where(whereExpression.Filter);
+        }
 
-                foreach (var whereExpr in spec.OneOrManyWhereExpressions.List)
-                {
-                    query = query.Where(whereExpr.FilterFunc);
-                }
+        return query;
+    }
+
+    /// <inheritdoc />
+    public IEnumerable<T> Evaluate<T>(IEnumerable<T> query, ISpecification<T> specification)
+    {
+        if (specification is Specification<T> spec)
+        {
+            if (spec.OneOrManyWhereExpressions.IsEmpty)
+            {
                 return query;
             }
 
-            foreach (var whereExpression in specification.WhereExpressions)
+            if (spec.OneOrManyWhereExpressions.SingleOrDefault is { } whereExpression)
             {
-                query = query.Where(whereExpression.FilterFunc);
+                return query.Where(whereExpression.FilterFunc);
             }
+
+            foreach (var whereExpr in spec.OneOrManyWhereExpressions.List)
+            {
+                query = query.Where(whereExpr.FilterFunc);
+            }
+
             return query;
         }
+
+        foreach (var whereExpression in specification.WhereExpressions)
+        {
+            query = query.Where(whereExpression.FilterFunc);
+        }
+
+        return query;
     }
 }

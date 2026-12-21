@@ -1,10 +1,19 @@
-namespace Ramsha.Common.Domain
+namespace Ramsha.Common.Domain;
+
+/// <summary>
+/// Ordering operations supported by specifications.
+/// </summary>
+public enum OrderTypeEnum
 {
-    public enum OrderTypeEnum
-    {
-        OrderBy = 1,
-        OrderByDescending = 2,
-        ThenBy = 3,
-        ThenByDescending = 4
-    }
+    /// <summary>Primary ascending sort.</summary>
+    OrderBy = 1,
+
+    /// <summary>Primary descending sort.</summary>
+    OrderByDescending = 2,
+
+    /// <summary>Secondary ascending sort.</summary>
+    ThenBy = 3,
+
+    /// <summary>Secondary descending sort.</summary>
+    ThenByDescending = 4
 }

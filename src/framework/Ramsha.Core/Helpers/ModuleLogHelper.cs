@@ -1,22 +1,29 @@
-
 using System.Text;
 using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
 
+/// <summary>
+/// Formats and logs an ASCII/Unicode diagram of module dependencies.
+/// </summary>
 public static class ModuleLogHelper
 {
+    /// <summary>Logs the rendered module dependency tree at <paramref name="logLevel"/> if enabled.</summary>
     public static void LogModuleDiagram(
         this ILogger logger,
         IEnumerable<IModuleDescriptor> descriptors,
         LogLevel logLevel = LogLevel.Debug)
     {
-        if (!logger.IsEnabled(logLevel)) return;
+        if (!logger.IsEnabled(logLevel))
+        {
+            return;
+        }
 
         var diagram = BuildModuleTreeDiagram(descriptors);
         logger.Log(logLevel, diagram);
     }
 
+    /// <summary>Builds a formatted dependency tree diagram string from <paramref name="descriptors"/>.</summary>
     public static string BuildModuleTreeDiagram(IEnumerable<IModuleDescriptor> descriptors)
     {
         var sb = new StringBuilder();
@@ -43,7 +50,7 @@ public static class ModuleLogHelper
 
         var roots = descriptorList
             .Where(d => !allDependencyTypes.Contains(d.Type))
-            .OrderByDescending(d => d.Dependencies.Count())  // Prefer modules with more dependencies as primary root
+            .OrderByDescending(d => d.Dependencies.Count()) // Prefer modules with more dependencies as primary root
             .ToList();
 
         // If no roots found (pure circular dependencies), pick the module with most dependencies
@@ -64,6 +71,7 @@ public static class ModuleLogHelper
                 sb.AppendLine("─────────────────────────────────────────────────────────────────");
                 sb.AppendLine();
             }
+
             BuildTopDownTree(sb, roots[i], moduleLookup, visited, 0, new List<bool>(), new HashSet<Type>());
         }
 
@@ -222,7 +230,10 @@ public static class ModuleLogHelper
 
     private static string GetIndent(int level, List<bool> isLastAtLevel)
     {
-        if (level == 0) return "";
+        if (level == 0)
+        {
+            return "";
+        }
 
         var sb = new StringBuilder();
 
@@ -244,8 +255,6 @@ public static class ModuleLogHelper
 
         return sb.ToString();
     }
-
-
 
     private static void CalculateDepths(
         IModuleDescriptor module,
@@ -287,5 +296,4 @@ public static class ModuleLogHelper
 
         currentPath.Remove(module.Type);
     }
-
 }

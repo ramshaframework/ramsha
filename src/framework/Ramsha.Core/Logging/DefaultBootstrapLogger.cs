@@ -2,16 +2,26 @@ using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
 
+/// <summary>
+/// Default in-memory <see cref="IBootstrapLogger{T}"/> that replays buffered entries once logging is available.
+/// </summary>
 public class DefaultBootstrapLogger<T> : IBootstrapLogger<T>
 {
     private readonly List<BootstrapLogEntry> _entries = new();
 
+    /// <inheritdoc />
     public IDisposable BeginScope<TState>(TState state) where TState : notnull
         => NullScope.Instance;
 
+    /// <inheritdoc />
     public bool IsEnabled(LogLevel logLevel) => logLevel != LogLevel.None;
 
-    public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception,
+    /// <inheritdoc />
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
         Func<TState, Exception?, string> formatter)
     {
         _entries.Add(new BootstrapLogEntry
@@ -24,6 +34,7 @@ public class DefaultBootstrapLogger<T> : IBootstrapLogger<T>
         });
     }
 
+    /// <inheritdoc />
     public void ReplayTo(ILogger<T> realLogger)
     {
         foreach (var entry in _entries)
@@ -32,12 +43,13 @@ public class DefaultBootstrapLogger<T> : IBootstrapLogger<T>
         }
     }
 
+    /// <inheritdoc />
     public void ClearEntries()
     {
         _entries.Clear();
     }
 
-    private class NullScope : IDisposable
+    private sealed class NullScope : IDisposable
     {
         public static readonly NullScope Instance = new();
         public void Dispose() { }

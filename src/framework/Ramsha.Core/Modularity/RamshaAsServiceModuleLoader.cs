@@ -3,12 +3,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
 
+/// <summary>
+/// Loads and topologically sorts one or more starter modules for host-integrated Ramsha setups.
+/// </summary>
 public class RamshaAsServiceModuleLoader
 {
+    /// <summary>Loads modules starting from <paramref name="starterModuleTypes"/>.</summary>
     public IModuleDescriptor[] LoadModules(
-           IServiceCollection services,
-           Type[] starterModuleTypes,
-           ILogger logger)
+        IServiceCollection services,
+        Type[] starterModuleTypes,
+        ILogger logger)
     {
         var registry = new RamshaModuleRegistry();
         var allModules = new List<IRamshaModule>();
@@ -22,7 +26,6 @@ public class RamshaAsServiceModuleLoader
             services.AddSingleton(starterType, starterInstance);
             allModules.Add(starterInstance);
         }
-
 
         foreach (var moduleInstance in allModules)
         {
@@ -40,14 +43,17 @@ public class RamshaAsServiceModuleLoader
         var descriptors = BuildDescriptorGraph(registry, logger);
         var sortedDescriptors = SortModulesByDependency(descriptors);
 
-        logger.LogInformation("Loaded {TotalCount} modules",
-            sortedDescriptors.Count, starterModuleTypes.Length);
+        logger.LogInformation(
+            "Loaded {TotalCount} modules",
+            sortedDescriptors.Count,
+            starterModuleTypes.Length);
 
         ModuleLogHelper.LogModuleDiagram(logger, sortedDescriptors);
 
         return sortedDescriptors.ToArray();
     }
 
+    /// <summary>Loads modules starting from existing <paramref name="starterModuleInstances"/>.</summary>
     public IModuleDescriptor[] LoadModules(
         IServiceCollection services,
         IRamshaModule[] starterModuleInstances,
@@ -83,8 +89,10 @@ public class RamshaAsServiceModuleLoader
         var descriptors = BuildDescriptorGraph(registry, logger);
         var sortedDescriptors = SortModulesByDependency(descriptors);
 
-        logger.LogInformation("Loaded {TotalCount} modules from {StarterCount} starters",
-            sortedDescriptors.Count, starterModuleInstances.Length);
+        logger.LogInformation(
+            "Loaded {TotalCount} modules from {StarterCount} starters",
+            sortedDescriptors.Count,
+            starterModuleInstances.Length);
 
         ModuleLogHelper.LogModuleDiagram(logger, sortedDescriptors);
 
@@ -147,7 +155,8 @@ public class RamshaAsServiceModuleLoader
                 {
                     logger.LogWarning(
                         "Dependency {Dependency} of module {Module} not found in registry",
-                        depType.Name, moduleType.Name);
+                        depType.Name,
+                        moduleType.Name);
                 }
             }
         }
@@ -173,7 +182,10 @@ public class RamshaAsServiceModuleLoader
                 return;
             }
 
-            if (visited.Contains(moduleType)) return;
+            if (visited.Contains(moduleType))
+            {
+                return;
+            }
 
             tempMark.Add(moduleType);
 
@@ -182,7 +194,10 @@ public class RamshaAsServiceModuleLoader
                 foreach (var dep in descriptor.Dependencies)
                 {
                     Visit(dep.Type);
-                    if (cycleDetected) return;
+                    if (cycleDetected)
+                    {
+                        return;
+                    }
                 }
             }
 
@@ -211,5 +226,4 @@ public class RamshaAsServiceModuleLoader
 
         return result;
     }
-
 }

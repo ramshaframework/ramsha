@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.Common.Domain;
 
+/// <summary>
+/// Marker abstraction for persistence DbContexts used by Ramsha domain infrastructure.
+/// </summary>
 public interface IRamshaDbContext
 {
-
 }

@@ -1,33 +1,40 @@
-
 using Microsoft.Extensions.DependencyInjection;
-using Ramsha;
 using Ramsha.UnitOfWork.Abstractions;
 using static Ramsha.RamshaErrorsCodes;
 
 namespace Ramsha.Common.Domain;
 
-
+/// <summary>
+/// Base class for domain managers exposing unit-of-work helpers and typed result factory methods.
+/// </summary>
 public abstract class RamshaDomainManager
 {
+    /// <summary>Gets or sets the property-injected service provider.</summary>
     [Injectable]
     public IServiceProvider ServiceProvider { get; set; } = default!;
+
+    /// <summary>Gets the <see cref="IUnitOfWorkManager"/>.</summary>
     protected IUnitOfWorkManager UnitOfWorkManager => ServiceProvider.GetLazyService<IUnitOfWorkManager>().Value;
 
-
+    /// <summary>Executes <paramref name="action"/> inside a transactional unit of work.</summary>
     protected Task<T> TransactionalUnitOfWork<T>(Func<Task<T>> action)
     {
         return UnitOfWork(action, true);
     }
+
+    /// <summary>Executes <paramref name="action"/> inside a transactional unit of work.</summary>
     protected Task TransactionalUnitOfWork(Func<Task> action)
     {
         return UnitOfWork(action, true);
     }
 
-    protected async Task<T> UnitOfWork<T>(
-     Func<Task<T>> action, bool isTransactional = false)
+    /// <summary>Executes <paramref name="action"/> inside a reserved or newly created unit of work.</summary>
+    protected async Task<T> UnitOfWork<T>(Func<Task<T>> action, bool isTransactional = false)
     {
-        var options = new UnitOfWorkOptions();
-        options.IsTransactional = isTransactional;
+        var options = new UnitOfWorkOptions
+        {
+            IsTransactional = isTransactional
+        };
 
         if (UnitOfWorkManager.TryBeginReserved(
                 RamshaUnitOfWorkReservationNames.ActionUnitOfWorkReservationName,
@@ -38,22 +45,23 @@ public abstract class RamshaDomainManager
             {
                 await UnitOfWorkManager.Current.SaveChangesAsync();
             }
+
             return result;
         }
 
-        using (var uow = UnitOfWorkManager.Begin(options))
-        {
-            var result = await action();
-            await uow.CompleteAsync();
-            return result;
-        }
+        using var uow = UnitOfWorkManager.Begin(options);
+        var value = await action();
+        await uow.CompleteAsync();
+        return value;
     }
 
-
+    /// <summary>Executes <paramref name="action"/> inside a reserved or newly created unit of work.</summary>
     protected async Task UnitOfWork(Func<Task> action, bool isTransactional = false)
     {
-        var options = new UnitOfWorkOptions();
-        options.IsTransactional = isTransactional;
+        var options = new UnitOfWorkOptions
+        {
+            IsTransactional = isTransactional
+        };
 
         if (UnitOfWorkManager.TryBeginReserved(
                 RamshaUnitOfWorkReservationNames.ActionUnitOfWorkReservationName,
@@ -64,54 +72,59 @@ public abstract class RamshaDomainManager
             {
                 await UnitOfWorkManager.Current.SaveChangesAsync();
             }
+
             return;
         }
 
-        using (var uow = UnitOfWorkManager.Begin(options))
-        {
-            await action();
-            await uow.CompleteAsync();
-        }
+        using var uow = UnitOfWorkManager.Begin(options);
+        await action();
+        await uow.CompleteAsync();
     }
 
+    /// <summary>Gets a shared no-content success result.</summary>
     protected NoContentResult NoContent => RamshaResults.NoContent;
 
-    protected SuccessResult Success()
-    => RamshaResults.Success();
+    /// <summary>Creates an empty success result.</summary>
+    protected SuccessResult Success() => RamshaResults.Success();
 
-    protected SuccessResult<TValue> Success<TValue>(TValue value)
-        => RamshaResults.Success(value);
+    /// <summary>Creates a success result carrying <paramref name="value"/>.</summary>
+    protected SuccessResult<TValue> Success<TValue>(TValue value) => RamshaResults.Success(value);
 
+    /// <summary>Creates an accepted background-job result.</summary>
     protected AcceptedResult Accepted(JobInfo job) => RamshaResults.Accepted(job);
 
-    protected NotFoundError NotFound()
-        => RamshaResults.NotFound();
+    /// <summary>Creates a default not-found error result.</summary>
+    protected NotFoundError NotFound() => RamshaResults.NotFound();
 
+    /// <summary>Creates a parameterized not-found error result.</summary>
     protected NotFoundError NotFound(string code = NOT_FOUND, string? message = null, IEnumerable<NamedError>? errors = null)
         => RamshaResults.NotFound(code, message, errors);
 
-    protected InvalidError Invalid()
-    => RamshaResults.Invalid();
+    /// <summary>Creates a default validation error result.</summary>
+    protected InvalidError Invalid() => RamshaResults.Invalid();
 
+    /// <summary>Creates a parameterized validation error result.</summary>
     protected InvalidError Invalid(string code = INVALID, string? message = null, IEnumerable<NamedError>? errors = null)
         => RamshaResults.Invalid(code, message, errors);
 
+    /// <summary>Creates a default unauthenticated error result.</summary>
+    protected UnauthenticatedError Unauthenticated() => RamshaResults.Unauthenticated();
 
-    protected UnauthenticatedError Unauthenticated()
-        => RamshaResults.Unauthenticated();
-
+    /// <summary>Creates a parameterized unauthenticated error result.</summary>
     protected UnauthenticatedError Unauthenticated(string code = UNAUTHENTICATED, string? message = null, IEnumerable<NamedError>? errors = null)
         => RamshaResults.Unauthenticated(code, message, errors);
 
-    protected ForbiddenError Forbidden()
-        => RamshaResults.Forbidden();
+    /// <summary>Creates a default forbidden error result.</summary>
+    protected ForbiddenError Forbidden() => RamshaResults.Forbidden();
 
+    /// <summary>Creates a parameterized forbidden error result.</summary>
     protected ForbiddenError Forbidden(string code = FORBIDDEN, string? message = null, IEnumerable<NamedError>? errors = null)
         => RamshaResults.Forbidden(code, message, errors);
 
-    protected InternalError InternalError()
-        => RamshaResults.InternalError();
+    /// <summary>Creates a default internal server error result.</summary>
+    protected InternalError InternalError() => RamshaResults.InternalError();
 
+    /// <summary>Creates a parameterized internal server error result.</summary>
     protected InternalError InternalError(string code = INTERNAL_ERROR, string? message = null, IEnumerable<NamedError>? errors = null)
         => RamshaResults.InternalError(code, message, errors);
 }

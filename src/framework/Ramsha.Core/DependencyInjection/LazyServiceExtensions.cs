@@ -1,11 +1,8 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.Core.DependencyInjection;
 
+/// <summary>
+/// Placeholder class for lazy service extension helpers.
+/// </summary>
 public class LazyServiceExtensions
 {
-
 }

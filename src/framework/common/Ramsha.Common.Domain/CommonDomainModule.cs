@@ -1,27 +1,32 @@
-﻿using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.Authorization;
 using Ramsha.Caching;
 using Ramsha.Files;
 using Ramsha.Localization;
-using Ramsha.Security;
 using Ramsha.Settings;
 
 namespace Ramsha.Common.Domain;
 
+/// <summary>
+/// Core domain module registering connection string resolution, global query filters,
+/// and shared domain services.
+/// </summary>
 public class CommonDomainModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
     {
         base.Register(context);
         context
-         .DependsOn<CachingModule>()
-        .DependsOn<LocalizationModule>()
-        .DependsOn<AuthorizationModule>()
-        .DependsOn<SettingsModule>()
-        .DependsOn<FilesModule>();
-
+            .DependsOn<CachingModule>()
+            .DependsOn<LocalizationModule>()
+            .DependsOn<AuthorizationModule>()
+            .DependsOn<SettingsModule>()
+            .DependsOn<FilesModule>();
     }
+
+    /// <inheritdoc />
     public override void Prepare(PrepareContext context)
     {
         base.Prepare(context);
@@ -32,15 +37,12 @@ public class CommonDomainModule : RamshaModule
         });
     }
 
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         base.BuildServices(context);
 
-
         var testOptions = context.Services.ExecutePreparedOptions<TestDomainOptions>();
-
-
-
 
         context.Services.AddTransient<IConnectionStringResolver, DefaultConnectionStringResolver>();
 

@@ -2,17 +2,30 @@ using System.Net;
 
 namespace Ramsha;
 
+/// <summary>
+/// Standardized outcome status codes aligned with HTTP status codes.
+/// </summary>
 public enum RamshaResultStatus : ushort
 {
+    /// <summary>Placeholder unknown status code.</summary>
     _ = 999,
+
+    /// <summary>Unknown status.</summary>
     Unknown = _,
+
+    /// <summary>Network failure status.</summary>
     NetworkError = 0,
+
+    /// <summary>Generic error status.</summary>
     Error,
 
+    /// <summary>Operation aborted by the caller.</summary>
     Aborted = 499,
+
+    /// <summary>Unexpected failure status.</summary>
     Unexpected = 599,
 
-    //==============
+    // ==============
     // Success codes
 
     /// <summary>
@@ -39,7 +52,7 @@ public enum RamshaResultStatus : ushort
     /// </summary>
     Accepted = HttpStatusCode.Accepted,
 
-    //====================================
+    // ====================================
     // Authentication-related status codes
 
     /// <summary>
@@ -57,7 +70,7 @@ public enum RamshaResultStatus : ushort
     /// </summary>
     PaymentRequired = HttpStatusCode.PaymentRequired,
 
-    //===================
+    // ===================
     // Client error codes
     // Managed by ASP.NET and Kestrel without custom handling.
 
@@ -76,7 +89,7 @@ public enum RamshaResultStatus : ushort
     /// </summary>
     TooManyRequests = HttpStatusCode.TooManyRequests,
 
-    //=======================
+    // =======================
     // Processing error codes
 
     /// <summary>
@@ -99,7 +112,7 @@ public enum RamshaResultStatus : ushort
     /// </summary>
     WrongContext = Teapot,
 
-    //==================
+    // ==================
     // Critical error codes
 
     /// <summary>

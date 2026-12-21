@@ -5,17 +5,24 @@ using Microsoft.Extensions.Options;
 
 namespace Ramsha;
 
+/// <summary>
+/// Resolves localized messages for <see cref="IRamshaErrorResult"/> instances in the active request culture.
+/// </summary>
 public interface IRamshaErrorLocalizer
 {
     /// <summary>Returns a request-culture snapshot without mutating the original result.</summary>
     RamshaErrorResult Localize(IRamshaErrorResult error);
 }
 
+/// <summary>
+/// Default <see cref="IRamshaErrorLocalizer"/> backed by <see cref="IStringLocalizerFactory"/>.
+/// </summary>
 public class RamshaErrorLocalizer(
     IStringLocalizerFactory factory,
     IOptions<RamshaErrorLocalizationOptions> options,
     ILogger<RamshaErrorLocalizer> logger) : IRamshaErrorLocalizer
 {
+    /// <inheritdoc />
     public RamshaErrorResult Localize(IRamshaErrorResult error)
         => error.LocalizeMessages(Translate);
 
@@ -29,9 +36,14 @@ public class RamshaErrorLocalizer(
             {
                 var localizer = factory.Create(type);
                 var text = localizer[code];
-                if (text.ResourceNotFound || string.IsNullOrWhiteSpace(text.Value)) continue;
+                if (text.ResourceNotFound || string.IsNullOrWhiteSpace(text.Value))
+                {
+                    continue;
+                }
+
                 return arguments is { Length: > 0 } ? localizer[code, arguments!].Value : text.Value;
             }
+
             return code;
         }
         catch (Exception exception)
@@ -44,6 +56,9 @@ public class RamshaErrorLocalizer(
     }
 }
 
+/// <summary>
+/// Extension methods for producing localized copies of <see cref="IRamshaErrorResult"/> instances.
+/// </summary>
 public static class RamshaErrorLocalizationExtensions
 {
     /// <summary>
@@ -58,29 +73,56 @@ public static class RamshaErrorLocalizationExtensions
         {
             var template = translate(code);
             if (template == code || string.IsNullOrWhiteSpace(template) || arguments is not { Length: > 0 })
+            {
                 return template;
-            try { return string.Format(CultureInfo.CurrentCulture, template, arguments); }
-            catch (FormatException) { return code; }
+            }
+
+            try
+            {
+                return string.Format(CultureInfo.CurrentCulture, template, arguments);
+            }
+            catch (FormatException)
+            {
+                return code;
+            }
         });
     }
 
-    internal static RamshaErrorResult LocalizeMessages(this IRamshaErrorResult error,
+    internal static RamshaErrorResult LocalizeMessages(
+        this IRamshaErrorResult error,
         Func<string, object?[]?, Type?, string?> translate)
     {
         ArgumentNullException.ThrowIfNull(error);
+
         string? Message(string? code, string? message, object?[]? arguments, Type? resourceType)
         {
-            if (!string.IsNullOrWhiteSpace(message)) return message;
-            if (string.IsNullOrWhiteSpace(code)) return message;
+            if (!string.IsNullOrWhiteSpace(message))
+            {
+                return message;
+            }
+
+            if (string.IsNullOrWhiteSpace(code))
+            {
+                return message;
+            }
+
             var translated = translate(code, arguments, resourceType);
             return string.IsNullOrWhiteSpace(translated) ? code : translated;
         }
 
-        return new(error.Status, error.Code, Message(error.LocalizationKey ?? error.Code, error.Message, error.LocalizationArguments, error.LocalizationResourceType),
+        return new(
+            error.Status,
+            error.Code,
+            Message(error.LocalizationKey ?? error.Code, error.Message, error.LocalizationArguments, error.LocalizationResourceType),
             error.Errors?.Select(item => item with
             {
                 Message = Message(item.LocalizationKey ?? item.Code, item.Message, item.LocalizationArguments, item.LocalizationResourceType)
-            }).ToArray(), error.Context)
-        { LocalizationArguments = error.LocalizationArguments, LocalizationKey = error.LocalizationKey, LocalizationResourceType = error.LocalizationResourceType };
+            }).ToArray(),
+            error.Context)
+        {
+            LocalizationArguments = error.LocalizationArguments,
+            LocalizationKey = error.LocalizationKey,
+            LocalizationResourceType = error.LocalizationResourceType
+        };
     }
 }

@@ -1,4 +1,3 @@
-
 using System.Text.Json.Serialization;
 
 namespace Ramsha;
@@ -17,13 +16,19 @@ public record NamedError(
     string? Code = null
 )
 {
+    /// <summary>Gets optional composite-format arguments used during localization.</summary>
     [JsonIgnore]
     public object?[]? LocalizationArguments { get; init; }
+
+    /// <summary>Gets an optional explicit localization key overriding <see cref="Code"/>.</summary>
     [JsonIgnore]
     public string? LocalizationKey { get; init; }
+
+    /// <summary>Gets an optional resource type overriding the default error resource.</summary>
     [JsonIgnore]
     public Type? LocalizationResourceType { get; init; }
 
+    /// <summary>Initializes a <see cref="NamedError"/> carrying localization format arguments.</summary>
     public NamedError(string Key, string? Message = null, string? Code = null, params object?[] arguments)
         : this(Key, Message, Code)
     {
@@ -34,12 +39,9 @@ public record NamedError(
 /// <summary>
 /// Provides detailed information about a key-specific error.
 /// </summary>
-/// <param name="Message">A human-readable error message for the key error.</param>
-/// <param name="Code">A machine-readable error code for the key error.</param>
 /// <param name="Severity">Severity of the error detail.</param>
 /// <param name="Meta">Optional extensibility payload.</param>
 public record NamedErrorDetails(
-
     ErrorSeverity Severity = ErrorSeverity.Error,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] object? Meta = null
 );
@@ -49,7 +51,12 @@ public record NamedErrorDetails(
 /// </summary>
 public enum ErrorSeverity
 {
+    /// <summary>Fatal or blocking error.</summary>
     Error,
+
+    /// <summary>Non-blocking warning.</summary>
     Warning,
+
+    /// <summary>Informational diagnostic message.</summary>
     Information,
 }

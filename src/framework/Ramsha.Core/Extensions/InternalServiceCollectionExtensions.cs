@@ -1,6 +1,3 @@
-
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha;
 
@@ -33,6 +30,7 @@ internal static class InternalServiceCollectionExtensions
             services.AddTransient(hook);
         }
     }
+
     internal static void AddRamshaCoreServices(this IServiceCollection services)
     {
         AddMicrosoftCoreServices(services);
@@ -42,5 +40,3 @@ internal static class InternalServiceCollectionExtensions
         services.PrepareOptions<RamshaTypeReplacementOptions>(options => { });
     }
 }
-
-

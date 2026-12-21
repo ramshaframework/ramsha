@@ -1,4 +1,3 @@
-
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -6,15 +5,14 @@ namespace Ramsha;
 
 [AttributeUsage(AttributeTargets.Interface, Inherited = false, AllowMultiple = false)]
 internal sealed class IRamshaResultJsonConverterAttribute()
-    : JsonConverterAttribute(typeof(RamshaResultJsonConverter))
-    ;
+    : JsonConverterAttribute(typeof(RamshaResultJsonConverter));
 
 internal class RamshaResultJsonConverter : JsonConverter<IRamshaResult>
 {
     public override IRamshaResult Read(
-            ref Utf8JsonReader reader,
-            Type typeToConvert,
-            JsonSerializerOptions options)
+        ref Utf8JsonReader reader,
+        Type typeToConvert,
+        JsonSerializerOptions options)
     {
         throw new NotImplementedException();
     }

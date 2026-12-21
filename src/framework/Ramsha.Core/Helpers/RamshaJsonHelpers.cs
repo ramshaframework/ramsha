@@ -1,21 +1,25 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
-using System.Threading.Tasks;
 
 namespace Ramsha;
 
+/// <summary>
+/// Helpers for shallow-merging JSON object payloads.
+/// </summary>
 public class RamshaJsonHelpers
 {
+    /// <summary>Merges properties from <paramref name="updateJson"/> onto <paramref name="originalJson"/>.</summary>
     public static string? MergeJson(string? originalJson, string? updateJson)
     {
         if (string.IsNullOrWhiteSpace(originalJson))
+        {
             return updateJson;
+        }
 
         if (string.IsNullOrWhiteSpace(updateJson))
+        {
             return originalJson;
+        }
 
         JsonObject originalNode;
         JsonObject updateNode;

@@ -3,13 +3,16 @@ using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
 
+/// <summary>
+/// Default <see cref="IModuleLoader"/> that recursively discovers module dependencies and sorts them topologically.
+/// </summary>
 public class RamshaModuleLoader : IModuleLoader
 {
+    /// <inheritdoc />
     public IModuleDescriptor[] LoadModules(
         IServiceCollection services,
         Type startupModuleType,
-        ILogger logger
-        )
+        ILogger logger)
     {
         var startupInstance = Activator.CreateInstance(startupModuleType) as IRamshaModule
             ?? throw new InvalidOperationException($"Cannot create instance of {startupModuleType.Name}");
@@ -17,15 +20,14 @@ public class RamshaModuleLoader : IModuleLoader
         return LoadModules(services, startupInstance, logger);
     }
 
+    /// <inheritdoc />
     public IModuleDescriptor[] LoadModules(
         IServiceCollection services,
         IRamshaModule startupModuleInstance,
         ILogger logger)
     {
         var registry = new RamshaModuleRegistry();
-
         var startupModuleType = startupModuleInstance.GetType();
-
 
         logger.LogInformation("Registering modules starting from {StartupModule}", startupModuleType.Name);
 
@@ -41,7 +43,6 @@ public class RamshaModuleLoader : IModuleLoader
         startupModuleInstance.Register(registerContext);
 
         var descriptors = CreateDescriptors(registry, logger);
-
         var sortedDescriptors = SortDescriptor(descriptors);
 
         logger.LogInformation("Loaded {Count} modules", sortedDescriptors.Count);
@@ -75,8 +76,10 @@ public class RamshaModuleLoader : IModuleLoader
                 }
                 else
                 {
-                    logger.LogWarning("Dependency {Dependency} of module {Module} not found in registry",
-                        depType.Name, moduleType.Name);
+                    logger.LogWarning(
+                        "Dependency {Dependency} of module {Module} not found in registry",
+                        depType.Name,
+                        moduleType.Name);
                 }
             }
         }
@@ -101,7 +104,10 @@ public class RamshaModuleLoader : IModuleLoader
                 return;
             }
 
-            if (visited.Contains(moduleType)) return;
+            if (visited.Contains(moduleType))
+            {
+                return;
+            }
 
             tempMark.Add(moduleType);
 
@@ -110,7 +116,10 @@ public class RamshaModuleLoader : IModuleLoader
                 foreach (var dep in descriptor.Dependencies)
                 {
                     Visit(dep.Type);
-                    if (cycleDetected) return;
+                    if (cycleDetected)
+                    {
+                        return;
+                    }
                 }
             }
 

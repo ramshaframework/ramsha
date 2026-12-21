@@ -1,38 +1,52 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.DependencyInjection;
-using Ramsha;
-
 
 namespace Ramsha.Common.Domain;
 
+/// <summary>
+/// Base builder capturing DbContext replacement, default/custom repository registrations,
+/// and global query filter providers for persistence integrations.
+/// </summary>
 public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationOptionsBaseBuilder
 {
+    /// <summary>Gets the concrete DbContext type being registered.</summary>
     public Type OriginalDbContextType { get; }
 
+    /// <summary>Gets the DI service collection.</summary>
     public IServiceCollection Services { get; }
 
+    /// <summary>Gets DbContext interface/base types mapped to replacement implementations.</summary>
     public Dictionary<Type, Type?> ReplacedDbContextTypes { get; }
 
+    /// <summary>Gets the DbContext type used by default generic repositories.</summary>
     public Type DefaultRepositoryDbContextType { get; protected set; }
 
+    /// <summary>Gets the custom generic repository implementation type with primary key, if set.</summary>
     public Type? DefaultRepositoryImplementationType { get; private set; }
 
+    /// <summary>Gets the custom generic repository implementation type without primary key, if set.</summary>
     public Type? DefaultRepositoryImplementationTypeWithoutKey { get; private set; }
 
+    /// <summary>Gets whether default repositories should be registered automatically.</summary>
     public bool RegisterDefaultRepositories { get; private set; }
 
+    /// <summary>Gets whether default repositories should include non-aggregate entities.</summary>
     public bool IncludeAllEntitiesForDefaultRepositories { get; private set; }
+
+    /// <summary>Gets custom repository registrations keyed by entity type.</summary>
     public Dictionary<Type, CustomRepositoryRegistration> CustomRepositories { get; }
-    // public Dictionary<Type, (Type RepositoryType, Type? RepositoryImplementationType)> CustomRepositories { get; }
+
+    /// <summary>Gets explicitly requested default repository entity types.</summary>
     public List<Type> SpecifiedDefaultRepositories { get; }
+
+    /// <summary>Gets registered global query filter provider types.</summary>
     public List<Type> GlobalQueryFilterProviders { get; }
 
-
+    /// <summary>Gets whether explicit default repository implementation types were configured.</summary>
     public bool SpecifiedDefaultRepositoryTypes => DefaultRepositoryImplementationType != null && DefaultRepositoryImplementationTypeWithoutKey != null;
 
+    /// <summary>
+    /// Initializes a new instance of <see cref="DbContextRegistrationOptionsBase"/>.
+    /// </summary>
     protected DbContextRegistrationOptionsBase(Type originalDbContextType, IServiceCollection services)
     {
         OriginalDbContextType = originalDbContextType;
@@ -44,16 +58,19 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         GlobalQueryFilterProviders = [];
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder ReplaceDbContext<TOtherDbContext>()
     {
         return ReplaceDbContext(typeof(TOtherDbContext));
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder ReplaceDbContext<TOtherDbContext, TTargetDbContext>()
     {
         return ReplaceDbContext(typeof(TOtherDbContext), typeof(TTargetDbContext));
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder ReplaceDbContext(Type otherDbContextType, Type? targetDbContextType = null)
     {
         if (!otherDbContextType.IsAssignableFrom(OriginalDbContextType))
@@ -66,6 +83,7 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return this;
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddDefaultRepositories(bool includeAllEntities = false)
     {
         RegisterDefaultRepositories = true;
@@ -74,6 +92,7 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return this;
     }
 
+    /// <summary>Enables default repositories bound to <paramref name="defaultRepositoryDbContextType"/>.</summary>
     public IDbContextRegistrationOptionsBaseBuilder AddDefaultRepositories(Type defaultRepositoryDbContextType, bool includeAllEntities = false)
     {
         if (!defaultRepositoryDbContextType.IsAssignableFrom(OriginalDbContextType))
@@ -86,16 +105,19 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return AddDefaultRepositories(includeAllEntities);
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddDefaultRepositories<TDefaultRepositoryDbContext>(bool includeAllEntities = false)
     {
         return AddDefaultRepositories(typeof(TDefaultRepositoryDbContext), includeAllEntities);
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddDefaultRepository<TEntity>()
     {
         return AddDefaultRepository(typeof(TEntity));
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddDefaultRepository(Type entityType)
     {
         if (SpecifiedDefaultRepositories.Any())
@@ -106,6 +128,7 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return this;
     }
 
+    /// <summary>Registers a global query filter provider type.</summary>
     public IDbContextRegistrationOptionsBaseBuilder AddGlobalQueryFilterProvider(Type filterProviderType)
     {
         if (!GlobalQueryFilterProviders.Any(x => x == filterProviderType))
@@ -116,13 +139,15 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return this;
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddGlobalQueryFilterProvider<TProvider>()
-    where TProvider : IGlobalQueryFilterProvider
+        where TProvider : IGlobalQueryFilterProvider
     {
         AddGlobalQueryFilterProvider(typeof(TProvider));
         return this;
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddRepository<TEntity, TRepository>()
     {
         var repositoryType = typeof(TRepository);
@@ -138,8 +163,9 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         return this;
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder AddRepository<TEntity, TRepositoryInterface, TRepositoryImplementation>()
-    where TRepositoryImplementation : TRepositoryInterface
+        where TRepositoryImplementation : TRepositoryInterface
     {
         var repositoryType = typeof(TRepositoryImplementation);
         var repositoryInterface = typeof(TRepositoryInterface);
@@ -148,53 +174,24 @@ public abstract class DbContextRegistrationOptionsBase : IDbContextRegistrationO
         if (!CustomRepositories.ContainsKey(entityType))
         {
             CustomRepositories[entityType] = new CustomRepositoryRegistration(repositoryType, false)
-            .AddInterface(repositoryInterface);
+                .AddInterface(repositoryInterface);
         }
         else
         {
             CustomRepositories[typeof(TEntity)].AddInterface(repositoryInterface);
         }
+
         return this;
     }
 
+    /// <inheritdoc />
     public IDbContextRegistrationOptionsBaseBuilder SetDefaultRepositoryClasses(
         Type repositoryImplementationType,
-        Type repositoryImplementationTypeWithoutKey
-        )
+        Type repositoryImplementationTypeWithoutKey)
     {
-
-
         DefaultRepositoryImplementationType = repositoryImplementationType;
         DefaultRepositoryImplementationTypeWithoutKey = repositoryImplementationTypeWithoutKey;
 
         return this;
     }
-
-    // private void AddCustomRepository(Type entityType, Type repositoryType, Type? repositoryInterfaceType = null)
-    // {
-    //     if (!typeof(IEntity).IsAssignableFrom(entityType))
-    //     {
-    //         throw new Exception($"Given entityType is not an entity: {entityType.AssemblyQualifiedName}. It must implement {typeof(IEntity<>).AssemblyQualifiedName}.");
-    //     }
-
-    //     if (repositoryImplementationType is null)
-    //     {
-    //         if (!typeof(IRepository).IsAssignableFrom(repositoryType))
-    //         {
-    //             throw new Exception($"Given repositoryType is not a repository: {entityType.AssemblyQualifiedName}. It must implement {typeof(IRepository<>).AssemblyQualifiedName}.");
-    //         }
-    //     }
-    //     else
-    //     {
-    //         if (!typeof(IRepository).IsAssignableFrom(repositoryImplementationType))
-    //         {
-    //             throw new Exception($"Given repositoryType is not a repository: {entityType.AssemblyQualifiedName}. It must implement {typeof(IRepository<>).AssemblyQualifiedName}.");
-    //         }
-    //     }
-
-
-
-    //     CustomRepositories[entityType] = (repositoryType, repositoryImplementationType);
-    // }
-
 }

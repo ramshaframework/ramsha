@@ -1,13 +1,13 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.Extensions.Configuration;
 
 namespace Ramsha;
 
+/// <summary>
+/// Helper for constructing an <see cref="IConfigurationRoot"/> using <see cref="ConfigurationBuilderOptions"/>.
+/// </summary>
 public static class ConfigurationHelper
 {
+    /// <summary>Builds configuration from JSON files, secrets, environment variables, and optional command-line args.</summary>
     public static IConfigurationRoot BuildConfiguration(
         ConfigurationBuilderOptions? options = null,
         Action<IConfigurationBuilder>? builderAction = null)

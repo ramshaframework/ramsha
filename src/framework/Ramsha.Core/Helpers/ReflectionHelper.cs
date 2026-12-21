@@ -1,13 +1,13 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
 using System.Reflection;
-using System.Threading.Tasks;
 
 namespace Ramsha;
 
+/// <summary>
+/// Reflection utilities for inspecting generic type inheritance hierarchies.
+/// </summary>
 public static class ReflectionHelper
 {
+    /// <summary>Returns <see langword="true"/> if <paramref name="givenType"/> implements or inherits from the open generic type <paramref name="genericType"/>.</summary>
     public static bool IsAssignableToGenericType(Type givenType, Type genericType)
     {
         var givenTypeInfo = givenType.GetTypeInfo();
