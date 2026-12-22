@@ -1,9 +1,8 @@
-using Ramsha;
-using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Shared;
-using Ramsha.Common.Domain;
+
 namespace Ramsha.Permissions.Application;
+
 /// <summary>
 /// Decorator around Ramsha's <see cref="PermissionsService"/> that preserves every
 /// canonical framework route, validation, and transaction while adding post-commit
@@ -15,17 +14,27 @@ public sealed class AuditedPermissionsService(
     IPermissionAuditWriter auditService)
     : IPermissionsService
 {
+    /// <inheritdoc />
     public Task<RamshaResult<PermissionInfo>> GetAsync(string permissionName, string providerName, string providerKey)
         => inner.GetAsync(permissionName, providerName, providerKey);
+
+    /// <inheritdoc />
     public Task<RamshaResult<List<PermissionInfo>>> GetAllAsync(string providerName, string providerKey)
         => inner.GetAllAsync(providerName, providerKey);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<PermissionProviderDto>> GetProvidersAsync(CancellationToken cancellationToken = default)
         => inner.GetProvidersAsync(cancellationToken);
 
+    /// <inheritdoc />
     public Task<PermissionEditorDto> GetEditorAsync(string providerName, string providerKey, CancellationToken cancellationToken = default)
         => inner.GetEditorAsync(providerName, providerKey, cancellationToken);
+
+    /// <inheritdoc />
     public Task<IReadOnlyList<PermissionDefinitionDto>> GetDefinitionsAsync(CancellationToken cancellationToken = default)
         => inner.GetDefinitionsAsync(cancellationToken);
+
+    /// <inheritdoc />
     public async Task<IRamshaResult> AssignAsync(string permissionName, string providerName, string providerKey)
     {
         PermissionInput[] changes = [new(permissionName, true)];
@@ -37,6 +46,8 @@ public sealed class AuditedPermissionsService(
             () => inner.AssignAsync(permissionName, providerName, providerKey),
             CancellationToken.None);
     }
+
+    /// <inheritdoc />
     public async Task<IRamshaResult> RevokeAsync(string permissionName, string providerName, string providerKey)
     {
         PermissionInput[] changes = [new(permissionName, false)];
@@ -48,6 +59,8 @@ public sealed class AuditedPermissionsService(
             () => inner.RevokeAsync(permissionName, providerName, providerKey),
             CancellationToken.None);
     }
+
+    /// <inheritdoc />
     public async Task<IRamshaResult> UpdateAsync(UpdatePermissionsRequest request, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
@@ -60,6 +73,7 @@ public sealed class AuditedPermissionsService(
             () => inner.UpdateAsync(request, cancellationToken),
             cancellationToken);
     }
+
     private async Task<IRamshaResult> ExecuteAuditedWriteAsync(
         string operation,
         string providerName,
@@ -73,23 +87,46 @@ public sealed class AuditedPermissionsService(
             var result = await action();
             if (!result.Succeeded)
             {
-                await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
-                    changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(), false,
-                    result.Error?.Code ?? result.Status.ToString(), result.Error?.ToString()), CancellationToken.None);
+                await auditService.RecordAsync(
+                    PermissionAuditEntry.FromTarget(
+                        operation,
+                        providerName,
+                        providerKey,
+                        changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(),
+                        false,
+                        result.Error?.Code ?? result.Status.ToString(),
+                        result.Error?.ToString()),
+                    CancellationToken.None);
             }
+
             return result;
         }
         catch (RamshaErrorException ex)
         {
-            await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
-                changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(), false,
-                ex.ToResult().Code, ex.LocalizationKey ?? ex.Message), CancellationToken.None);
+            await auditService.RecordAsync(
+                PermissionAuditEntry.FromTarget(
+                    operation,
+                    providerName,
+                    providerKey,
+                    changes.Select(c => new { c.Name, c.IsEnabled, c.OverrideState }).ToArray(),
+                    false,
+                    ex.ToResult().Code,
+                    ex.LocalizationKey ?? ex.Message),
+                CancellationToken.None);
             throw;
         }
         catch (Exception)
         {
-            await auditService.RecordAsync(PermissionAuditEntry.FromTarget(operation, providerName, providerKey,
-                changes, false, "Unexpected", "Permission operation failed."), CancellationToken.None);
+            await auditService.RecordAsync(
+                PermissionAuditEntry.FromTarget(
+                    operation,
+                    providerName,
+                    providerKey,
+                    changes,
+                    false,
+                    "Unexpected",
+                    "Permission operation failed."),
+                CancellationToken.None);
             throw;
         }
     }

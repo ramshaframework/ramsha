@@ -1,11 +1,15 @@
 using Ramsha.Authorization;
-using Ramsha.Localization.Abstractions;
 using Ramsha.Identity.Shared;
+using Ramsha.Localization.Abstractions;
 
 namespace Ramsha.Identity.Contracts;
 
+/// <summary>
+/// Declares global identity management permissions for users and roles.
+/// </summary>
 public sealed class IdentityPermissionDefinitionProvider : IPermissionDefinitionProvider
 {
+    /// <inheritdoc />
     public void Define(IPermissionDefinitionContext context)
     {
         LocalizableString L(string key) => LocalizableString.Create<RamshaIdentityUiResource>(key);

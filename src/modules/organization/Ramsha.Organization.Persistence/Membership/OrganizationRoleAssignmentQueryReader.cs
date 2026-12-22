@@ -6,11 +6,18 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Organization.Persistence;
 
-public sealed class OrganizationRoleAssignmentQueryReader(IDbContextProvider<IOrganizationDbContext> contexts,
+/// <summary>
+/// EF Core implementation of <see cref="IOrganizationRoleAssignmentQueryReader"/> using server-side UNION ALL paging.
+/// </summary>
+public sealed class OrganizationRoleAssignmentQueryReader(
+    IDbContextProvider<IOrganizationDbContext> contexts,
     IUnitOfWorkManager work) : IOrganizationRoleAssignmentQueryReader
 {
-    public async Task<PagedResultDto<OrganizationRoleAssignmentDto>> QueryAsync(OrganizationRoleAssignmentQuery query,
-        DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public async Task<PagedResultDto<OrganizationRoleAssignmentDto>> QueryAsync(
+        OrganizationRoleAssignmentQuery query,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
     {
         using var unit = work.Begin(new());
         var db = await contexts.GetDbContextAsync();

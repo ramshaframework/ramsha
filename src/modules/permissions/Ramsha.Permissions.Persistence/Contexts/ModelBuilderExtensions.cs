@@ -3,11 +3,14 @@ using Ramsha.Permissions.Domain;
 
 namespace Ramsha.Permissions.Persistence;
 
+/// <summary>
+/// EF Core model configuration extensions for permission tables and indexes.
+/// </summary>
 public static class ModelBuilderExtensions
 {
+    /// <summary>Configures entity mappings for <see cref="Permission"/> and <see cref="PermissionAuditLog"/>.</summary>
     public static ModelBuilder ConfigurePermissions(this ModelBuilder modelBuilder)
     {
-
         modelBuilder.Entity<Permission>(entity =>
         {
             entity.ToTable("Permissions");

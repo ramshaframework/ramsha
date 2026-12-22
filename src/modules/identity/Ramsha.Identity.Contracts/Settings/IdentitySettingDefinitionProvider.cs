@@ -1,6 +1,6 @@
-using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
+using Ramsha.Identity.Shared;
 using Ramsha.Localization.Abstractions;
 using Ramsha.Settings;
 
@@ -12,6 +12,7 @@ public sealed class IdentitySettingDefinitionProvider(IOptions<IdentityOptions> 
 {
     private static LocalizableString L(string key) => LocalizableString.Create<RamshaIdentityResource>(key);
 
+    /// <inheritdoc />
     public void Define(ISettingDefinitionContext context)
     {
         var o = bootstrap.Value;

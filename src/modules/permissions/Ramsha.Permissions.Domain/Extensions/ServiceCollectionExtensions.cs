@@ -1,19 +1,20 @@
-using Ramsha.Permissions.Shared;
-using Ramsha.Settings;
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
 using Ramsha.Permissions.Domain;
 using Ramsha.Permissions.Domain.Services;
+using Ramsha.Permissions.Shared;
+using Ramsha.Settings;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
+/// <summary>
+/// DI registration extensions for permissions domain services.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers permission managers, policy accessor/guards, validators, and the default persistent permission store.
+    /// </summary>
     public static IServiceCollection AddPermissionsDomainServices(this IServiceCollection services)
     {
         services.TryAddScoped<IPermissionPolicyAccessor, PermissionPolicyAccessor>();

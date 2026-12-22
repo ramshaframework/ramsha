@@ -1,27 +1,31 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Ramsha.EntityFrameworkCore;
-using Ramsha.Identity.Domain;
-using Ramsha.Identity.Contracts;
 using Microsoft.EntityFrameworkCore;
+using Ramsha.EntityFrameworkCore;
+using Ramsha.Identity.Contracts;
+using Ramsha.Identity.Domain;
 
 namespace Ramsha.Identity.Persistence;
 
+/// <summary>
+/// EF Core implementation of <see cref="IIdentityUserRepository{TUser, TId}"/>.
+/// </summary>
 public class EFIdentityUserRepository<TDbContext, TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>()
-: EFCoreRepository<IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>, TUser, TId>, IIdentityUserRepository<TUser, TId>
- where TId : IEquatable<TId>
-where TUser : RamshaIdentityUser<TId, TUserClaim, TUserRole, TUserLogin, TUserToken>, new()
- where TUserClaim : RamshaIdentityUserClaim<TId>, new()
- where TUserRole : RamshaIdentityUserRole<TId>, new()
- where TUserLogin : RamshaIdentityUserLogin<TId>, new()
-where TUserToken : RamshaIdentityUserToken<TId>, new()
-where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
-where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
-where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>
+    : EFCoreRepository<IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>, TUser, TId>,
+      IIdentityUserRepository<TUser, TId>
+    where TId : IEquatable<TId>
+    where TUser : RamshaIdentityUser<TId, TUserClaim, TUserRole, TUserLogin, TUserToken>, new()
+    where TUserClaim : RamshaIdentityUserClaim<TId>, new()
+    where TUserRole : RamshaIdentityUserRole<TId>, new()
+    where TUserLogin : RamshaIdentityUserLogin<TId>, new()
+    where TUserToken : RamshaIdentityUserToken<TId>, new()
+    where TRoleClaim : RamshaIdentityRoleClaim<TId>, new()
+    where TRole : RamshaIdentityRole<TId, TUserRole, TRoleClaim>, new()
+    where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>
 {
-    public virtual Task<IdentityRoleMembershipSnapshot> GetRoleMembershipAsync(TId userId, DateTimeOffset utcNow, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual Task<IdentityRoleMembershipSnapshot> GetRoleMembershipAsync(
+        TId userId,
+        DateTimeOffset utcNow,
+        CancellationToken cancellationToken = default)
         => UnitOfWork(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -39,14 +43,27 @@ where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, 
                 from role in roles.DefaultIfEmpty()
                 select new { user.LockoutEnabled, user.LockoutEnd, RoleName = role == null ? null : role.Name })
                 .ToArrayAsync(cancellationToken);
-            if (rows.Length == 0) return new IdentityRoleMembershipSnapshot(false, false, []);
+            if (rows.Length == 0)
+            {
+                return new IdentityRoleMembershipSnapshot(false, false, []);
+            }
+
             var userState = rows[0];
             var locked = userState.LockoutEnabled && userState.LockoutEnd.HasValue && userState.LockoutEnd.Value > utcNow;
-            return new IdentityRoleMembershipSnapshot(true, locked, Array.AsReadOnly(locked ? [] : rows
-                .Where(x => !string.IsNullOrWhiteSpace(x.RoleName)).Select(x => x.RoleName!)
-                .Distinct(StringComparer.Ordinal).OrderBy(x => x, StringComparer.Ordinal).ToArray()));
+            return new IdentityRoleMembershipSnapshot(
+                true,
+                locked,
+                Array.AsReadOnly(locked
+                    ? []
+                    : rows
+                        .Where(x => !string.IsNullOrWhiteSpace(x.RoleName))
+                        .Select(x => x.RoleName!)
+                        .Distinct(StringComparer.Ordinal)
+                        .OrderBy(x => x, StringComparer.Ordinal)
+                        .ToArray()));
         });
 
+    /// <inheritdoc />
     public virtual Task<PagedResultDto<TUser>> QueryDirectoryAsync(IdentityUserQuery query, CancellationToken cancellationToken = default)
         => UnitOfWork(async () =>
         {
@@ -56,15 +73,25 @@ where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, 
             var role = query.Role?.Trim().ToUpperInvariant();
             var users = db.Users.AsNoTracking();
             if (!string.IsNullOrEmpty(term))
+            {
                 users = users.Where(x => x.NormalizedUserName != null && x.NormalizedUserName.Contains(term) ||
                     x.NormalizedEmail != null && x.NormalizedEmail.Contains(term) ||
                     x.PhoneNumber != null && x.PhoneNumber.ToUpper().Contains(term));
-            if (query.EmailConfirmed.HasValue) users = users.Where(x => x.EmailConfirmed == query.EmailConfirmed.Value);
+            }
+
+            if (query.EmailConfirmed.HasValue)
+            {
+                users = users.Where(x => x.EmailConfirmed == query.EmailConfirmed.Value);
+            }
+
             if (!string.IsNullOrEmpty(role))
+            {
                 users = users.Where(x => (from membership in db.UserRoles
                     join definition in db.Roles on membership.RoleId equals definition.Id
                     where membership.UserId.Equals(x.Id) && definition.NormalizedName == role
                     select membership.UserId).Any());
+            }
+
             if (query.IsLockedOut.HasValue)
             {
                 if (db.Database.ProviderName == "Microsoft.EntityFrameworkCore.Sqlite")
@@ -77,8 +104,12 @@ where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, 
                         .Select(x => x.Id).ToArray();
                     users = users.Where(x => ids.Contains(x.Id));
                 }
-                else users = users.Where(x => (x.LockoutEnabled && x.LockoutEnd.HasValue && x.LockoutEnd > now) == query.IsLockedOut.Value);
+                else
+                {
+                    users = users.Where(x => (x.LockoutEnabled && x.LockoutEnd.HasValue && x.LockoutEnd > now) == query.IsLockedOut.Value);
+                }
             }
+
             var page = Math.Clamp(query.PageNumber, 1, int.MaxValue / 100);
             var size = Math.Clamp(query.PageSize, 1, 100);
             var count = await users.CountAsync(cancellationToken);
@@ -87,11 +118,18 @@ where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, 
             return new PagedResultDto<TUser>(count, page, size, items);
         });
 
-    public virtual Task<IReadOnlyList<IdentityUserRoleName<TId>>> GetRoleNamesAsync(IReadOnlyCollection<TId> userIds, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual Task<IReadOnlyList<IdentityUserRoleName<TId>>> GetRoleNamesAsync(
+        IReadOnlyCollection<TId> userIds,
+        CancellationToken cancellationToken = default)
         => UnitOfWork<IReadOnlyList<IdentityUserRoleName<TId>>>(async () =>
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (userIds.Count == 0) return [];
+            if (userIds.Count == 0)
+            {
+                return [];
+            }
+
             var ids = userIds.Distinct().ToArray();
             var db = await DbContextProvider.GetDbContextAsync();
             return await (from membership in db.UserRoles.AsNoTracking()
@@ -100,4 +138,3 @@ where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, 
                 select new IdentityUserRoleName<TId>(membership.UserId, role.Name!)).ToArrayAsync(cancellationToken);
         });
 }
-

@@ -1,13 +1,14 @@
-using Ramsha.Security.Claims;
-using Ramsha.Permissions.Contracts;
-using Ramsha.Permissions.Shared;
-using Ramsha.Permissions.Domain;
 using System.Security.Claims;
-using Ramsha;
 using Ramsha.Authorization;
-using static Ramsha.RamshaResults;
 using Ramsha.Common.Domain;
+using Ramsha.Permissions.Contracts;
+using Ramsha.Permissions.Domain;
+using Ramsha.Permissions.Shared;
+using Ramsha.Security.Claims;
+using static Ramsha.RamshaResults;
+
 namespace Ramsha.Permissions.Application;
+
 /// <summary>
 /// Evaluates the authenticated user's effective UI permissions for a requested or
 /// explicit organization scope in a single batched round-trip.
@@ -35,30 +36,46 @@ public sealed class EffectivePermissionsService(
     IPermissionPolicyAccessor? policyAccessor = null)
     : IEffectivePermissionsService
 {
+    /// <inheritdoc />
     public async Task<RamshaResult<EffectivePermissionsSnapshotDto>> GetForCurrentUserAsync(
         EffectivePermissionsRequest? request = null,
         CancellationToken cancellationToken = default)
     {
         var principal = principalAccessor.Principal;
         if (!PrincipalUserIdHelper.TryGetAuthenticatedUserId(principal, out var userId))
+        {
             return Unauthenticated().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AuthenticationIsRequired);
+        }
+
         if (!await evaluationCache.IsActiveUserAsync(userId, cancellationToken))
+        {
             return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.AccountIsInactiveOrLocked);
+        }
+
         var companyId = request?.CompanyId;
         var branchId = request?.BranchId;
 
         if (branchId.HasValue && !companyId.HasValue)
+        {
             return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.ACompanyMustBeSpecifiedWhenRequestingBranchScopedEffective);
+        }
+
         if (companyId == Guid.Empty || branchId == Guid.Empty)
+        {
             return Invalid().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.InvalidOrganizationIdentifier);
+        }
+
         if (companyId.HasValue)
         {
             var hasAccess = branchId.HasValue
                 ? await evaluationCache.HasScopeAccessAsync(userId, companyId.Value, branchId, cancellationToken)
                 : await evaluationCache.HasAllBranchesAccessAsync(userId, companyId.Value, cancellationToken);
             if (!hasAccess)
+            {
                 return Forbidden().WithLocalizedMessage<RamshaPermissionsResource>(PermissionsMessageKeys.YouDoNotHaveAccessToTheRequestedCompanyOr);
+            }
         }
+
         // Collect all registered permission definitions without requiring admin catalog permissions.
         var allDefinitions = await definitionManager.GetPermissionsAsync();
         var declaredSet = new HashSet<string>(
@@ -76,6 +93,7 @@ public sealed class EffectivePermissionsService(
         {
             candidateNames = declaredSet.OrderBy(n => n, StringComparer.Ordinal).ToArray();
         }
+
         var scopeMode = !companyId.HasValue
             ? "global"
             : branchId.HasValue
@@ -97,20 +115,23 @@ public sealed class EffectivePermissionsService(
             {
                 preloadTargets.Add((PermissionProviderNames.User, rawUserId));
             }
+
             if (companyId.HasValue)
             {
                 preloadTargets.Add((PermissionProviderNames.UserCompany, ScopedPermissionKey.BuildUserCompany(userId, companyId.Value)));
                 if (branchId.HasValue)
-
                 {
-                    preloadTargets.Add((PermissionProviderNames.UserCompanyBranch, ScopedPermissionKey.BuildUserCompanyBranch(userId,
-companyId.Value, branchId.Value)));
+                    preloadTargets.Add((
+                        PermissionProviderNames.UserCompanyBranch,
+                        ScopedPermissionKey.BuildUserCompanyBranch(userId, companyId.Value, branchId.Value)));
                 }
             }
+
             var globalNames = await roleKeys.GetRoleKeysAsync(principal!);
             preloadTargets.AddRange(globalNames.Select(name => (PermissionProviderNames.Role, name)));
             var scopedTargets = companyId.HasValue
-                ? await evaluationCache.GetScopedRoleTargetsAsync(userId, companyId.Value, branchId, cancellationToken) : [];
+                ? await evaluationCache.GetScopedRoleTargetsAsync(userId, companyId.Value, branchId, cancellationToken)
+                : [];
             preloadTargets.AddRange(scopedTargets);
             var scopedNames = scopedTargets.Select(target => target.ProviderName == PermissionProviderNames.RoleCompany
                 ? ScopedPermissionKey.TryParseRoleCompany(target.ProviderKey, out var companyRole, out _) ? companyRole : ""
@@ -122,9 +143,12 @@ companyId.Value, branchId.Value)));
             {
                 cancellationToken.ThrowIfCancellationRequested();
                 if (await permissionChecker.IsAssignedAsync(principal, permissionName))
+                {
                     granted.Add(permissionName);
+                }
             }
         }
+
         var capabilities = await authorizer.EvaluateActorCapabilitiesAsync(principal!, userId, cancellationToken);
         var policy = policyAccessor is null ? PermissionPolicySnapshot.Default : await policyAccessor.GetAsync();
         var revision = await revisionReader.GetRevisionAsync(userId, companyId, cancellationToken);
@@ -140,6 +164,9 @@ companyId.Value, branchId.Value)));
             EffectiveRoles: effectiveRoles,
             CanManagePermissions: capabilities.CanReadCatalog || capabilities.ManageableProviders.Count > 0,
             ManageableProviders: capabilities.ManageableProviders,
-            DeclaredPermissions: declaredSet.OrderBy(n => n, StringComparer.Ordinal).ToArray()) { Policy = policy };
+            DeclaredPermissions: declaredSet.OrderBy(n => n, StringComparer.Ordinal).ToArray())
+        {
+            Policy = policy
+        };
     }
 }

@@ -4,14 +4,27 @@ using Ramsha.Organization.Domain;
 
 namespace Ramsha.Organization.Application;
 
-/// <summary>Trusted bulk enrichment. The calling application service authorizes visibility first.</summary>
-public sealed class OrganizationAssignmentEnricher(IRepository<Company> companies, IRepository<Branch> branches,
-    IUserFinder<Guid> users, IRoleFinder<Guid> roles)
+/// <summary>
+/// Trusted bulk enrichment. The calling application service authorizes visibility first.
+/// </summary>
+public sealed class OrganizationAssignmentEnricher(
+    IRepository<Company> companies,
+    IRepository<Branch> branches,
+    IUserFinder<Guid> users,
+    IRoleFinder<Guid> roles)
 {
+    /// <summary>Enriches scoped role assignment rows with company, branch, role, and optional user display names.</summary>
     public async Task<IReadOnlyList<OrganizationRoleAssignmentListItemDto>> EnrichAsync(
-        IReadOnlyList<OrganizationRoleAssignmentDto> rows, DateTimeOffset now, bool includeUsers, CancellationToken ct)
+        IReadOnlyList<OrganizationRoleAssignmentDto> rows,
+        DateTimeOffset now,
+        bool includeUsers,
+        CancellationToken ct)
     {
-        if (rows.Count == 0) return [];
+        if (rows.Count == 0)
+        {
+            return [];
+        }
+
         var companyIds = rows.Select(x => x.CompanyId).Distinct().ToArray();
         var branchIds = rows.Where(x => x.BranchId.HasValue).Select(x => x.BranchId!.Value).Distinct().ToArray();
         var roleIds = rows.Select(x => x.RoleId).Distinct().ToArray();
@@ -26,9 +39,21 @@ public sealed class OrganizationAssignmentEnricher(IRepository<Company> companie
             companyInfo.TryGetValue(x.CompanyId, out var company);
             var branch = x.BranchId.HasValue ? branchInfo.GetValueOrDefault((x.CompanyId, x.BranchId.Value)) : null;
             var user = userInfo.GetValueOrDefault(x.UserId);
-            return new OrganizationRoleAssignmentListItemDto(x.Id, x.UserId, user?.UserName, user?.Email,
-                x.RoleId, roleInfo.GetValueOrDefault(x.RoleId)?.Name, x.CompanyId, company?.Code, company?.DisplayName,
-                x.BranchId, branch?.Code, branch?.DisplayName, x.IsActive, x.ExpiresAtUtc,
+            return new OrganizationRoleAssignmentListItemDto(
+                x.Id,
+                x.UserId,
+                user?.UserName,
+                user?.Email,
+                x.RoleId,
+                roleInfo.GetValueOrDefault(x.RoleId)?.Name,
+                x.CompanyId,
+                company?.Code,
+                company?.DisplayName,
+                x.BranchId,
+                branch?.Code,
+                branch?.DisplayName,
+                x.IsActive,
+                x.ExpiresAtUtc,
                 x.IsActive && (!x.ExpiresAtUtc.HasValue || x.ExpiresAtUtc.Value > now));
         }).ToArray();
     }

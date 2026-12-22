@@ -9,27 +9,43 @@ using Ramsha.SettingsManagement.Domain;
 
 namespace Ramsha.Organization.Settings;
 
-/// <summary>Optional bridge. Hosts explicitly install Organization and SettingsManagement roots/storage.</summary>
+/// <summary>
+/// Optional bridge. Hosts explicitly install Organization and SettingsManagement roots/storage.
+/// </summary>
 public sealed class OrganizationSettingsModule : RamshaModule
 {
+    /// <inheritdoc />
     public override void Register(RegisterContext context)
         => context.DependsOn<OrganizationContractsModule>().DependsOn<SettingsManagementApplicationModule>();
 
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context) => context.Services.AddOrganizationSettingsServices();
 }
 
+/// <summary>
+/// <see cref="RamshaBuilder"/> extensions for enabling Organization-Settings integration.
+/// </summary>
 public static class OrganizationSettingsBuilderExtensions
 {
+    /// <summary>Registers <see cref="OrganizationSettingsModule"/>.</summary>
     public static RamshaBuilder AddOrganizationSettings(this RamshaBuilder builder) => builder.AddModule<OrganizationSettingsModule>();
 }
 
+/// <summary>
+/// DI registration helpers for company- and branch-scoped settings resolution and authorization.
+/// </summary>
 public static class OrganizationSettingsServiceCollectionExtensions
 {
     private sealed class Registration;
 
+    /// <summary>Registers organization setting resolvers, target providers, scope provider, and decorated authorizer.</summary>
     public static IServiceCollection AddOrganizationSettingsServices(this IServiceCollection services)
     {
-        if (services.Any(x => x.ServiceType == typeof(Registration))) return services;
+        if (services.Any(x => x.ServiceType == typeof(Registration)))
+        {
+            return services;
+        }
+
         services.AddSingleton(new Registration());
         services.TryAddTransient<CompanySettingValueResolver>();
         services.TryAddTransient<BranchSettingValueResolver>();
@@ -59,10 +75,21 @@ public static class OrganizationSettingsServiceCollectionExtensions
 
     private static void InsertBefore<TResolver, TAnchor>(IList<Type> resolvers, params Type[] fallbackAnchors)
     {
-        if (resolvers.Contains(typeof(TResolver))) return;
+        if (resolvers.Contains(typeof(TResolver)))
+        {
+            return;
+        }
+
         var anchors = new[] { typeof(TAnchor) }.Concat(fallbackAnchors).ToArray();
         var index = Enumerable.Range(0, resolvers.Count).FirstOrDefault(i => anchors.Contains(resolvers[i]), -1);
-        if (index < 0) resolvers.Add(typeof(TResolver)); else resolvers.Insert(index, typeof(TResolver));
+        if (index < 0)
+        {
+            resolvers.Add(typeof(TResolver));
+        }
+        else
+        {
+            resolvers.Insert(index, typeof(TResolver));
+        }
     }
 
     private static void DecorateAuthorizer(IServiceCollection services)
@@ -72,14 +99,26 @@ public static class OrganizationSettingsServiceCollectionExtensions
         var key = new object();
         services.Remove(previous);
         if (previous.ImplementationInstance is { } instance)
+        {
             services.Add(ServiceDescriptor.KeyedSingleton(typeof(ISettingManagementAuthorizer), key, instance));
+        }
         else if (previous.ImplementationType is { } type)
+        {
             services.Add(ServiceDescriptor.DescribeKeyed(typeof(ISettingManagementAuthorizer), key, type, previous.Lifetime));
+        }
         else
-            services.Add(ServiceDescriptor.DescribeKeyed(typeof(ISettingManagementAuthorizer), key,
-                (sp, _) => previous.ImplementationFactory!(sp), previous.Lifetime));
+        {
+            services.Add(ServiceDescriptor.DescribeKeyed(
+                typeof(ISettingManagementAuthorizer),
+                key,
+                (sp, _) => previous.ImplementationFactory!(sp),
+                previous.Lifetime));
+        }
+
         services.AddScoped<ISettingManagementAuthorizer>(sp => new OrganizationSettingManagementAuthorizer(
-            sp.GetRequiredService<OrganizationSettingsAccess>(), sp.GetRequiredService<Ramsha.Common.Domain.ICurrentOrganization>(),
-            sp.GetRequiredKeyedService<ISettingManagementAuthorizer>(key), previous.ImplementationType == typeof(SettingManagementAuthorizer)));
+            sp.GetRequiredService<OrganizationSettingsAccess>(),
+            sp.GetRequiredService<Ramsha.Common.Domain.ICurrentOrganization>(),
+            sp.GetRequiredKeyedService<ISettingManagementAuthorizer>(key),
+            previous.ImplementationType == typeof(SettingManagementAuthorizer)));
     }
 }

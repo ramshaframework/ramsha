@@ -1,8 +1,4 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-
 namespace Ramsha.Permissions.Shared;
 
+/// <summary>Identifies a permission provider name and key pair.</summary>
 public class PermissionProviderInfo(string Name, string Key);

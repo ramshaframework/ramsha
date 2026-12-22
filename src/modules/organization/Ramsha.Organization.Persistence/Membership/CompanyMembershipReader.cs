@@ -6,9 +6,14 @@ using Ramsha.UnitOfWork.Abstractions;
 
 namespace Ramsha.Organization.Persistence;
 
-public sealed class CompanyMembershipReader(IDbContextProvider<IOrganizationDbContext> contexts,
+/// <summary>
+/// EF Core implementation of <see cref="ICompanyMembershipReader"/> performing database-side filtering and paging.
+/// </summary>
+public sealed class CompanyMembershipReader(
+    IDbContextProvider<IOrganizationDbContext> contexts,
     IUnitOfWorkManager work) : ICompanyMembershipReader
 {
+    /// <inheritdoc />
     public async Task<CompanyMemberIdPage> GetPageAsync(Guid companyId, CompanyMemberQuery query, CancellationToken cancellationToken = default)
     {
         using var unit = work.Begin(new UnitOfWorkOptions());
@@ -20,6 +25,7 @@ public sealed class CompanyMembershipReader(IDbContextProvider<IOrganizationDbCo
             members = members.Where(x => x.BranchAccessMode == BranchAccessMode.AllBranches ||
                 db.UserBranchAccesses.Any(b => b.CompanyId == companyId && b.UserId == x.UserId && b.BranchId == branchId));
         }
+
         IQueryable<Guid> candidates = members.Select(x => x.UserId);
         if (query.RoleId.HasValue)
         {
@@ -29,7 +35,12 @@ public sealed class CompanyMembershipReader(IDbContextProvider<IOrganizationDbCo
                 : db.RoleCompanyAssignments.Where(r => r.CompanyId == companyId && r.RoleId == roleId).Select(r => r.UserId);
             candidates = query.IncludeUsersWithoutMembership ? roleUsers : candidates.Where(id => roleUsers.Contains(id));
         }
-        if (query.UserId.HasValue) candidates = candidates.Where(id => id == query.UserId.Value);
+
+        if (query.UserId.HasValue)
+        {
+            candidates = candidates.Where(id => id == query.UserId.Value);
+        }
+
         candidates = candidates.Distinct();
         var count = await candidates.CountAsync(cancellationToken);
         var ids = await candidates.OrderBy(id => id).Skip((query.PageNumber - 1) * query.PageSize)

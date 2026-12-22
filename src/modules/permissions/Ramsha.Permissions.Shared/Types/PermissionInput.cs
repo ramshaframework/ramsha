@@ -1,6 +1,5 @@
-using Ramsha.Localization;
-using System.ComponentModel.DataAnnotations;
 using System.Text.Json.Serialization;
+using Ramsha.Localization;
 
 namespace Ramsha.Permissions.Shared;
 
@@ -14,8 +13,11 @@ public record PermissionInput(
     /// Legacy false still deletes the direct row; it never creates a denial.</summary>
     public PermissionOverrideState? OverrideState { get; init; }
 
+    /// <summary>Gets a value indicating whether this input persists an explicit branch denial.</summary>
     [JsonIgnore]
     public bool StoresDenial => OverrideState == PermissionOverrideState.Deny;
+
+    /// <summary>Gets a value indicating whether this input removes any direct stored row.</summary>
     [JsonIgnore]
     public bool RemovesDirectState => OverrideState == PermissionOverrideState.Inherit ||
         (OverrideState is null && !IsEnabled);

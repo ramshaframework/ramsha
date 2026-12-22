@@ -5,8 +5,12 @@ namespace Ramsha.Organization.Application;
 
 public partial class CompanyMembershipService
 {
-    public virtual async Task<CompanyMemberAccessPreviewDto> PreviewAccessChangeAsync(Guid companyId, Guid userId,
-        SetCompanyAccessRequest input, CancellationToken cancellationToken = default)
+    /// <inheritdoc />
+    public virtual async Task<CompanyMemberAccessPreviewDto> PreviewAccessChangeAsync(
+        Guid companyId,
+        Guid userId,
+        SetCompanyAccessRequest input,
+        CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
         await Authorize(OrganizationPermissions.RoleAssignments.Default, cancellationToken, companyId);
@@ -24,24 +28,35 @@ public partial class CompanyMembershipService
             affected.AddRange(company.Select(x => x.Id));
             affected.AddRange(branches.Select(x => x.Id));
         }
+
         // Conservative impact list, not an effective-permissions calculation. Global access is reported separately.
         return new(state.Version, state.HasGlobalAccess, reduces, affected);
     }
 
-    public virtual async Task UpdateAccessAsync(Guid companyId, Guid userId, UpdateCompanyMemberAccessInput input,
+    /// <inheritdoc />
+    public virtual async Task UpdateAccessAsync(
+        Guid companyId,
+        Guid userId,
+        UpdateCompanyMemberAccessInput input,
         CancellationToken cancellationToken = default)
     {
         await Authorize(OrganizationPermissions.Access.Manage, cancellationToken, companyId);
         ArgumentNullException.ThrowIfNull(input);
         if (string.IsNullOrWhiteSpace(input.ExpectedAccessVersion))
+        {
             throw Invalid().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.AccessPreviewIsRequired);
+        }
+
         var selected = await ValidateAccess(companyId, userId, new(input.BranchAccessMode, input.BranchIds), cancellationToken);
         await Mutate(async () =>
         {
             work.Current!.RequireAtomicTransaction();
             var state = await ReadAccess(companyId, userId, cancellationToken);
             if (state.Version != input.ExpectedAccessVersion)
+            {
                 throw Conflict().WithLocalizedMessage<RamshaOrganizationResource>(OrganizationMessageKeys.MembershipAccessHasChanged);
+            }
+
             await accessService.SetCompanyAccessAsync(userId, companyId, new(input.BranchAccessMode, selected), cancellationToken);
             return true;
         }, cancellationToken, userId, companyId);

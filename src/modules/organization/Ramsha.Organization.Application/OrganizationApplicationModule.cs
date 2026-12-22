@@ -6,9 +6,16 @@ using Ramsha.Organization.Domain;
 
 namespace Ramsha.Organization.Application;
 
+/// <summary>
+/// Application module registering organization query, membership, access, and role assignment services.
+/// </summary>
 public class OrganizationApplicationModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<OrganizationDomainModule>().DependsOn<CommonApplicationModule>();
+    /// <inheritdoc />
+    public override void Register(RegisterContext context)
+        => context.DependsOn<OrganizationDomainModule>().DependsOn<CommonApplicationModule>();
+
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.TryAddTransient<IOrganizationManagementAuthorizer, OrganizationManagementAuthorizer>();

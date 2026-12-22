@@ -1,10 +1,16 @@
-using Ramsha.Permissions.Shared;
 using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Localization.Abstractions;
+using Ramsha.Permissions.Shared;
+
 namespace Ramsha.Permissions.Contracts;
+
+/// <summary>
+/// Declares the permission management capability hierarchy using configured root names.
+/// </summary>
 public sealed class PermissionManagementDefinitionProvider(IOptions<PermissionManagementOptions> options) : IPermissionDefinitionProvider
 {
+    /// <inheritdoc />
     public void Define(IPermissionDefinitionContext context)
     {
         LocalizableString L(string key) => LocalizableString.Create<RamshaPermissionsUiResource>(key);

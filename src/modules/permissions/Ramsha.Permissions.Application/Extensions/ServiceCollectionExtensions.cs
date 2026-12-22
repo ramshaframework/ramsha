@@ -1,20 +1,20 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Ramsha.Authorization;
+using Ramsha.Common.Domain;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Domain;
-using Ramsha.Authorization;
-using Ramsha.Common.Domain;
-using Ramsha.Localization;
-using Microsoft.Extensions.DependencyInjection.Extensions;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
+/// <summary>
+/// DI registration extensions for permissions application services.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers permission evaluation, management, auditing, revision tracking, and seeding services.
+    /// </summary>
     public static IServiceCollection AddPermissionsApplicationServices(this IServiceCollection services)
     {
         services.AddRamshaService<IPermissionsService, PermissionsService>();

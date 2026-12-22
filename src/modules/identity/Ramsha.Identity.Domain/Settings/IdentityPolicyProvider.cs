@@ -1,11 +1,14 @@
-using Ramsha.Identity.Shared;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.Options;
 using Ramsha.Identity.Contracts;
+using Ramsha.Identity.Shared;
 using Ramsha.Settings;
 
 namespace Ramsha.Identity.Domain;
 
+/// <summary>
+/// Resolves fresh <see cref="IdentityOptions"/> policy snapshots from the settings store.
+/// </summary>
 public interface IIdentityPolicyProvider
 {
     /// <summary>Fresh policy for a new operation. Throws on missing/invalid settings;
@@ -13,18 +16,26 @@ public interface IIdentityPolicyProvider
     Task<IdentityOptions> GetAsync();
 }
 
+/// <summary>
+/// Default <see cref="IIdentityPolicyProvider"/> reading and validating all identity settings.
+/// </summary>
 public sealed class IdentityPolicyProvider(ISettingResolver resolver, IOptions<IdentityOptions> bootstrap)
     : IIdentityPolicyProvider
 {
+    /// <inheritdoc />
     public async Task<IdentityOptions> GetAsync()
     {
         var values = await resolver.ResolveManyAsync(IdentitySettingNames.All);
         foreach (var name in IdentitySettingNames.All)
         {
             if (!values.TryGetValue(name, out var value))
+            {
                 throw new InvalidOperationException($"Identity policy setting '{name}' is missing.");
+            }
+
             IdentityPolicyRules.Validate(name, value);
         }
+
         T Read<T>(string name) => (T)values[name]!;
         var original = bootstrap.Value;
         // Only infrastructure options retain the bootstrap configuration. All
@@ -68,15 +79,26 @@ public sealed class IdentityPolicyProvider(ISettingResolver resolver, IOptions<I
 /// UserManager/SignInManager calls. No request-long or cross-request value cache.</summary>
 public sealed class IdentityPolicyExecutor(IIdentityPolicyProvider policies)
 {
-    private readonly AsyncLocal<IdentityOptions?> current = new();
+    private readonly AsyncLocal<IdentityOptions?> _current = new();
 
+    /// <summary>Runs <paramref name="action"/> under the active or freshly resolved policy snapshot.</summary>
     public async Task<T> RunAsync<T>(Func<IdentityOptions, Task<T>> action)
     {
-        if (current.Value is { } active) return await action(active);
+        if (_current.Value is { } active)
+        {
+            return await action(active);
+        }
+
         var snapshot = await policies.GetAsync();
-        current.Value = snapshot;
-        try { return await action(snapshot); }
-        finally { current.Value = null; }
+        _current.Value = snapshot;
+        try
+        {
+            return await action(snapshot);
+        }
+        finally
+        {
+            _current.Value = null;
+        }
     }
 }
 
@@ -93,17 +115,31 @@ internal static class IdentityPolicyRules
             IdentitySettingNames.User.AllowedUserNameCharacters => value is null || value is string chars && chars.Length <= 4096,
             _ => value is bool
         };
-        if (!valid) throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.InvalidIdentityPolicyValueFor, name);
+        if (!valid)
+        {
+            throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.InvalidIdentityPolicyValueFor, name);
+        }
     }
 }
 
+/// <summary>
+/// Validates that identity policy settings are mutated only globally (<c>G</c>) and satisfy value bounds.
+/// </summary>
 public sealed class IdentitySettingValueValidator : ISettingValueValidator
 {
+    /// <inheritdoc />
     public Task ValidateAsync(SettingDefinition definition, object value, string providerName, string? providerKey)
     {
-        if (!IdentitySettingNames.All.Contains(definition.Name, StringComparer.Ordinal)) return Task.CompletedTask;
+        if (!IdentitySettingNames.All.Contains(definition.Name, StringComparer.Ordinal))
+        {
+            return Task.CompletedTask;
+        }
+
         if (providerName != "G")
+        {
             throw new RamshaErrorException((RamshaResultStatus)400).WithLocalizedMessage<RamshaIdentityResource>(IdentityMessageKeys.IdentityPoliciesCanOnlyBeManagedGloballyG);
+        }
+
         IdentityPolicyRules.Validate(definition.Name, value);
         return Task.CompletedTask;
     }

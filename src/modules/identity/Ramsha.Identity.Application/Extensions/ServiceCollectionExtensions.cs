@@ -5,16 +5,32 @@ using Ramsha.Identity.Shared;
 
 namespace Ramsha.Identity.Application;
 
+/// <summary>
+/// DI registration extensions for identity application services.
+/// </summary>
 public static class ServiceCollectionExtensions
 {
+    /// <summary>
+    /// Registers identity user and role services, convenience aliases, and startup validation contributor.
+    /// </summary>
     public static IServiceCollection AddRamshaIdentityApplicationServices(this IServiceCollection services)
     {
         var types = services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
         var replacements = services.ExecutePreparedOptions<RamshaIdentityServiceOptions>();
-        var user = IdentityServiceRegistration.Register(services, "User", types.GetBaseUserServiceType(),
-            types.GetIdentityUserServiceOrBase(), replacements.UserServiceType, IdentityServiceKeys.User);
-        var role = IdentityServiceRegistration.Register(services, "Role", types.GetBaseRoleServiceType(),
-            types.GetIdentityRoleServiceOrBase(), replacements.RoleServiceType, IdentityServiceKeys.Role);
+        var user = IdentityServiceRegistration.Register(
+            services,
+            "User",
+            types.GetBaseUserServiceType(),
+            types.GetIdentityUserServiceOrBase(),
+            replacements.UserServiceType,
+            IdentityServiceKeys.User);
+        var role = IdentityServiceRegistration.Register(
+            services,
+            "Role",
+            types.GetBaseRoleServiceType(),
+            types.GetIdentityRoleServiceOrBase(),
+            replacements.RoleServiceType,
+            IdentityServiceKeys.Role);
 
         // Non-generic aliases are meaningful only for the exact default public
         // DTO/Guid contract. They dispatch through that selected contract so old
@@ -25,6 +41,7 @@ public static class ServiceCollectionExtensions
             services.AddRamshaService(typeof(IdentityUserServiceAlias));
             services.TryAddTransient<IRamshaIdentityUserService>(p => p.GetRequiredService<IdentityUserServiceAlias>());
         }
+
         if (role.Contract == typeof(IRamshaIdentityRoleService<RamshaIdentityRoleDto,
             CreateRamshaIdentityRoleDto, UpdateRamshaIdentityRoleDto, Guid>))
         {

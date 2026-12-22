@@ -1,5 +1,6 @@
 namespace Ramsha.Permissions.Contracts;
 
+/// <summary>Resolved target metadata, canonical provider key, and caller permissions.</summary>
 public sealed record ResolvedPermissionTargetDto(
     string ProviderName,
     string ProviderKey,
@@ -7,7 +8,6 @@ public sealed record ResolvedPermissionTargetDto(
     string? SecondaryLabel,
     Guid? UserId,
     Guid? RoleId,
-
     string? RoleName,
     bool? IsDefaultRole,
     bool? IsSystemRole,

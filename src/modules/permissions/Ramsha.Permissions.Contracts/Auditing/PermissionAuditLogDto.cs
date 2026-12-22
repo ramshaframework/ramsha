@@ -1,5 +1,6 @@
 namespace Ramsha.Permissions.Contracts;
 
+/// <summary>DTO representing a persisted permission audit log row.</summary>
 public sealed record PermissionAuditLogDto(
     Guid Id,
     DateTime TimestampUtc,
@@ -11,7 +12,6 @@ public sealed record PermissionAuditLogDto(
     Guid? TargetUserId,
     Guid? TargetRoleId,
     string? TargetRoleName,
-
     Guid? CompanyId,
     Guid? BranchId,
     string? ChangesJson,

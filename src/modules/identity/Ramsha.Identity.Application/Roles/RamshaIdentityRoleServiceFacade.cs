@@ -14,24 +14,29 @@ public abstract class RamshaIdentityRoleServiceBase<TDto, TCreateDto, TUpdateDto
     where TCreateDto : CreateRamshaIdentityRoleDto, new()
     where TUpdateDto : UpdateRamshaIdentityRoleDto, new()
 {
+    /// <summary>Gets the underlying keyed role service implementation.</summary>
     protected virtual IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId> Implementation
         => ServiceProvider.GetRequiredKeyedService<IRamshaIdentityRoleService<TDto, TCreateDto, TUpdateDto, TId>>(IdentityServiceKeys.Role);
 
+    /// <inheritdoc />
     public virtual Task<RamshaResult<TDto>> Get(TId id)
         => Implementation.Get(id);
 
+    /// <inheritdoc />
     public virtual Task<RamshaResult<List<TDto>>> GetList()
         => Implementation.GetList();
 
+    /// <inheritdoc />
     public virtual Task<RamshaResult<string>> Create(TCreateDto createDto)
         => Implementation.Create(createDto);
 
+    /// <inheritdoc />
     public virtual Task<IRamshaResult> Update(TId id, TUpdateDto updateDto)
         => Implementation.Update(id, updateDto);
 
+    /// <inheritdoc />
     public virtual Task<IRamshaResult> Delete(TId id)
         => Implementation.Delete(id);
-
 }
 
 /// <summary>Default DTO/Guid facade. Compatible with customized entity types

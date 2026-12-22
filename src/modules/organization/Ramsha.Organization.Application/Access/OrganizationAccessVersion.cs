@@ -13,8 +13,11 @@ internal static class OrganizationAccessVersion
     public static string ForCompany(BranchAccessMode? mode, bool global, IEnumerable<Guid> branches)
         => Hash($"{mode}:{global}:" + string.Join(",", branches.Distinct().OrderBy(x => x)));
 
-    public static string ForUser(bool global, IEnumerable<UserCompanyAccess> memberships,
-        IEnumerable<UserBranchAccess> branches, IEnumerable<OrganizationRoleAssignmentDto> roles)
+    public static string ForUser(
+        bool global,
+        IEnumerable<UserCompanyAccess> memberships,
+        IEnumerable<UserBranchAccess> branches,
+        IEnumerable<OrganizationRoleAssignmentDto> roles)
         => Hash($"{global}:" + string.Join(";", memberships.OrderBy(x => x.CompanyId)
                 .Select(x => $"{x.CompanyId}:{(int)x.BranchAccessMode}")) + "|" +
             string.Join(";", branches.OrderBy(x => x.CompanyId).ThenBy(x => x.BranchId)

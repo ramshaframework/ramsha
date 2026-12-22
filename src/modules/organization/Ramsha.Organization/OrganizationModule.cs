@@ -1,10 +1,15 @@
 using Ramsha.Organization.Api;
 using Ramsha.Organization.Persistence;
+
 namespace Ramsha.Organization;
 
-/// <summary>Optional built-in organization module. No Identity dependency, bootstrap
-/// account, migration execution, or automatic grant seeding.</summary>
+/// <summary>
+/// Optional built-in organization module. No Identity dependency, bootstrap
+/// account, migration execution, or automatic grant seeding.
+/// </summary>
 public class OrganizationModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<OrganizationApiModule>().DependsOn<OrganizationPersistenceModule>();
+    /// <inheritdoc />
+    public override void Register(RegisterContext context)
+        => context.DependsOn<OrganizationApiModule>().DependsOn<OrganizationPersistenceModule>();
 }

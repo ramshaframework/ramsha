@@ -4,6 +4,7 @@ namespace Ramsha.Permissions.Contracts;
 /// Actor/capability/scope reads belong to IPermissionManagementAccess.</summary>
 public interface IScopedRoleAssignmentAuthorizer
 {
+    /// <summary>Authorizes creating, updating, or deleting a scoped role assignment for the target user and role.</summary>
     Task AuthorizeWriteAsync(
         Guid actorUserId,
         Guid targetUserId,

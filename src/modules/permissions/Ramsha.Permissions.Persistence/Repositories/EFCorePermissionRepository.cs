@@ -3,10 +3,10 @@ using Ramsha.Permissions.Domain;
 
 namespace Ramsha.Permissions.Persistence;
 
-public class EFCorePermissionRepository :
- EFCoreRepository<IPermissionsDbContext, Permission, Guid>,
- IPermissionRepository
+/// <summary>
+/// EF Core implementation of <see cref="IPermissionRepository"/>.
+/// </summary>
+public class EFCorePermissionRepository
+    : EFCoreRepository<IPermissionsDbContext, Permission, Guid>, IPermissionRepository
 {
-
 }
-

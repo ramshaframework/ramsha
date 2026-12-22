@@ -1,5 +1,4 @@
 using Ramsha.Localization;
-using System.ComponentModel.DataAnnotations;
 using Ramsha.Permissions.Shared;
 
 namespace Ramsha.Permissions.Contracts;

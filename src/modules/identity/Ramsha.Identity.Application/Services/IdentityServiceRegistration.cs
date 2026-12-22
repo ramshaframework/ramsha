@@ -4,7 +4,9 @@ using Ramsha.Common.Application;
 
 namespace Ramsha.Identity.Application;
 
-internal interface IIdentityServiceFacade { }
+internal interface IIdentityServiceFacade
+{
+}
 
 internal static class IdentityServiceKeys
 {
@@ -21,20 +23,29 @@ internal static class IdentityServiceRegistration
     {
         if (implementation.IsAbstract || implementation.IsInterface || implementation.ContainsGenericParameters
             || !typeof(RamshaService).IsAssignableFrom(implementation) || !contract.IsAssignableFrom(implementation))
+        {
             throw new RamshaException(
                 $"Identity {name} service '{implementation.FullName}' must be a concrete, closed RamshaService implementing " +
                 $"the configured contract '{contract}'. Check the selected DTO and identity key types. " +
                 "Use the matching RamshaIdentityUserServiceBase / RamshaIdentityRoleServiceBase specialization, " +
                 "or keep the existing advanced generic service.");
+        }
     }
 
-    internal static IdentityServiceBinding Register(IServiceCollection services, string name,
+    internal static IdentityServiceBinding Register(
+        IServiceCollection services,
+        string name,
         (Type InterfaceType, Type ImplementationType) backend,
-        (Type InterfaceType, Type ImplementationType) legacy, Type? replacement, object key)
+        (Type InterfaceType, Type ImplementationType) legacy,
+        Type? replacement,
+        object key)
     {
         if (replacement is not null && legacy.ImplementationType != backend.ImplementationType)
-            throw new RamshaException($"Identity {name} service has both a legacy type replacement and Replace{name}Service configuration. " +
+        {
+            throw new RamshaException(
+                $"Identity {name} service has both a legacy type replacement and Replace{name}Service configuration. " +
                 "Choose one replacement mechanism for this service.");
+        }
 
         var selected = replacement ?? legacy.ImplementationType;
         Validate(name, backend.InterfaceType, selected);
@@ -44,12 +55,17 @@ internal static class IdentityServiceRegistration
         // Use the explicit two-argument overload (TryAdd), preserving an existing
         // concrete registration just like the original application registration.
         services.AddRamshaService(backend.ImplementationType, customServiceInterface: null);
-        services.AddKeyedTransient(backend.InterfaceType, key,
+        services.AddKeyedTransient(
+            backend.InterfaceType,
+            key,
             (provider, _) => provider.GetRequiredService(backend.ImplementationType));
         services.AddRamshaService(selected, backend.InterfaceType);
         if (replacement is not null)
-            services.Replace(ServiceDescriptor.Transient(backend.InterfaceType,
+        {
+            services.Replace(ServiceDescriptor.Transient(
+                backend.InterfaceType,
                 provider => provider.GetRequiredService(selected)));
+        }
 
         return new(name, backend.InterfaceType, selected, key);
     }
@@ -69,17 +85,24 @@ internal sealed class IdentityServiceValidationContributor(IdentityServiceBindin
             {
                 var service = context.ServiceProvider.GetRequiredService(binding.Contract);
                 if (!binding.Contract.IsInstanceOfType(service))
+                {
                     throw new InvalidOperationException("The DI factory returned an incompatible service.");
+                }
+
                 if (service is IIdentityServiceFacade)
+                {
                     context.ServiceProvider.GetRequiredKeyedService(binding.Contract, binding.BackendKey);
+                }
             }
             catch (Exception error)
             {
                 throw new RamshaException(
                     $"Cannot initialize Identity {binding.Name} service '{binding.Implementation.FullName}' " +
-                    $"for contract '{binding.Contract}'. Check its constructor dependencies and Identity manager/store registrations.", error);
+                    $"for contract '{binding.Contract}'. Check its constructor dependencies and Identity manager/store registrations.",
+                    error);
             }
         }
+
         return Task.CompletedTask;
     }
 }

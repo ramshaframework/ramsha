@@ -2,10 +2,19 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.EntityFrameworkCore;
 using Ramsha.Organization.Domain;
+
 namespace Ramsha.Organization.Persistence;
+
+/// <summary>
+/// Persistence module registering the organization DbContext, data isolation, and query readers.
+/// </summary>
 public class OrganizationPersistenceModule : RamshaModule
 {
-    public override void Register(RegisterContext context) => context.DependsOn<OrganizationDomainModule>().DependsOn<EntityFrameworkCoreModule>();
+    /// <inheritdoc />
+    public override void Register(RegisterContext context)
+        => context.DependsOn<OrganizationDomainModule>().DependsOn<EntityFrameworkCoreModule>();
+
+    /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
         context.Services.AddOrganizationDataIsolation();
