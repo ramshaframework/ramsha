@@ -170,6 +170,169 @@ public partial class IdentityRoleFlagsTests
         Assert.Empty(invalid.GetEvents());
     }
 
+    [Fact]
+    public async Task Identity_tokens_and_claim_lookup_persist_across_scopes()
+    {
+        await using var host = await Host.Create();
+        using var client = host.Admin();
+        var id = await host.CreateUser(client, "tokenUser");
+        var claim = new Claim("permission", "read");
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var manager = services.GetRequiredService<UserManager<RamshaIdentityUser>>();
+            var user = (await manager.FindByIdAsync(id))!;
+            Assert.True((await manager.SetAuthenticationTokenAsync(user, "Provider", "access", "first")).Succeeded);
+            Assert.True((await manager.AddClaimAsync(user, claim)).Succeeded);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var manager = services.GetRequiredService<UserManager<RamshaIdentityUser>>();
+            var user = (await manager.FindByIdAsync(id))!;
+            Assert.Equal("first", await manager.GetAuthenticationTokenAsync(user, "Provider", "access"));
+            Assert.True((await manager.SetAuthenticationTokenAsync(user, "Provider", "access", "second")).Succeeded);
+            Assert.Contains(await manager.GetUsersForClaimAsync(claim), found => found.Id.ToString() == id);
+            Assert.Empty(await manager.GetUsersForClaimAsync(new Claim("permission", "write")));
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var manager = services.GetRequiredService<UserManager<RamshaIdentityUser>>();
+            var user = (await manager.FindByIdAsync(id))!;
+            Assert.Equal("second", await manager.GetAuthenticationTokenAsync(user, "Provider", "access"));
+            Assert.True((await manager.RemoveAuthenticationTokenAsync(user, "Provider", "access")).Succeeded);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var manager = scope.ServiceProvider.GetRequiredService<UserManager<RamshaIdentityUser>>();
+            var user = (await manager.FindByIdAsync(id))!;
+            Assert.Null(await manager.GetAuthenticationTokenAsync(user, "Provider", "access"));
+        }
+    }
+
+    [Fact]
+    public async Task Role_store_persists_tracked_and_detached_claims_and_preserves_system_ownership()
+    {
+        await using var host = await Host.Create();
+        var id = await host.SeedRole("RoleClaims", isDefault: false, system: false);
+        var read = new Claim("permission", "read");
+        var write = new Claim("permission", "write");
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var manager = services.GetRequiredService<RoleManager<RamshaIdentityRole>>();
+            var role = (await manager.FindByIdAsync(id.ToString()))!;
+            Assert.True((await manager.AddClaimAsync(role, read)).Succeeded);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var db = services.GetRequiredService<IdentityContext>();
+            var role = await db.Roles.AsNoTracking().Include(x => x.Claims).SingleAsync(x => x.Id == id);
+            Assert.Contains(role.Claims, claim => claim.ClaimType == read.Type && claim.ClaimValue == read.Value);
+            role.Name = "RenamedRole";
+            role.NormalizedName = "RENAMEDROLE";
+            role.RemoveClaim(read);
+            role.AddClaim(write);
+            await services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole, Guid>>().UpdateAsync(role);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdentityContext>();
+            var role = await db.Roles.AsNoTracking().Include(x => x.Claims).SingleAsync(x => x.Id == id);
+            Assert.Equal("RenamedRole", role.Name);
+            Assert.Equal("RENAMEDROLE", role.NormalizedName);
+            Assert.Equal(write.Value, Assert.Single(role.Claims).ClaimValue);
+        }
+
+        var systemId = await host.SeedRole("SystemClaims", isDefault: false, system: true);
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var repository = services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole, Guid>>();
+            var detached = new RamshaIdentityRole(systemId, "SystemClaims") { IsDefault = true };
+            await repository.UpdateAsync(detached);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var db = services.GetRequiredService<IdentityContext>();
+            var role = await db.Roles.AsNoTracking().SingleAsync(x => x.Id == systemId);
+            Assert.True(role.IsSystem);
+            Assert.True(role.IsDefault);
+            var detached = new RamshaIdentityRole(systemId, "Bypass");
+            await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                services.GetRequiredService<IIdentityRoleRepository<RamshaIdentityRole, Guid>>().UpdateAsync(detached));
+        }
+    }
+
+    [Fact]
+    public async Task Detached_identity_aggregate_updates_reconcile_tokens_and_claims()
+    {
+        await using var host = await Host.Create();
+        using var client = host.Admin();
+        var id = Guid.Parse(await host.CreateUser(client, "detachedTokens"));
+        var claim = new Claim("detached", "value");
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var db = services.GetRequiredService<IdentityContext>();
+            var user = await db.Users.AsNoTracking().Include(x => x.Claims).Include(x => x.Roles)
+                .Include(x => x.Logins).Include(x => x.Tokens).SingleAsync(x => x.Id == id);
+            user.AddToken("provider", "access", "first");
+            user.AddClaim(claim);
+            await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().UpdateAsync(user);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var services = scope.ServiceProvider;
+            using var unit = services.GetRequiredService<IUnitOfWorkManager>().Begin(new());
+            var db = services.GetRequiredService<IdentityContext>();
+            var user = await db.Users.AsNoTracking().Include(x => x.Claims).Include(x => x.Roles)
+                .Include(x => x.Logins).Include(x => x.Tokens).SingleAsync(x => x.Id == id);
+            Assert.Equal("first", user.FindToken("provider", "access")?.Value);
+            Assert.True(user.HasClaim(claim));
+            user.AddToken("provider", "access", "second");
+            user.RemoveClaim(claim);
+            await services.GetRequiredService<IIdentityUserRepository<RamshaIdentityUser, Guid>>().UpdateAsync(user);
+            await unit.CompleteAsync();
+        }
+
+        using (var scope = host.App.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<IdentityContext>();
+            var user = await db.Users.AsNoTracking().Include(x => x.Claims).Include(x => x.Tokens).SingleAsync(x => x.Id == id);
+            Assert.Equal("second", user.FindToken("provider", "access")?.Value);
+            Assert.False(user.HasClaim(claim));
+        }
+    }
+
     private sealed class Host(WebApplication app, SqliteConnection connection) : IAsyncDisposable
     {
         public WebApplication App => app;

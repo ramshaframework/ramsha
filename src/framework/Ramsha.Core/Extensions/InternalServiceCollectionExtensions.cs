@@ -18,16 +18,16 @@ internal static class InternalServiceCollectionExtensions
         var initHooks = RamshaTypeHelpers.GetRamshaTypes(initHookInterfaceType);
         foreach (var hook in initHooks)
         {
-            services.AddTransient(initHookInterfaceType, hook);
-            services.AddTransient(hook);
+            services.TryAddEnumerable(ServiceDescriptor.Transient(initHookInterfaceType, hook));
+            services.TryAdd(ServiceDescriptor.Transient(hook, hook));
         }
 
         var shutdownHookInterfaceType = typeof(IShutdownHookContributor);
         var shutdownHooks = RamshaTypeHelpers.GetImplementationTypes<RamshaModule>(shutdownHookInterfaceType);
         foreach (var hook in shutdownHooks)
         {
-            services.AddTransient(shutdownHookInterfaceType, hook);
-            services.AddTransient(hook);
+            services.TryAddEnumerable(ServiceDescriptor.Transient(shutdownHookInterfaceType, hook));
+            services.TryAdd(ServiceDescriptor.Transient(hook, hook));
         }
     }
 

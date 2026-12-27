@@ -142,7 +142,11 @@ public class RamshaIdentityUserManager<TUser, TRole, TId, TUserRole, TRoleClaim,
         user.Tokens.Clear();
         user.Logins.Clear();
 
-        await UpdateAsync(user);
+        var update = await UpdateAsync(user);
+        if (!update.Succeeded)
+        {
+            return update;
+        }
 
         return await base.DeleteAsync(user);
     }

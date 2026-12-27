@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Logging;
 
 namespace Ramsha;
@@ -14,43 +15,7 @@ public class RamshaAsServiceModuleLoader
         Type[] starterModuleTypes,
         ILogger logger)
     {
-        var registry = new RamshaModuleRegistry();
-        var allModules = new List<IRamshaModule>();
-
-        foreach (var starterType in starterModuleTypes)
-        {
-            var starterInstance = Activator.CreateInstance(starterType) as IRamshaModule
-                ?? throw new InvalidOperationException($"Cannot create instance of {starterType.Name}");
-
-            registry.RegisterModule(starterType, starterInstance);
-            services.AddSingleton(starterType, starterInstance);
-            allModules.Add(starterInstance);
-        }
-
-        foreach (var moduleInstance in allModules)
-        {
-            var registerContext = new RegisterContext(
-                registry,
-                moduleInstance.GetType(),
-                services,
-                logger);
-
-            moduleInstance.Register(registerContext);
-        }
-
-        DiscoverAllModules(services, registry, logger);
-
-        var descriptors = BuildDescriptorGraph(registry, logger);
-        var sortedDescriptors = SortModulesByDependency(descriptors);
-
-        logger.LogInformation(
-            "Loaded {TotalCount} modules",
-            sortedDescriptors.Count,
-            starterModuleTypes.Length);
-
-        ModuleLogHelper.LogModuleDiagram(logger, sortedDescriptors);
-
-        return sortedDescriptors.ToArray();
+        return LoadModules(services, starterModuleTypes, logger, new RamshaModuleRegistry(), new ModuleRegistrationState());
     }
 
     /// <summary>Loads modules starting from existing <paramref name="starterModuleInstances"/>.</summary>
@@ -59,73 +24,74 @@ public class RamshaAsServiceModuleLoader
         IRamshaModule[] starterModuleInstances,
         ILogger logger)
     {
-        var registry = new RamshaModuleRegistry();
-        var starterTypes = starterModuleInstances.Select(m => m.GetType()).ToArray();
-
-        logger.LogInformation("Registering {Count} starter modules", starterModuleInstances.Length);
-
-        for (int i = 0; i < starterModuleInstances.Length; i++)
+        ArgumentNullException.ThrowIfNull(starterModuleInstances);
+        return LoadModules(services, starterModuleInstances.Select(instance =>
         {
-            var instance = starterModuleInstances[i];
-            var type = starterTypes[i];
+            ArgumentNullException.ThrowIfNull(instance);
+            return (instance.GetType(), (IRamshaModule?)instance);
+        }), logger, new RamshaModuleRegistry(), new ModuleRegistrationState());
+    }
 
-            registry.RegisterModule(type, instance);
-            services.AddSingleton(type, instance);
+    internal IModuleDescriptor[] LoadModules(
+        IServiceCollection services,
+        Type[] starterModuleTypes,
+        ILogger logger,
+        IRamshaModuleRegistry registry,
+        ModuleRegistrationState registrationState)
+    {
+        ArgumentNullException.ThrowIfNull(starterModuleTypes);
+        return LoadModules(services, starterModuleTypes.Select(type => (type, (IRamshaModule?)null)), logger, registry, registrationState);
+    }
+
+    private IModuleDescriptor[] LoadModules(
+        IServiceCollection services,
+        IEnumerable<(Type Type, IRamshaModule? Instance)> starters,
+        ILogger logger,
+        IRamshaModuleRegistry registry,
+        ModuleRegistrationState registrationState)
+    {
+        ArgumentNullException.ThrowIfNull(services);
+        ArgumentNullException.ThrowIfNull(logger);
+        var starterTypes = new List<Type>();
+
+        // Seed every root before visiting any of them: a root may also be a
+        // dependency of another root, and must retain one instance and registration.
+        foreach (var (type, instance) in starters)
+        {
+            ArgumentNullException.ThrowIfNull(type);
+            if (!typeof(IRamshaModule).IsAssignableFrom(type))
+            {
+                throw new ArgumentException($"Type must implement {nameof(IRamshaModule)}", nameof(type));
+            }
+
+            if (!registry.IsRegistered(type))
+            {
+                var module = instance ?? (Activator.CreateInstance(type) as IRamshaModule)
+                    ?? throw new InvalidOperationException($"Cannot create instance of {type.Name}");
+                registry.RegisterModule(type, module);
+            }
+
+            services.TryAdd(ServiceDescriptor.Singleton(type, registry.GetInstance(type)));
+            if (!registrationState.IsComplete(type) && !starterTypes.Contains(type))
+            {
+                starterTypes.Add(type);
+            }
         }
 
-        foreach (var moduleInstance in starterModuleInstances)
+        logger.LogInformation("Registering {Count} starter modules", starterTypes.Count);
+        foreach (var type in starterTypes)
         {
-            var registerContext = new RegisterContext(
-                registry,
-                moduleInstance.GetType(),
-                services,
-                logger);
-
-            moduleInstance.Register(registerContext);
+            // DependsOn recursively registers each dependency exactly once.
+            var module = registry.GetInstance(type);
+            new RegisterContext(registry, type, services, logger, null, registrationState).RegisterModule(module);
         }
-
-        DiscoverAllModules(services, registry, logger);
 
         var descriptors = BuildDescriptorGraph(registry, logger);
         var sortedDescriptors = SortModulesByDependency(descriptors);
 
-        logger.LogInformation(
-            "Loaded {TotalCount} modules from {StarterCount} starters",
-            sortedDescriptors.Count,
-            starterModuleInstances.Length);
-
+        logger.LogInformation("Loaded {TotalCount} modules from {StarterCount} starters", sortedDescriptors.Count, starterTypes.Count);
         ModuleLogHelper.LogModuleDiagram(logger, sortedDescriptors);
-
         return sortedDescriptors.ToArray();
-    }
-
-    private void DiscoverAllModules(
-        IServiceCollection services,
-        IRamshaModuleRegistry registry,
-        ILogger logger)
-    {
-        bool newModulesDiscovered;
-        do
-        {
-            newModulesDiscovered = false;
-            var currentModules = registry.GetAllModules().ToList();
-
-            foreach (var moduleType in currentModules)
-            {
-                var instance = registry.GetInstance(moduleType);
-                var context = new RegisterContext(registry, moduleType, services, logger);
-
-                var beforeCount = registry.GetAllModules().Count();
-
-                instance.Register(context);
-
-                var afterCount = registry.GetAllModules().Count();
-                if (afterCount > beforeCount)
-                {
-                    newModulesDiscovered = true;
-                }
-            }
-        } while (newModulesDiscovered);
     }
 
     private Dictionary<Type, ModuleDescriptor> BuildDescriptorGraph(

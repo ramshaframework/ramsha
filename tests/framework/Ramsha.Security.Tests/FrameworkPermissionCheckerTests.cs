@@ -74,6 +74,18 @@ public sealed class FrameworkPermissionCheckerTests
     }
 
     [Fact]
+    public void Repeated_resolver_types_are_deduplicated_before_provider_name_validation()
+    {
+        var options = new RamshaPermissionOptions();
+        options.ValueResolvers.Add<UserPermissionValueResolver>();
+        options.ValueResolvers.Add<UserPermissionValueResolver>();
+        using var services = new ServiceCollection().AddSingleton(Mock.Of<IPermissionStore>())
+            .AddTransient<UserPermissionValueResolver>().BuildServiceProvider();
+        var manager = new PermissionProviderResolversManager(services, Options.Create(options));
+        Assert.Single(manager.PermissionResolvers);
+    }
+
+    [Fact]
     public async Task Providers_receive_only_authenticated_identities_and_Deny_still_overrides_Allow()
     {
         var resolver = new Mock<IPermissionValueResolver>();

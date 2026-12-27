@@ -80,6 +80,29 @@ public sealed class BuiltInModulePermissionTests
     }
 
     [Fact]
+    public async Task Repeated_contract_registrations_keep_builtin_permission_providers_once()
+    {
+        var builder = WebApplication.CreateBuilder();
+        var first = builder.Services.AddRamsha(r => r.AddModule<IdentityContractsModule>().AddModule<TranslationsContractsModule>());
+        var second = await builder.Services.AddRamshaAsync(r => r.AddModule<SettingsManagementContractsModule>()
+            .AddModule<OrganizationContractsModule>().AddModule<PermissionsContractsModule>().AddModule<IdentityContractsModule>());
+        Assert.Same(first, second);
+        await using var app = builder.Build();
+        var options = app.Services.GetRequiredService<IOptions<RamshaPermissionOptions>>().Value;
+        foreach (var type in new[] { typeof(IdentityPermissionDefinitionProvider), typeof(TranslationsPermissionDefinitionProvider),
+            typeof(SettingsManagementPermissionDefinitionProvider), typeof(OrganizationPermissionDefinitionProvider), typeof(PermissionManagementDefinitionProvider) })
+        {
+            Assert.Single(options.DefinitionProviders.Where(provider => provider == type));
+            Assert.Single(builder.Services.Where(descriptor => descriptor.ServiceType == type));
+            Assert.Single(builder.Services.Where(descriptor => descriptor.ServiceType == typeof(IPermissionDefinitionProvider) && descriptor.ImplementationType == type));
+        }
+        Assert.Equal(second.Modules.Count, second.Modules.Select(module => module.Type).Distinct().Count());
+        var definitions = await app.Services.GetRequiredService<IPermissionDefinitionManager>().GetPermissionsAsync();
+        Assert.Contains(definitions, permission => permission.Name == IdentityPermissions.Users.Default);
+        Assert.Contains(definitions, permission => permission.Name == TranslationsPermissions.Texts.Default);
+    }
+
+    [Fact]
     public void All_identity_translation_and_organization_management_actions_declare_defined_permission_names()
     {
         var names = new[] { typeof(IdentityPermissions), typeof(TranslationsPermissions), typeof(OrganizationPermissions) }

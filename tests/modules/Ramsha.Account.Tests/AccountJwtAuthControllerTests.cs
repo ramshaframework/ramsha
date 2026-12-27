@@ -1,5 +1,4 @@
 using System.IdentityModel.Tokens.Jwt;
-using System.Linq.Expressions;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
@@ -31,12 +30,14 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
     private readonly Mock<SignInManager<RamshaIdentityUser>> _signIn;
     private readonly Mock<IRefreshTokenRepository> _repository = new();
     private readonly Mock<IRamshaCookieService> _cookies = new();
+    private readonly RecordingLogger<JwtController> _logger = new();
     private readonly RefreshTokenManager _tokens;
     private readonly JwtController _controller;
     private readonly RamshaIdentityUser _user = new(Guid.NewGuid(), "alice")
     {
         Email = "alice@example.com",
-        EmailConfirmed = true
+        EmailConfirmed = true,
+        SecurityStamp = "stable-stamp"
     };
 
     public AccountJwtAuthControllerTests()
@@ -58,7 +59,8 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
             [
                 new Claim(ClaimTypes.NameIdentifier, _user.Id.ToString()),
                 new Claim(ClaimTypes.Name, _user.UserName!),
-                new Claim(ClaimTypes.Role, "Member")
+                new Claim(ClaimTypes.Role, "Member"),
+                new Claim("AspNet.Identity.SecurityStamp", _user.SecurityStamp!)
             ], "test")));
 
         _signIn = new Mock<SignInManager<RamshaIdentityUser>>(
@@ -91,7 +93,8 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
             jwtOptions,
             refreshOptions,
             _cookies.Object,
-            new RefreshTokenGenerator(refreshOptions))
+            new RefreshTokenGenerator(refreshOptions),
+            _logger)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
@@ -118,7 +121,7 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         // Arrange
         _users.Setup(u => u.FindByNameAsync("alice")).ReturnsAsync(_user);
         _signIn
-            .Setup(s => s.PasswordSignInAsync("alice", "wrong", false, false))
+            .Setup(s => s.PasswordSignInAsync("alice", "wrong", false, true))
             .ReturnsAsync(SignInResult.Failed);
 
         // Act
@@ -128,15 +131,18 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         Assert.Null(result.Value);
         var error = Assert.IsType<RamshaActionResult>(result.Result);
         Assert.Equal(StatusCodes.Status400BadRequest, error.StatusCode);
+        _signIn.Verify(s => s.PasswordSignInAsync("alice", "wrong", false, true), Times.Once);
+        var entry = Assert.Single(_logger.Entries);
+        Assert.Equal(JwtAuthSecurityEvents.LoginFailed, entry.Event);
+        Assert.DoesNotContain("wrong", entry.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("alice", entry.Message, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task AuthenticateAsync_creates_refresh_token_and_sets_cookie_when_none_active()
+    public async Task AuthenticateAsync_creates_refresh_token_and_sets_cookie_without_changing_security_stamp()
     {
         // Arrange
         ArrangeValidSignIn();
-        _users.Setup(u => u.UpdateAsync(_user)).ReturnsAsync(IdentityResult.Success);
-        _repository.Setup(r => r.GetAllActiveForUser(_user.Id.ToString())).ReturnsAsync([]);
 
         // Act
         var result = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
@@ -148,44 +154,53 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         Assert.Equal("alice", response.Username);
         Assert.True(response.IsVerified);
         Assert.Equal(["Member"], response.Role);
+        Assert.False(string.IsNullOrEmpty(response.RefreshToken));
+        Assert.Equal("stable-stamp", _user.SecurityStamp);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(response.AccessToken);
         Assert.Contains(jwt.Claims, c => c.Type == ClaimTypes.NameIdentifier && c.Value == _user.Id.ToString());
+        Assert.Contains(jwt.Claims, c => c.Type == "AspNet.Identity.SecurityStamp" && c.Value == "stable-stamp");
 
         _repository.Verify(
-            r => r.AddAsync(It.IsAny<RamshaRefreshToken>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
-            Times.Once);
+            r => r.AddAsync(It.Is<RamshaRefreshToken>(t => t.Token == response.RefreshToken && t.UserId == _user.Id.ToString()),
+                It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
         _cookies.Verify(
             c => c.SetCookieValue(
                 RamshaJwtAuthCookiesNames.RefreshToken,
-                It.IsAny<string>(),
+                response.RefreshToken!,
                 It.Is<CookieOptions>(o => o.HttpOnly && o.Secure)),
             Times.Once);
+        _users.Verify(u => u.UpdateSecurityStampAsync(It.IsAny<RamshaIdentityUser>()), Times.Never);
+        _users.Verify(u => u.UpdateAsync(It.IsAny<RamshaIdentityUser>()), Times.Never);
+        _signIn.Verify(s => s.PasswordSignInAsync("alice", "correct", false, true), Times.Once);
     }
 
     [Fact]
-    public async Task AuthenticateAsync_reuses_existing_active_refresh_token()
+    public async Task AuthenticateAsync_creates_distinct_refresh_tokens_for_multiple_logins_without_reusing_existing_session()
     {
-        // Arrange
         var existing = await _tokens.CreateAsync(_user.Id.ToString(), "existing-active", DateTime.UtcNow.AddDays(5));
         _repository.Invocations.Clear();
         ArrangeValidSignIn();
         _repository.Setup(r => r.GetAllActiveForUser(_user.Id.ToString())).ReturnsAsync([existing]);
 
-        // Act
-        var result = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
+        var first = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
+        var second = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
 
-        // Assert
-        Assert.NotNull(result.Value);
+        var firstToken = Assert.IsType<string>(first.Value?.RefreshToken);
+        var secondToken = Assert.IsType<string>(second.Value?.RefreshToken);
+        Assert.NotEqual(existing.Token, firstToken);
+        Assert.NotEqual(existing.Token, secondToken);
+        Assert.NotEqual(firstToken, secondToken);
+        Assert.True(existing.IsActive);
         _repository.Verify(
             r => r.AddAsync(It.IsAny<RamshaRefreshToken>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
-            Times.Never);
-        _cookies.Verify(
-            c => c.SetCookieValue(
-                RamshaJwtAuthCookiesNames.RefreshToken,
-                "existing-active",
-                It.IsAny<CookieOptions>()),
-            Times.Once);
+            Times.Exactly(2));
+        _repository.Verify(r => r.GetAllActiveForUser(It.IsAny<string>()), Times.Never);
+        _cookies.Verify(c => c.SetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken, firstToken,
+            It.IsAny<CookieOptions>()), Times.Once);
+        _cookies.Verify(c => c.SetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken, secondToken,
+            It.IsAny<CookieOptions>()), Times.Once);
+        _users.Verify(u => u.UpdateSecurityStampAsync(It.IsAny<RamshaIdentityUser>()), Times.Never);
     }
 
     [Fact]
@@ -250,19 +265,15 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
     {
         _users.Setup(u => u.FindByNameAsync("alice")).ReturnsAsync(_user);
         _users.Setup(u => u.GetRolesAsync(_user)).ReturnsAsync(["Member"]);
-        _users.Setup(u => u.UpdateSecurityStampAsync(_user)).ReturnsAsync(IdentityResult.Success);
         _signIn
-            .Setup(s => s.PasswordSignInAsync("alice", "correct", false, false))
+            .Setup(s => s.PasswordSignInAsync("alice", "correct", false, true))
             .ReturnsAsync(SignInResult.Success);
     }
 
     private void SetupFindToken(RamshaRefreshToken? token)
     {
         _repository
-            .Setup(r => r.FindAsync(
-                It.IsAny<Expression<Func<RamshaRefreshToken, bool>>>(),
-                It.IsAny<IEnumerable<Expression<Func<RamshaRefreshToken, object>>>>(),
-                It.IsAny<CancellationToken>()))
+            .Setup(r => r.FindByTokenAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(token);
     }
 

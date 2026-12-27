@@ -137,6 +137,19 @@ public class PermissionDefinitionConfigurationTests
     }
 
     [Fact]
+    public async Task Repeated_provider_types_execute_once_without_hiding_distinct_duplicate_definitions()
+    {
+        var options = new RamshaPermissionOptions();
+        options.DefinitionProviders.Add<CompositeProvider>();
+        options.DefinitionProviders.Add<CompositeProvider>();
+        using var services = new ServiceCollection()
+            .AddSingleton(new CompositeProvider([new DefinitionProvider(c => c.Group("items", g => g.Permission("items")))]))
+            .BuildServiceProvider();
+        var store = new InMemoryPermissionDefinitionStore(services, Microsoft.Extensions.Options.Options.Create(options));
+        Assert.Single(await store.GetPermissionsAsync());
+    }
+
+    [Fact]
     public async Task Duplicate_groups_are_not_silently_merged()
     {
         using var host = Create(c => c.Group("organization", _ => { }),

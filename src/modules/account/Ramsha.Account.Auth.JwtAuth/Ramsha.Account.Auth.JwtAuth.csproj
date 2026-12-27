@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
  <Import Project="..\..\..\..\common.props" />
 
   <PropertyGroup>
@@ -8,6 +8,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+   <FrameworkReference Include="Microsoft.AspNetCore.App" />
    <ProjectReference Include="../Ramsha.Account.Auth.JwtAuth.Contracts/Ramsha.Account.Auth.JwtAuth.Contracts.csproj" />
    <ProjectReference Include="..\..\..\framework\aspnetcore\Ramsha.AspNetCore.Authentication.Jwt\Ramsha.AspNetCore.Authentication.Jwt.csproj" />
     <ProjectReference Include="..\..\jwt\Ramsha.Jwt.Domain\Ramsha.Jwt.Domain.csproj" />

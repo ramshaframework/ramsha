@@ -35,7 +35,7 @@ public sealed partial class SettingsTests
         Assert.Equal(14, definitions.Count(d => IdentitySettingNames.All.Contains(d.Name)));
         Assert.Contains(services.GetServices<ISettingValueValidator>(), v => v is IdentitySettingValueValidator);
         var policies = await services.GetRequiredService<IIdentityPolicyProvider>().GetAsync();
-        Assert.Equal(4, policies.Password.RequiredLength);
+        Assert.Equal(8, policies.Password.RequiredLength);
     }
 
     public sealed class PolicyAppUser : RamshaIdentityUser { }

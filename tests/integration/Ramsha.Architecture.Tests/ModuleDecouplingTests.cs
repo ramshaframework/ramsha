@@ -18,6 +18,7 @@ using Ramsha.Organization.Api;
 using Ramsha.Organization.Application;
 using Ramsha.Organization.Contracts;
 using Ramsha.Organization.Domain;
+using Ramsha.Organization.Shared;
 using Ramsha.Permissions.Application;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Organization.Permissions;
@@ -65,6 +66,15 @@ public class ModuleDecouplingTests
         var parts = services.GetService<ApplicationPartManager>();
         if (parts is not null)
             Assert.DoesNotContain(parts.ApplicationParts, p => p.Name == typeof(CompaniesController).Assembly.GetName().Name || p.Name == typeof(Ramsha.Permissions.Api.PermissionsApiModule).Assembly.GetName().Name);
+        Assert.Equal(typeof(OrganizationContractsModule).Assembly, typeof(IOrganizationScopeManagementAuthorizer).Assembly);
+        Assert.Equal(OrganizationPermissions.RoleAssignments.Default, OrganizationPermissionNames.RoleAssignmentsDefault);
+        Assert.Equal(OrganizationPermissions.RoleAssignments.Manage, OrganizationPermissionNames.RoleAssignmentsManage);
+        foreach (var type in new[] { typeof(RoleCompanyPermissionValueResolver), typeof(RoleCompanyBranchPermissionValueResolver),
+            typeof(UserCompanyPermissionValueResolver), typeof(UserCompanyBranchPermissionValueResolver) })
+        {
+            Assert.Single(builder.Services.Where(descriptor => descriptor.ServiceType == type));
+            Assert.Single(builder.Services.Where(descriptor => descriptor.ServiceType == typeof(IPermissionValueResolver) && descriptor.ImplementationType == type));
+        }
         Assert.DoesNotContain(typeof(OrganizationPermissionsModule).Assembly.GetReferencedAssemblies(), r =>
             r.Name is "Ramsha.Permissions" or "Ramsha.Organization" ||
             r.Name!.StartsWith("Ramsha.Permissions.", StringComparison.Ordinal) && r.Name is not "Ramsha.Permissions.Contracts" and not "Ramsha.Permissions.Shared" ||

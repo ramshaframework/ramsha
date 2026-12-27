@@ -40,7 +40,7 @@ public class RamshaModuleLoader : IModuleLoader
             services,
             logger);
 
-        startupModuleInstance.Register(registerContext);
+        registerContext.RegisterModule(startupModuleInstance);
 
         var descriptors = CreateDescriptors(registry, logger);
         var sortedDescriptors = SortDescriptor(descriptors);

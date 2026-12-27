@@ -151,6 +151,30 @@ public sealed class LocalizationResourceTests : IDisposable
         Assert.Contains(RamshaResourcesLoader.ResourceTagPrefix + "Second", tags);
     }
 
+    [Fact]
+    public async Task Watching_one_resource_invalidates_configured_siblings_sharing_the_same_directory()
+    {
+        Directory.CreateDirectory(_root);
+        var file = Path.Combine(_root, "ar.json");
+        await File.WriteAllTextAsync(file, "{\"hello\":\"before\"}");
+        var options = new RamshaLocalizationOptions();
+        var first = options.Resources.Add("First").SetPath(_root);
+        options.Resources.Add("Second").SetPath(_root + Path.DirectorySeparatorChar);
+        var invalidated = new TaskCompletionSource<string[]>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cache = new Mock<IRamshaCache>();
+        cache.Setup(c => c.RemoveByTagAsync(It.IsAny<IEnumerable<string>>(), It.IsAny<CancellationToken>()))
+            .Callback((IEnumerable<string> tags, CancellationToken _) => invalidated.TrySetResult(tags.ToArray()))
+            .Returns(ValueTask.CompletedTask);
+        using var store = new JsonLocalizationResourcesStore(Options.Create(options), NullLogger<JsonLocalizationResourcesStore>.Instance, cache.Object);
+
+        store.Watch([first]);
+        await File.WriteAllTextAsync(file, "{\"hello\":\"after\"}");
+
+        var tags = await invalidated.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Contains(RamshaResourcesLoader.ResourceTagPrefix + "First", tags);
+        Assert.Contains(RamshaResourcesLoader.ResourceTagPrefix + "Second", tags);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

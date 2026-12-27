@@ -3,6 +3,7 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using Ramsha.AspNetCore;
@@ -25,7 +26,8 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
     IOptionsSnapshot<RamshaJwTValidationOptions> jwtValidationOptions,
     IOptionsSnapshot<RamshaRefreshTokenOptions> refreshOptions,
     IRamshaCookieService cookieService,
-    RefreshTokenGenerator refreshTokenGenerator)
+    RefreshTokenGenerator refreshTokenGenerator,
+    ILogger<AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, TJwtAuthResponse>>? logger = null)
     : RamshaApiController
     where TId : IEquatable<TId>
     where TUser : RamshaIdentityUserBase<TId>
@@ -41,12 +43,20 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
 
         if (refreshToken is null)
         {
+            LogRevocationRejected("MissingToken");
             return RamshaResult(RamshaResults.NotFound(message: "no refreshToken was send"));
         }
 
-        var existRefreshToken = await refreshTokenRepository.FindAsync(t => t.Token == refreshToken);
+        if (RefreshTokenHash.IsHash(refreshToken))
+        {
+            LogRevocationRejected("InvalidTokenFormat");
+            return RamshaResult(RamshaResults.NotFound(message: "the refreshToken not exist"));
+        }
+
+        var existRefreshToken = await refreshTokenRepository.FindByTokenAsync(refreshToken);
         if (existRefreshToken is null)
         {
+            LogRevocationRejected("UnknownToken");
             return RamshaResult(RamshaResults.NotFound(message: "the refreshToken not exist"));
         }
 
@@ -63,30 +73,41 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
 
     /// <summary>Issues a fresh JWT access token for a valid, active refresh token.</summary>
     [HttpPost("refresh-token")]
+    [JwtAuthRateLimit(JwtAuthRateLimitOperation.Refresh)]
     public virtual async Task<ActionResult<TJwtAuthResponse>> RefreshAsync(TJwtRefreshRequest request)
     {
         request.RefreshToken ??= GetRefreshTokenFromCookie();
 
         if (request.RefreshToken is null)
         {
+            LogRefreshRejected("MissingToken");
             return RamshaResult(RamshaResults.NotFound(message: "no refreshToken was send"));
         }
 
-        var existRefreshToken = await refreshTokenRepository.FindAsync(x => x.Token == request.RefreshToken);
+        if (RefreshTokenHash.IsHash(request.RefreshToken))
+        {
+            LogRefreshRejected("InvalidTokenFormat");
+            return RamshaResult(RamshaResults.NotFound(message: "the token not exist"));
+        }
+
+        var existRefreshToken = await refreshTokenRepository.FindByTokenAsync(request.RefreshToken);
 
         if (existRefreshToken is null)
         {
+            LogRefreshRejected("UnknownToken");
             return RamshaResult(RamshaResults.NotFound(message: "the token not exist"));
         }
 
         if (existRefreshToken.IsRevoked)
         {
+            LogReplay();
             return RamshaResult(RamshaResults.Invalid(message: "the token is revoked"));
         }
 
         // Expiration ends the session; an expired token must never bootstrap a new one.
         if (existRefreshToken.IsExpired)
         {
+            LogRefreshRejected("ExpiredToken");
             return RamshaResult(RamshaResults.Invalid(message: "the token is expired"));
         }
 
@@ -94,24 +115,67 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
 
         if (user is null)
         {
+            LogRefreshRejected("MissingUser");
             return RamshaResult(RamshaResults.NotFound(message: "no user found for this token"));
         }
 
-        var finalRefreshTokenValue = existRefreshToken.Token;
-        var finalRefreshTokenExpiration = existRefreshToken.ExpiresOn;
+        if (!await CanRefreshAsync(user))
+        {
+            LogRefreshRejected("IneligibleUser");
+            return RamshaResult(RamshaResults.Invalid(message: "the user is not allowed to sign in"));
+        }
 
         // Always load current claims for the refresh token's owner. OldAccessToken is
         // retained in the request contract for compatibility, but is not trusted as
         // a source of identity or roles (even if its signature is valid).
         var claims = await GetClaimsAsync(user);
-
         var newAccessToken = GenerateAccessTokenFromClaims(claims);
-
         var rolesList = await userManager.GetRolesAsync(user).ConfigureAwait(false);
 
-        SetRefreshTokenCookie(finalRefreshTokenValue, finalRefreshTokenExpiration);
+        var refreshTokenInfo = refreshTokenGenerator.Generate();
+        var replacement = await refreshTokenManager.RotateAsync(
+            existRefreshToken, refreshTokenInfo.Token, refreshTokenInfo.Expiration);
+        if (replacement is null)
+        {
+            if (existRefreshToken.IsExpired) LogRefreshRejected("ExpiredToken");
+            else LogReplay();
+            return RamshaResult(RamshaResults.Invalid(message: "the token is revoked or expired"));
+        }
 
-        return MapResponseForRefresh(user, newAccessToken, finalRefreshTokenValue, finalRefreshTokenExpiration, rolesList);
+        SetRefreshTokenCookie(replacement.Token, replacement.ExpiresOn);
+
+        var response = MapResponseForRefresh(user, newAccessToken, replacement.Token, replacement.ExpiresOn, rolesList);
+        response.RefreshToken = replacement.Token;
+        return response;
+    }
+
+    private void LogLoginFailed(string reason)
+        => logger?.LogWarning(JwtAuthSecurityEvents.LoginFailed, "JWT authentication failed ({Reason}).", reason);
+
+    private void LogRefreshRejected(string reason)
+        => logger?.LogWarning(JwtAuthSecurityEvents.RefreshRejected, "JWT refresh rejected ({Reason}).", reason);
+
+    private void LogReplay()
+        => logger?.LogWarning(JwtAuthSecurityEvents.RefreshTokenReplay, "JWT refresh token replay detected.");
+
+    private void LogRevocationRejected(string reason)
+        => logger?.LogWarning(JwtAuthSecurityEvents.RevocationRejected, "JWT refresh-token revocation rejected ({Reason}).", reason);
+
+    /// <summary>Checks current sign-in eligibility and lockout before renewing a session.</summary>
+    protected virtual async Task<bool> CanRefreshAsync(TUser user)
+    {
+        if (user.DeletionDate.HasValue || !await signInManager.CanSignInAsync(user))
+        {
+            return false;
+        }
+
+        if (userManager.SupportsUserLockout && await userManager.IsLockedOutAsync(user))
+        {
+            return false;
+        }
+
+        // Also honor persisted lockout when a custom store does not expose IUserLockoutStore.
+        return !user.LockoutEnabled || user.LockoutEnd is null || user.LockoutEnd <= DateTimeOffset.UtcNow;
     }
 
     /// <summary>Deletes the refresh token HTTP-only cookie.</summary>
@@ -143,50 +207,36 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
 
     /// <summary>Authenticates user credentials and returns a signed access token plus refresh cookie.</summary>
     [HttpPost("authenticate")]
+    [JwtAuthRateLimit(JwtAuthRateLimitOperation.Authenticate)]
     public virtual async Task<ActionResult<TJwtAuthResponse>> AuthenticateAsync(TJwtAuthRequest request)
     {
         var user = await userManager.FindByNameAsync(request.UserName);
         if (user == null)
         {
+            LogLoginFailed("UnknownUser");
             return RamshaResult(RamshaResults.Invalid(message: "Bad credentials"));
         }
 
         var userId = user.Id.ToString();
-        var result = await signInManager.PasswordSignInAsync(user.UserName, request.Password, false, lockoutOnFailure: false);
+        var result = await signInManager.PasswordSignInAsync(user.UserName, request.Password, false, lockoutOnFailure: true);
         if (!result.Succeeded)
         {
+            var reason = result.IsLockedOut ? "LockedOut" : result.IsNotAllowed ? "NotAllowed" :
+                result.RequiresTwoFactor ? "TwoFactorRequired" : "InvalidCredentials";
+            LogLoginFailed(reason);
             return RamshaResult(RamshaResults.Invalid(message: "Bad credentials"));
         }
 
         var rolesList = await userManager.GetRolesAsync(user).ConfigureAwait(false);
-
-        var claimsPrincipal = await signInManager.ClaimsFactory.CreateAsync(user);
-
         var accessToken = await GenerateJwtTokenFromUser(user);
 
-        var refreshTokens = await refreshTokenRepository.GetAllActiveForUser(userId);
+        var refreshTokenInfo = refreshTokenGenerator.Generate();
+        var refreshToken = await refreshTokenManager.CreateAsync(userId, refreshTokenInfo.Token, refreshTokenInfo.Expiration);
+        SetRefreshTokenCookie(refreshToken.Token, refreshToken.ExpiresOn);
 
-        string finalRefreshToken;
-        DateTime finalRefreshTokenExpiration;
-
-        if (refreshTokens.Any())
-        {
-            var activeRefreshToken = refreshTokens.FirstOrDefault(t => t.IsActive);
-            finalRefreshToken = activeRefreshToken.Token;
-            finalRefreshTokenExpiration = activeRefreshToken.ExpiresOn;
-        }
-        else
-        {
-            var refreshTokenInfo = refreshTokenGenerator.Generate();
-            var newRefreshToken = await refreshTokenManager.CreateAsync(userId, refreshTokenInfo.Token, refreshTokenInfo.Expiration);
-            finalRefreshToken = newRefreshToken.Token;
-            finalRefreshTokenExpiration = newRefreshToken.ExpiresOn;
-            await userManager.UpdateAsync(user);
-        }
-
-        SetRefreshTokenCookie(finalRefreshToken, finalRefreshTokenExpiration);
-
-        return MapResponseForAuthenticate(user, request, accessToken, finalRefreshTokenExpiration, rolesList);
+        var response = MapResponseForAuthenticate(user, request, accessToken, refreshToken.ExpiresOn, rolesList);
+        response.RefreshToken = refreshToken.Token;
+        return response;
     }
 
     /// <summary>Maps refreshed token data into the response DTO.</summary>
@@ -206,7 +256,8 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
             Role = roles.ToArray(),
             IsVerified = user.EmailConfirmed,
             AccessTokenExpiration = DateTime.UtcNow.Add(jwtValidationOptions.Value.AccessTokenExpiration),
-            RefreshTokenExpiration = refreshTokenExpiration
+            RefreshTokenExpiration = refreshTokenExpiration,
+            RefreshToken = refreshToken
         };
     }
 
@@ -234,6 +285,7 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
     /// <summary>Extracts a <see cref="ClaimsPrincipal"/> from an expired HMAC-SHA256 JWT token.</summary>
     protected virtual ClaimsPrincipal GetPrincipalFromExpiredToken(string token)
     {
+        jwtValidationOptions.Value.Validate();
         var tokenValidationParameters = new TokenValidationParameters
         {
             ValidateAudience = true,
@@ -242,6 +294,7 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
             ValidIssuer = jwtValidationOptions.Value.Issuer,
             ValidateIssuerSigningKey = true,
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtValidationOptions.Value.SecurityKey)),
+            ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
             ValidateLifetime = false
         };
         var tokenHandler = new JwtSecurityTokenHandler();
@@ -258,6 +311,7 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
     /// <summary>Signs a new JWT access token containing the supplied claims.</summary>
     protected virtual string GenerateAccessTokenFromClaims(IEnumerable<Claim> claims)
     {
+        jwtValidationOptions.Value.Validate();
         var secretKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtValidationOptions.Value.SecurityKey));
         var signinCredentials = new SigningCredentials(secretKey, SecurityAlgorithms.HmacSha256);
         var tokeOptions = new JwtSecurityToken(
@@ -271,10 +325,9 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
         return tokenString;
     }
 
-    /// <summary>Updates the user's security stamp and issues a fresh signed access token.</summary>
+    /// <summary>Issues a fresh signed access token using the user's existing security stamp.</summary>
     protected virtual async Task<string> GenerateJwtTokenFromUser(TUser user)
     {
-        await userManager.UpdateSecurityStampAsync(user);
         var claims = await GetClaimsAsync(user);
         return GenerateAccessTokenFromClaims(claims);
     }

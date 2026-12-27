@@ -45,6 +45,7 @@ public class PermissionProviderResolversManager
     protected virtual List<IPermissionValueResolver> GetResolvers()
     {
         var providers = Options.ValueResolvers
+            .Distinct()
             .Select(type => (ServiceProvider.GetRequiredService(type) as IPermissionValueResolver)!)
             .ToList();
 

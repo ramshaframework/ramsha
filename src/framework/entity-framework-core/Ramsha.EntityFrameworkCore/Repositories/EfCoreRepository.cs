@@ -289,7 +289,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
                 .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
-                .AsNoTracking()
+                .AsNoTrackingWithIdentityResolution()
                 .ToListAsync(cancellationToken);
 
             return RamshaResults.Paged(pagedResult, new RamshaPagedInfo(total, paginationParams.PageSize, paginationParams.PageNumber));
@@ -313,6 +313,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
                 .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
+                .AsNoTrackingWithIdentityResolution()
                 .Select(mapping)
                 .ToListAsync(cancellationToken);
 
@@ -338,7 +339,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
                 .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
-                .AsNoTracking()
+                .AsNoTrackingWithIdentityResolution()
                 .ToListAsync(cancellationToken);
 
             return RamshaResults.Paged(pagedResult, new RamshaPagedInfo(total, paginationParams.PageSize, paginationParams.PageNumber));
@@ -364,6 +365,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
                 .Skip(skip)
                 .Take(paginationParams.PageSize)
                 .Include(includes)
+                .AsNoTrackingWithIdentityResolution()
                 .Select(mapping)
                 .ToListAsync(cancellationToken);
 
@@ -392,7 +394,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
         {
             var context = await GetDbContextAsync();
             return await context.Set<TEntity>()
-                .AsNoTracking()
+                .AsNoTrackingWithIdentityResolution()
                 .ToListAsync(cancellationToken);
         });
     }
@@ -434,7 +436,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
     }
 
     /// <inheritdoc />
-    public async Task<TEntity?> ReadOnlyAsync(
+    public virtual async Task<TEntity?> ReadOnlyAsync(
         Expression<Func<TEntity, bool>> criteria,
         IEnumerable<Expression<Func<TEntity, object>>>? includes = null,
         CancellationToken cancellationToken = default)
@@ -593,7 +595,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
     {
         return await UnitOfWork(async () =>
         {
-            var query = await GetQueryAsync();
+            var query = (await GetQueryAsync()).AsNoTrackingWithIdentityResolution();
 
             var total = await CountAsync(pageSpecification, cancellationToken);
             var pagedResult = await ApplySpecification(query, pageSpecification)
@@ -614,7 +616,7 @@ public class EFCoreRepository<TDbContext, TEntity> : IRepository<TEntity>
         {
             var query = await GetQueryAsync();
             var results = await ApplySpecification(query, specification)
-                .AsNoTracking()
+                .AsNoTrackingWithIdentityResolution()
                 .ToListAsync(cancellationToken);
             return PostProcess(results, specification.PostProcessingAction);
         });
@@ -1049,7 +1051,7 @@ public class EFCoreRepository<TDbContext, TEntity, TId> : EFCoreRepository<TDbCo
         return await UnitOfWork(async () =>
         {
             var context = await GetDbContextAsync();
-            var entity = await context.Set<TEntity>().FindAsync(id);
+            var entity = await context.Set<TEntity>().FindAsync([id], cancellationToken);
             if (entity is null)
             {
                 return false;
@@ -1072,7 +1074,7 @@ public class EFCoreRepository<TDbContext, TEntity, TId> : EFCoreRepository<TDbCo
         return await UnitOfWork(async () =>
         {
             var context = await GetDbContextAsync();
-            var existEntity = await context.Set<TEntity>().FindAsync(id, cancellationToken);
+            var existEntity = await context.Set<TEntity>().FindAsync([id], cancellationToken);
             return existEntity is not null;
         });
     }
@@ -1090,7 +1092,7 @@ public class EFCoreRepository<TDbContext, TEntity, TId> : EFCoreRepository<TDbCo
                 .AsQueryable()
                 .Include(includes);
 
-            return await query.AsNoTracking().FirstOrDefaultAsync(x => x.Id.Equals(id), cancellationToken);
+            return await query.AsNoTrackingWithIdentityResolution().FirstOrDefaultAsync(x => x.Id.Equals(id), cancellationToken);
         });
     }
 }

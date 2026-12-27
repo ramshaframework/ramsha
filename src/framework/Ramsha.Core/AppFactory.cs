@@ -31,9 +31,7 @@ public static class RamshaFactory
         Action<AppCreationOptions>? optionsAction = null)
         where TStartupModule : IRamshaModule
     {
-        var app = CreateApp(typeof(TStartupModule), optionsAction);
-        await app.ConfigureAsync();
-        return app;
+        return await CreateAppAsync(typeof(TStartupModule), optionsAction);
     }
 
     /// <summary>Asynchronously creates and configures an internal Ramsha application engine rooted at <paramref name="startupModuleType"/>.</summary>

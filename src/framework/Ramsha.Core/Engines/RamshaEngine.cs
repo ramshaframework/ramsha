@@ -9,7 +9,7 @@ namespace Ramsha;
 public abstract class RamshaEngine : IRamshaEngine
 {
     /// <inheritdoc />
-    public IReadOnlyList<IModuleDescriptor> Modules { get; private set; } = null!;
+    public IReadOnlyList<IModuleDescriptor> Modules { get; protected set; } = Array.Empty<IModuleDescriptor>();
 
     /// <summary>Indicates whether <see cref="ConfigureAsync"/> has already completed.</summary>
     protected bool _configured;
@@ -104,13 +104,19 @@ public abstract class RamshaEngine : IRamshaEngine
         Modules = LoadModules(_services);
         RamshaAssemblyHelpers.LoadSolutionDlls();
 
-        var prepareContext = new PrepareContext(_services);
-        _services.AddSingleton(prepareContext);
+        var prepareContext = _services.GetSingletonInstanceOrNull<PrepareContext>() ?? new PrepareContext(_services);
+        if (!_services.IsAdded<PrepareContext>())
+        {
+            _services.AddSingleton(prepareContext);
+        }
 
         await PrepareModules(prepareContext, Modules);
 
-        var context = new BuildServicesContext(_services);
-        _services.AddSingleton(context);
+        var context = _services.GetSingletonInstanceOrNull<BuildServicesContext>() ?? new BuildServicesContext(_services);
+        if (!_services.IsAdded<BuildServicesContext>())
+        {
+            _services.AddSingleton(context);
+        }
 
         await ConfigureModulesService(context, Modules);
 

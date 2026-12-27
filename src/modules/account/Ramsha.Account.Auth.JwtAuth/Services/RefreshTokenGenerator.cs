@@ -11,6 +11,7 @@ public class RefreshTokenGenerator(IOptionsSnapshot<RamshaRefreshTokenOptions> o
     /// <summary>Generates a new base64-encoded refresh token and UTC expiration.</summary>
     public RefreshTokenInfo Generate()
     {
+        options.Value.Validate();
         var randomNumber = new byte[32];
         using var randomNumberGenerator = RandomNumberGenerator.Create();
         randomNumberGenerator.GetBytes(randomNumber);

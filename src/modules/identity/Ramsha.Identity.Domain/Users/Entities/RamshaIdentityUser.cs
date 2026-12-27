@@ -215,14 +215,19 @@ public class RamshaIdentityUser<TId, TUserClaim, TUserRole, TUserLogin, TUserTok
         }
     }
 
-    /// <summary>Adds an authentication token if not already present.</summary>
+    /// <summary>Adds an authentication token or updates its value if already present.</summary>
     public virtual void AddToken(string loginProvider, string name, string? value)
     {
-        if (!HasToken(loginProvider, name))
+        var token = FindToken(loginProvider, name);
+        if (token is null)
         {
-            var token = new TUserToken() { UserId = Id };
+            token = new TUserToken() { UserId = Id };
             token.InitializeFrom(loginProvider, name, value);
             Tokens.Add(token);
+        }
+        else
+        {
+            token.Value = value;
         }
     }
 

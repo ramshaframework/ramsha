@@ -32,16 +32,16 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
 
         try
         {
-            var result = await roleRepository.AddAsync(role);
-
-            return result is not null ? IdentityResult.Success : IdentityResult.Failed();
+            var result = await roleRepository.AddAsync(role, cancellationToken: cancellationToken);
+            return result is not null ? IdentityResult.Success : OperationFailed();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return IdentityResult.Failed(new IdentityError[]
-            {
-                LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
-            });
+            throw;
+        }
+        catch (Exception)
+        {
+            return OperationFailed();
         }
     }
 
@@ -56,16 +56,16 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
 
         try
         {
-            await roleRepository.DeleteAsync(role);
-
-            return IdentityResult.Success;
+            var deleted = await roleRepository.DeleteAsync(role.Id, cancellationToken: cancellationToken);
+            return deleted ? IdentityResult.Success : OperationFailed();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return IdentityResult.Failed(new IdentityError[]
-            {
-                LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
-            });
+            throw;
+        }
+        catch (Exception)
+        {
+            return OperationFailed();
         }
     }
 
@@ -90,16 +90,17 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
             throw new ArgumentNullException(nameof(roleId));
         }
 
+        TId id;
         try
         {
-            var result = await roleRepository.FindAsync(ConvertIdFromString(roleId), [r => r.Claims]);
-
-            return result;
+            id = ConvertIdFromString(roleId);
         }
-        catch (Exception ex)
+        catch (Exception error) when (error is FormatException or ArgumentException)
         {
             return null;
         }
+
+        return await roleRepository.FindAsync(id, [r => r.Claims], cancellationToken);
     }
 
     /// <inheritdoc />
@@ -112,16 +113,7 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
             throw new ArgumentNullException(nameof(normalizedRoleName));
         }
 
-        try
-        {
-            var result = await roleRepository.FindAsync(x => x.NormalizedName == normalizedRoleName, [r => r.Claims]);
-
-            return result;
-        }
-        catch (Exception ex)
-        {
-            return null;
-        }
+        return await roleRepository.FindAsync(x => x.NormalizedName == normalizedRoleName, [r => r.Claims], cancellationToken);
     }
 
     /// <inheritdoc />
@@ -204,8 +196,23 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
             throw new ArgumentNullException(nameof(role));
         }
 
-        return IdentityResult.Success;
+        try
+        {
+            await roleRepository.UpdateAsync(role, cancellationToken);
+            return IdentityResult.Success;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return OperationFailed();
+        }
     }
+
+    private static IdentityResult OperationFailed() => IdentityResult.Failed(LocalizedIdentityError.Create(
+        "IdentityOperationFailed", "Identity:Messages:OperationFailed", "The Identity operation could not be completed."));
 
     /// <inheritdoc />
     public async Task<IList<Claim>> GetClaimsAsync(TRole role, CancellationToken cancellationToken = default(CancellationToken))
@@ -230,6 +237,7 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
             throw new ArgumentNullException(nameof(role));
         }
 
+        ArgumentNullException.ThrowIfNull(claim);
         role.AddClaim(claim);
     }
 
@@ -243,6 +251,7 @@ public class RamshaIdentityRoleStore<TRole, TId, TUserRole, TRoleClaim>(
             throw new ArgumentNullException(nameof(role));
         }
 
+        ArgumentNullException.ThrowIfNull(claim);
         role.RemoveClaim(claim);
     }
 }

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
 using Ramsha.Permissions.Shared;
 using Ramsha.Settings;
@@ -23,7 +24,8 @@ public class PermissionsContractsModule : RamshaModule
         context.Services.AddOptions<PermissionPolicyOptions>();
         context.Services.AddTransient<PermissionsSettingDefinitionProvider>();
         context.Services.Configure<RamshaSettingsOptions>(o => o.DefinitionProviders.TryAdd<PermissionsSettingDefinitionProvider>());
-        context.Services.AddTransient<PermissionManagementDefinitionProvider>();
+        context.Services.TryAddTransient<PermissionManagementDefinitionProvider>();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Transient<IPermissionDefinitionProvider, PermissionManagementDefinitionProvider>());
         context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<PermissionManagementDefinitionProvider>());
     }
 }

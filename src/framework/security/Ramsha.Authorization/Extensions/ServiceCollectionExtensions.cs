@@ -39,16 +39,16 @@ public static class ServiceCollectionExtensions
         var permissionResolvers = RamshaTypeHelpers.GetImplementationTypes<AuthorizationModule>(permissionResolverInterfaceType);
         foreach (var resolver in permissionResolvers)
         {
-            services.AddTransient(permissionResolverInterfaceType, resolver);
-            services.AddTransient(resolver);
+            services.TryAddEnumerable(ServiceDescriptor.Transient(permissionResolverInterfaceType, resolver));
+            services.TryAdd(ServiceDescriptor.Transient(resolver, resolver));
         }
 
         var definitionProviderInterfaceType = typeof(IPermissionDefinitionProvider);
         var definitionProviderTypes = RamshaTypeHelpers.GetImplementationTypes<AuthorizationModule>(definitionProviderInterfaceType);
         foreach (var provider in definitionProviderTypes)
         {
-            services.AddTransient(provider);
-            services.AddTransient(definitionProviderInterfaceType, provider);
+            services.TryAdd(ServiceDescriptor.Transient(provider, provider));
+            services.TryAddEnumerable(ServiceDescriptor.Transient(definitionProviderInterfaceType, provider));
         }
 
         return services;

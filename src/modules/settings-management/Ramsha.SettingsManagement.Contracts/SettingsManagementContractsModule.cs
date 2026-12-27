@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
 using Ramsha.SettingsManagement.Shared;
 
@@ -21,7 +22,8 @@ public class SettingsManagementContractsModule : RamshaModule
     /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
-        context.Services.AddTransient<SettingsManagementPermissionDefinitionProvider>();
+        context.Services.TryAddTransient<SettingsManagementPermissionDefinitionProvider>();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Transient<IPermissionDefinitionProvider, SettingsManagementPermissionDefinitionProvider>());
         context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<SettingsManagementPermissionDefinitionProvider>());
     }
 }

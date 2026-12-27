@@ -14,6 +14,13 @@ public static class ModelBuilderExtensions
         modelBuilder.Entity<RamshaRefreshToken>(entity =>
         {
             entity.ToTable("RamshaRefreshTokens");
+            entity.Property(x => x.Token).HasField("_token").UsePropertyAccessMode(PropertyAccessMode.Field)
+                .HasMaxLength(256).IsRequired();
+            entity.HasIndex(x => x.Token).IsUnique();
+            entity.HasIndex(x => x.ExpiresOn);
+            entity.HasIndex(x => x.RevokedOn);
+            entity.Ignore(x => x.IsTokenHashed);
+            entity.Property(x => x.RevokedOn).IsConcurrencyToken();
         });
 
         return modelBuilder;

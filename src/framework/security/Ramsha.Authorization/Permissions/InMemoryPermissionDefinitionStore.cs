@@ -39,6 +39,7 @@ public class InMemoryPermissionDefinitionStore : IPermissionDefinitionStore
         var context = new PermissionDefinitionContext();
 
         var providers = _options.DefinitionProviders
+            .Distinct()
             .Select(dp => scope.ServiceProvider.GetRequiredService(dp) as IPermissionDefinitionProvider)
             .ToList();
 

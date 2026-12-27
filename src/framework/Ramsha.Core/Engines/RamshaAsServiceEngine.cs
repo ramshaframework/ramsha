@@ -8,11 +8,18 @@ namespace Ramsha;
 /// </summary>
 public class RamshaAsServiceEngine : RamshaEngine, IExternalRamshaEngine
 {
-    /// <summary>Gets or sets the starter module types to load.</summary>
+    /// <summary>Gets or sets the starter module types to load; repeated host registrations are combined.</summary>
     public IEnumerable<Type> StarterModulesTypes;
 
-    private readonly HashSet<Type> _processedModules;
-    private readonly List<Action<PrepareContext>>? _prepareActions;
+    private readonly HashSet<Type> _preparedModules = [];
+    private readonly HashSet<Type> _configuredModules = [];
+    private readonly RamshaModuleRegistry _registry = new();
+    private readonly ModuleRegistrationState _registrationState = new();
+    private readonly RamshaAsServiceModuleLoader _loader = new();
+    private readonly List<Action<PrepareContext>> _prepareActions = [];
+    private readonly SemaphoreSlim _registrationLock = new(1, 1);
+    private int _appliedPrepareActions;
+    private bool _hooksPending;
 
     /// <summary>Initializes a new instance of <see cref="RamshaAsServiceEngine"/>.</summary>
     public RamshaAsServiceEngine(
@@ -21,44 +28,117 @@ public class RamshaAsServiceEngine : RamshaEngine, IExternalRamshaEngine
         List<Action<PrepareContext>>? prepareActions = null)
         : base(services)
     {
-        StarterModulesTypes = starterModulesTypes;
-        _prepareActions = prepareActions;
-        _processedModules = new();
+        ArgumentNullException.ThrowIfNull(starterModulesTypes);
+        StarterModulesTypes = starterModulesTypes.Distinct().ToList();
+        if (prepareActions is not null)
+        {
+            _prepareActions.AddRange(prepareActions);
+        }
+
+        services.AddSingleton(this);
         services.AddSingleton<IExternalRamshaEngine>(this);
+    }
+
+    internal async Task ConfigureRegistrationAsync(
+        IEnumerable<Type> starterModules,
+        IEnumerable<Action<PrepareContext>> prepareActions)
+    {
+        await _registrationLock.WaitAsync();
+        try
+        {
+            await ConfigureRegistrationCoreAsync(starterModules, prepareActions);
+        }
+        finally
+        {
+            _registrationLock.Release();
+        }
+    }
+
+    private async Task ConfigureRegistrationCoreAsync(
+        IEnumerable<Type> starterModules,
+        IEnumerable<Action<PrepareContext>> prepareActions)
+    {
+        var starters = StarterModulesTypes as List<Type> ?? StarterModulesTypes.ToList();
+        StarterModulesTypes = starters;
+        var newModules = false;
+        foreach (var type in starterModules)
+        {
+            if (!starters.Contains(type))
+            {
+                starters.Add(type);
+                newModules = true;
+            }
+        }
+
+        newModules |= starters.Any(type => !_registrationState.IsComplete(type) ||
+            _configured && Modules.All(module => module.Type != type));
+        var previousActions = _prepareActions.Count;
+        _prepareActions.AddRange(prepareActions);
+        var newActions = _prepareActions.Count != previousActions;
+
+        if (!_configured)
+        {
+            await ConfigureAsync();
+            return;
+        }
+
+        _hooksPending |= newModules;
+        if (!newModules && !newActions && !_hooksPending && _appliedPrepareActions == _prepareActions.Count && Modules.All(module =>
+                _preparedModules.Contains(module.Type) && _configuredModules.Contains(module.Type)))
+        {
+            return;
+        }
+
+        // The service collection and bootstrap contexts are shared across host
+        // registrations. Only new modules and actions should execute again.
+        if (newModules)
+        {
+            Modules = LoadModules(_services);
+            RamshaAssemblyHelpers.LoadSolutionDlls();
+        }
+
+        var prepareContext = _services.GetSingletonInstance<PrepareContext>();
+        await PrepareModules(prepareContext, Modules);
+        var buildContext = _services.GetSingletonInstance<BuildServicesContext>();
+        await ConfigureModulesService(buildContext, Modules);
+        if (_hooksPending)
+        {
+            _services.AddRamshaHooks();
+            _hooksPending = false;
+        }
     }
 
     /// <inheritdoc />
     protected override async Task PrepareModules(PrepareContext context, IReadOnlyList<IModuleDescriptor> modules)
     {
-        await base.PrepareModules(context, modules);
-        _prepareActions?.ForEach(a => a(context));
+        foreach (var module in modules.Where(module => !_preparedModules.Contains(module.Type)))
+        {
+            await base.PrepareModules(context, [module]);
+            _preparedModules.Add(module.Type);
+        }
+
+        while (_appliedPrepareActions < _prepareActions.Count)
+        {
+            _prepareActions[_appliedPrepareActions](context);
+            _appliedPrepareActions++;
+        }
+    }
+
+    /// <inheritdoc />
+    protected override async Task ConfigureModulesService(BuildServicesContext context, IReadOnlyList<IModuleDescriptor> modules)
+    {
+        foreach (var module in modules.Where(module => !_configuredModules.Contains(module.Type)))
+        {
+            await base.ConfigureModulesService(context, [module]);
+            _configuredModules.Add(module.Type);
+        }
     }
 
     /// <inheritdoc />
     protected override IReadOnlyList<IModuleDescriptor> LoadModules(IServiceCollection services)
     {
         var logger = services.GetBootstrapLogger<RamshaEngine>();
-
-        // Filter out already processed modules
-        var unprocessedStarters = StarterModulesTypes
-            .Where(type => !_processedModules.Contains(type))
-            .ToArray();
-
-        if (unprocessedStarters.Length == 0)
-        {
-            logger.LogInformation("All starter modules have already been processed");
-            return Array.Empty<IModuleDescriptor>();
-        }
-
-        var loader = new RamshaAsServiceModuleLoader();
-        var descriptors = loader.LoadModules(services, unprocessedStarters, logger);
-
-        foreach (var starterType in unprocessedStarters)
-        {
-            _processedModules.Add(starterType);
-        }
-
-        return descriptors;
+        return _loader.LoadModules(services, StarterModulesTypes.ToArray(), logger, _registry, _registrationState);
     }
 
     /// <inheritdoc />

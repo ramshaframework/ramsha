@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Options;
 
 namespace Ramsha.Account.Auth.JwtAuth;
 
@@ -12,6 +13,41 @@ public class RamshaRefreshTokenOptions
 
     /// <summary>Gets or sets cookie attributes applied when persisting the refresh token cookie.</summary>
     public RefreshTokenCookieOptions CookieOptions { get; set; } = new();
+
+    /// <summary>Validates refresh token lifetime and cookie configuration.</summary>
+    public void Validate()
+    {
+        if (Expiration <= TimeSpan.Zero)
+        {
+            throw new ArgumentOutOfRangeException(nameof(Expiration), "Refresh token expiration must be positive.");
+        }
+
+        if (CookieOptions is null)
+        {
+            throw new ArgumentNullException(nameof(CookieOptions));
+        }
+
+        if (!Enum.IsDefined(CookieOptions.SameSite))
+        {
+            throw new ArgumentOutOfRangeException(nameof(CookieOptions.SameSite), "Refresh token cookie SameSite must be a valid value.");
+        }
+    }
+}
+
+internal sealed class RamshaRefreshTokenOptionsValidator : IValidateOptions<RamshaRefreshTokenOptions>
+{
+    public ValidateOptionsResult Validate(string? name, RamshaRefreshTokenOptions options)
+    {
+        try
+        {
+            options.Validate();
+            return ValidateOptionsResult.Success;
+        }
+        catch (ArgumentException error)
+        {
+            return ValidateOptionsResult.Fail(error.Message);
+        }
+    }
 }
 
 /// <summary>

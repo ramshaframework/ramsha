@@ -67,13 +67,35 @@ dotnet test tests/framework/Ramsha.Security.Tests/Ramsha.Security.Tests.csproj -
 The test project references the source projects (not published Ramsha packages).
 Package versions are managed in `Directory.Packages.props`. Initial restore needs
 access to NuGet.org. `.github/workflows/regression-tests.yml` runs this command on
-Windows and Linux and uploads TRX results.
+Windows and Linux and uploads TRX results. A separate PostgreSQL 16 CI job runs
+`PostgreSqlRefreshTokenTests`; to run them locally, set `RAMSHA_TEST_POSTGRES` to
+a connection string for a disposable database and run:
+
+```sh
+dotnet test tests/modules/Ramsha.Jwt.Tests/Ramsha.Jwt.Tests.csproj --configuration Release --filter FullyQualifiedName~PostgreSqlRefreshTokenTests
+```
+
+The tests create and drop isolated schemas; the configured database user must be
+allowed to create schemas. Without this variable the PostgreSQL tests are skipped.
 
 Coverage:
 
-- JWT refresh: reject missing, unknown, revoked and expired tokens; never mint a
-  replacement for an expired token; use current claims for the refresh owner,
-  ignoring another user's signed old access token and removed roles; cookie flow.
+- Core host registration: repeated sync/async calls reuse one engine, combine
+  modules and preparation actions, and configure each module/dependency once.
+- JWT refresh: reject missing, unknown, revoked, expired and replayed tokens;
+  rotate active tokens once, keep independent login sessions, use current claims
+  for the refresh owner, and return the replacement in both the cookie and body.
+  Refresh also rejects locked, soft-deleted or currently ineligible owners without
+  consuming their token, and allows retry after temporary lockout or confirmation.
+  SQLite tests cover persistence, stale concurrent consumption, rollback, SHA-256
+  storage, legacy migration and retention cleanup. Optional PostgreSQL tests cover
+  concurrent stale rotation and rollback against a real provider. Rate-limit tests
+  cover address and username partitions, HTTP 429/Retry-After and secret-free
+  security logging. Configuration tests cover issuer/audience/key validation and bearer consistency.
+- Identity store: token replacement/removal, claim lookup, cancellation and
+  persistence across SQLite scopes; detached EF updates reconcile aggregate children.
+  Role-store tests cover tracked/detached claim persistence, repository failures,
+  cancellation and system-role protection.
 - Local files: private/public round trips, overwrite protection, absolute paths,
   parent/sibling-prefix traversal, Unix case sensitivity and existing symlinks.
 - Unit of work: stable IDs, draining events queued by handlers and subsequent
@@ -99,8 +121,12 @@ Coverage:
 
 Security compatibility note: `OldAccessToken` is retained in the JWT request DTO
 but is no longer read to construct identity or roles. A valid refresh token is
-sufficient; an expired one now requires signing in again. This patch does not
-introduce refresh-token rotation or atomic replay detection.
+sufficient; an expired, revoked or consumed one requires signing in again. Each
+login and successful refresh returns a new refresh token; clients using the body
+must retain it for their next request. The EF model stores SHA-256 digests in
+`Token` and adds unique/cleanup indexes; hosts with existing JWT databases should
+include them in their migration and resolve duplicate legacy values first. Custom
+refresh-token repositories must implement atomic rotation and hash-aware lookup.
 
 ### Result serialization and error localization
 

@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using Ramsha.Authorization;
 using Ramsha.Common.Domain;
 using Ramsha.Organization.Contracts;
-using Ramsha.Organization.Shared;
 using Ramsha.Permissions.Contracts;
 using Ramsha.Permissions.Shared;
 using Ramsha.Security.Claims;
@@ -32,12 +31,12 @@ public sealed class PermissionOrganizationManagementAuthorizer(
                 return;
             }
             catch (RamshaErrorException error) when ((int)error.Status == 403 &&
-                permissionName is OrganizationPermissions.RoleAssignments.Default or OrganizationPermissions.RoleAssignments.Manage)
+                permissionName is OrganizationPermissionNames.RoleAssignmentsDefault or OrganizationPermissionNames.RoleAssignmentsManage)
             {
                 // Preserve the pre-existing Permissions workspace delegation path for roles only.
             }
         }
-        else if (permissionName is not (OrganizationPermissions.RoleAssignments.Default or OrganizationPermissions.RoleAssignments.Manage))
+        else if (permissionName is not (OrganizationPermissionNames.RoleAssignmentsDefault or OrganizationPermissionNames.RoleAssignmentsManage))
         {
             throw new RamshaErrorException(RamshaResultStatus.Forbidden);
         }
@@ -53,7 +52,7 @@ public sealed class PermissionOrganizationManagementAuthorizer(
             throw new RamshaErrorException(RamshaResultStatus.Forbidden);
         }
 
-        if (permissionName == OrganizationPermissions.RoleAssignments.Default &&
+        if (permissionName == OrganizationPermissionNames.RoleAssignmentsDefault &&
             await workspace.CanReadScopeAsync(actor, actorId, companyId.Value, branchId, cancellationToken))
         {
             return;

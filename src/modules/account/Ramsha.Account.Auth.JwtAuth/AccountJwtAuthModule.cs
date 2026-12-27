@@ -3,7 +3,11 @@ using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
+using Ramsha.AspNetCore.Mvc;
+using Ramsha.Identity.AspNetCore;
 using Ramsha.Identity.Domain;
 using Ramsha.Identity.Shared;
 using Ramsha.Jwt.Domain;
@@ -19,7 +23,9 @@ public class AccountJwtAuthModule : RamshaModule
     public override void Register(RegisterContext context)
     {
         base.Register(context);
-        context.DependsOn<JwtDomainModule>();
+        context.DependsOn<JwtDomainModule>()
+            .DependsOn<IdentityAspNetCoreModule>()
+            .DependsOn<AspNetCoreMvcModule>();
     }
 
     /// <inheritdoc />
@@ -30,13 +36,6 @@ public class AccountJwtAuthModule : RamshaModule
         {
             builder.AddJwtAuthGenericControllers();
         });
-
-        context.PrepareOptions<RamshaJwTValidationOptions>(options =>
-        {
-            options.Audience = "RAMSHA_IDENTITY";
-            options.Audience = "RAMSHA_IDENTITY";
-            options.AccessTokenExpiration = TimeSpan.FromHours(1);
-        });
     }
 
     /// <inheritdoc />
@@ -44,16 +43,26 @@ public class AccountJwtAuthModule : RamshaModule
     {
         base.BuildServices(context);
 
-        var types = context.Services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
-
         var jwtValidationOptionsAction = context.Services.GetPrepareConfigureActions<RamshaJwTValidationOptions>();
-        context.Services.Configure<RamshaJwTValidationOptions>(jwtValidationOptionsAction.Configure);
+        context.Services.AddOptions<RamshaJwTValidationOptions>()
+            .Configure(jwtValidationOptionsAction.Configure)
+            .ValidateOnStart();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RamshaJwTValidationOptions>, RamshaJwtValidationOptionsValidator>());
 
-        var jwtValidationOptions = jwtValidationOptionsAction.Configure();
+        var refreshOptionsAction = context.Services.GetPrepareConfigureActions<RamshaRefreshTokenOptions>();
+        context.Services.AddOptions<RamshaRefreshTokenOptions>()
+            .Configure(refreshOptionsAction.Configure)
+            .ValidateOnStart();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<RamshaRefreshTokenOptions>, RamshaRefreshTokenOptionsValidator>());
+
+        var rateOptionsAction = context.Services.GetPrepareConfigureActions<JwtAuthRateLimitOptions>();
+        context.Services.AddOptions<JwtAuthRateLimitOptions>().Configure(rateOptionsAction.Configure).ValidateOnStart();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Singleton<IValidateOptions<JwtAuthRateLimitOptions>, JwtAuthRateLimitOptionsValidator>());
+        context.Services.TryAddSingleton<JwtAuthRateLimiter>();
 
         var typesOptions = context.Services.ExecutePreparedOptions<RamshaTypeReplacementOptions>();
-
         context.Services.AddScoped<RefreshTokenGenerator>();
+        context.Services.AddRamshaDomainManager<RefreshTokenManager>();
 
         context.Services
             .AddAuthentication(options =>
@@ -63,42 +72,51 @@ public class AccountJwtAuthModule : RamshaModule
             })
             .AddRamshaJwt(o =>
             {
-                o.RequireHttpsMetadata = false;
-                o.SaveToken = false;
-                o.TokenValidationParameters = new TokenValidationParameters
+                o.Events = new JwtBearerEvents
+                {
+                    OnTokenValidated = async context =>
+                    {
+                        var claimsIdentity = context.Principal?.Identity as ClaimsIdentity;
+                        if (claimsIdentity?.Claims.Any() != true)
+                        {
+                            context.Fail("This token has no claims.");
+                            return;
+                        }
+
+                        var identityOptions = context.HttpContext.RequestServices.GetRequiredService<IOptions<IdentityOptions>>().Value;
+                        if (claimsIdentity.FindFirst(identityOptions.ClaimsIdentity.SecurityStampClaimType) is null)
+                        {
+                            context.Fail("This token has no security stamp.");
+                            return;
+                        }
+
+                        dynamic signInManager = context.HttpContext.RequestServices.GetRequiredService(typeof(SignInManager<>).MakeGenericType(typesOptions.GetUserTypeOrBase()));
+                        var validatedUser = await signInManager.ValidateSecurityStampAsync(context.Principal);
+                        if (validatedUser == null)
+                        {
+                            context.Fail("Token security stamp is not valid.");
+                        }
+                    }
+                };
+            });
+
+        context.Services.AddOptions<JwtBearerOptions>(JwtBearerDefaults.AuthenticationScheme)
+            .Configure<IOptions<RamshaJwTValidationOptions>>((bearer, jwtOptions) =>
+            {
+                var jwt = jwtOptions.Value;
+                bearer.RequireHttpsMetadata = jwt.RequireHttpsMetadata;
+                bearer.SaveToken = jwt.SaveToken;
+                bearer.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuerSigningKey = true,
                     ValidateIssuer = true,
                     ValidateAudience = true,
                     ValidateLifetime = true,
-                    ClockSkew = TimeSpan.Zero,
-                    ValidIssuer = jwtValidationOptions.Issuer,
-                    ValidAudience = jwtValidationOptions.Audience,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtValidationOptions.SecurityKey))
-                };
-                o.Events = new JwtBearerEvents
-                {
-                    OnTokenValidated = async context =>
-                    {
-                        dynamic signInManager = context.HttpContext.RequestServices.GetRequiredService(typeof(SignInManager<>).MakeGenericType(typesOptions.GetUserTypeOrBase()));
-                        var claimsIdentity = context.Principal.Identity as ClaimsIdentity;
-                        if (claimsIdentity.Claims?.Any() != true)
-                        {
-                            context.Fail("This token has no claims.");
-                        }
-
-                        var securityStamp = claimsIdentity.FindFirst("AspNet.Identity.SecurityStamp");
-                        if (securityStamp is null)
-                        {
-                            context.Fail("This token has no secuirty stamp");
-                        }
-
-                        var validatedUser = await signInManager.ValidateSecurityStampAsync(context.Principal);
-                        if (validatedUser == null)
-                        {
-                            context.Fail("Token secuirty stamp is not valid.");
-                        }
-                    },
+                    ClockSkew = jwt.ClockSkew,
+                    ValidIssuer = jwt.Issuer,
+                    ValidAudience = jwt.Audience,
+                    ValidAlgorithms = [SecurityAlgorithms.HmacSha256],
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwt.SecurityKey))
                 };
             });
     }

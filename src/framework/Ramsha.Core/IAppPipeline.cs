@@ -8,7 +8,7 @@ public interface IRamshaAppPipeline<TApp>
     /// <summary>Replaces the action of an existing replaceable entry keeping its name.</summary>
     IRamshaAppPipeline<TApp> Replace(string targetName, Action<TApp> newConfigure, RamshaPipelineEntryOptions? options = null);
 
-    /// <summary>Replaces an existing replaceable entry with a new name and action.</summary>
+    /// <summary>Replaces an existing replaceable entry with a new name and action, preserving its condition and omitted options.</summary>
     IRamshaAppPipeline<TApp> Replace(string targetName, string newName, Action<TApp> newConfigure, RamshaPipelineEntryOptions? options = null);
 
     /// <summary>Appends a named pipeline entry.</summary>
@@ -38,7 +38,7 @@ public interface IRamshaAppPipeline<TApp>
     /// <summary>Removes a removable entry by name, returning <see langword="true"/> if removed.</summary>
     bool Remove(string name);
 
-    /// <summary>Executes all entries whose conditions evaluate to <see langword="true"/> once.</summary>
+    /// <summary>Executes entries whose conditions evaluate to <see langword="true"/> once; aborts at the first failure.</summary>
     void Apply(TApp app);
 
     /// <summary>Returns a read-only snapshot of configured pipeline entries.</summary>
@@ -85,7 +85,7 @@ public class RamshaAppPipeline<TApp> : IRamshaAppPipeline<TApp>
             throw new InvalidOperationException($"The pipeline entry '{targetName}' cannot be replaced");
         }
 
-        _entries[index] = new PipelineEntry<TApp>(newConfigure, newName, options);
+        _entries[index] = new PipelineEntry<TApp>(newConfigure, newName, options ?? entry.Options, entry.Condition);
         return this;
     }
 
@@ -240,7 +240,7 @@ public class RamshaAppPipeline<TApp> : IRamshaAppPipeline<TApp>
             }
             catch (Exception ex)
             {
-                Console.WriteLine($"Error executing pipeline entry '{entry.Name}': {ex.Message}");
+                throw new InvalidOperationException($"Error executing pipeline entry '{entry.Name}': {ex.Message}", ex);
             }
         }
 

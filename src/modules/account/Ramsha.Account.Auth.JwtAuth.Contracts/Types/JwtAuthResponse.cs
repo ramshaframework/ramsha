@@ -28,4 +28,7 @@ public class RamshaJwtAuthResponse
 
     /// <summary>Gets or sets the UTC expiration timestamp for the refresh token.</summary>
     public DateTime RefreshTokenExpiration { get; set; }
+
+    /// <summary>Gets or sets the refresh token to use on the next refresh request.</summary>
+    public string? RefreshToken { get; set; }
 }

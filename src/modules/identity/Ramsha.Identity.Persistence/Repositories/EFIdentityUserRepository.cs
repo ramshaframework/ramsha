@@ -22,6 +22,83 @@ public class EFIdentityUserRepository<TDbContext, TUser, TRole, TId, TUserRole, 
     where TDbContext : IIdentityDbContext<TUser, TRole, TId, TUserRole, TRoleClaim, TUserClaim, TUserLogin, TUserToken>
 {
     /// <inheritdoc />
+    public virtual Task UpdateAsync(TUser user, CancellationToken cancellationToken = default)
+        => UnitOfWork(async () =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var db = await DbContextProvider.GetDbContextAsync();
+            if (db.Users.Local.Any(current => ReferenceEquals(current, user)))
+            {
+                return;
+            }
+
+            var tracked = await db.Users
+                .Include(x => x.Claims)
+                .Include(x => x.Roles)
+                .Include(x => x.Logins)
+                .Include(x => x.Tokens)
+                .FirstOrDefaultAsync(x => x.Id.Equals(user.Id), cancellationToken);
+            if (tracked is null)
+            {
+                throw new InvalidOperationException($"Identity user {user.Id} does not exist.");
+            }
+
+            if (ReferenceEquals(tracked, user))
+            {
+                return;
+            }
+
+            db.Entry(tracked).CurrentValues.SetValues(user);
+            foreach (var claim in user.Claims) claim.UserId = tracked.Id;
+            foreach (var role in user.Roles) role.UserId = tracked.Id;
+            foreach (var login in user.Logins) login.UserId = tracked.Id;
+            foreach (var token in user.Tokens) token.UserId = tracked.Id;
+
+            Sync(db, tracked.Claims, user.Claims,
+                (current, incoming) => (!EqualityComparer<TId>.Default.Equals(current.Id, default) && current.Id.Equals(incoming.Id)) ||
+                    current.ClaimType == incoming.ClaimType && current.ClaimValue == incoming.ClaimValue,
+                (current, incoming) =>
+                {
+                    current.ClaimType = incoming.ClaimType;
+                    current.ClaimValue = incoming.ClaimValue;
+                });
+            Sync(db, tracked.Roles, user.Roles, (current, incoming) => current.RoleId.Equals(incoming.RoleId), (_, _) => { });
+            Sync(db, tracked.Logins, user.Logins,
+                (current, incoming) => current.LoginProvider == incoming.LoginProvider && current.ProviderKey == incoming.ProviderKey,
+                (current, incoming) => current.ProviderDisplayName = incoming.ProviderDisplayName);
+            Sync(db, tracked.Tokens, user.Tokens,
+                (current, incoming) => current.LoginProvider == incoming.LoginProvider && current.Name == incoming.Name,
+                (current, incoming) => current.Value = incoming.Value);
+        });
+
+    private static void Sync<T>(IEFDbContext db, ICollection<T> tracked, ICollection<T> incoming, Func<T, T, bool> matches, Action<T, T> update)
+        where T : class
+    {
+        foreach (var current in tracked.ToArray())
+        {
+            var replacement = incoming.FirstOrDefault(item => matches(current, item));
+            if (replacement is null)
+            {
+                tracked.Remove(current);
+                db.Remove(current);
+            }
+            else if (!ReferenceEquals(current, replacement))
+            {
+                update(current, replacement);
+            }
+        }
+
+        foreach (var item in incoming)
+        {
+            if (!tracked.Any(current => matches(current, item)))
+            {
+                tracked.Add(item);
+                db.Add(item);
+            }
+        }
+    }
+
+    /// <inheritdoc />
     public virtual Task<IdentityRoleMembershipSnapshot> GetRoleMembershipAsync(
         TId userId,
         DateTimeOffset utcNow,

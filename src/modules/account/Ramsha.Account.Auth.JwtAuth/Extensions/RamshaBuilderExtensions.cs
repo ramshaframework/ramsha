@@ -13,4 +13,12 @@ public static class RamshaBuilderExtensions
         builder.AddModule<AccountJwtAuthModule>();
         return builder;
     }
+
+    /// <summary>Registers JWT authentication and configures its signing and validation options.</summary>
+    public static RamshaBuilder AddAccountJwtAuth(this RamshaBuilder builder, Action<RamshaJwTValidationOptions> configure)
+    {
+        ArgumentNullException.ThrowIfNull(configure);
+        builder.AddAccountJwtAuth();
+        return builder.PrepareOptions(configure);
+    }
 }

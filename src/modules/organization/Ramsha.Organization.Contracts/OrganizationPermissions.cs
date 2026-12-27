@@ -5,6 +5,36 @@ using Ramsha.Organization.Shared;
 namespace Ramsha.Organization.Contracts;
 
 /// <summary>
+/// Contract-facing aliases for integrations that must not reference the Shared permission assembly directly.
+/// The canonical names remain in <see cref="OrganizationPermissions"/>.
+/// </summary>
+public static class OrganizationPermissionNames
+{
+    /// <summary>Reads scoped role assignments.</summary>
+    public const string RoleAssignmentsDefault = OrganizationPermissions.RoleAssignments.Default;
+    /// <summary>Manages scoped role assignments.</summary>
+    public const string RoleAssignmentsManage = OrganizationPermissions.RoleAssignments.Manage;
+    /// <summary>Creates companies.</summary>
+    public const string CompaniesCreate = OrganizationPermissions.Companies.Create;
+    /// <summary>Activates or deactivates companies.</summary>
+    public const string CompaniesSetActive = OrganizationPermissions.Companies.SetActive;
+    /// <summary>Assigns company groups.</summary>
+    public const string CompaniesAssignGroup = OrganizationPermissions.Companies.AssignGroup;
+    /// <summary>Manages global organization access.</summary>
+    public const string AccessManageGlobal = OrganizationPermissions.Access.ManageGlobal;
+    /// <summary>Reads company groups.</summary>
+    public const string CompanyGroupsDefault = OrganizationPermissions.CompanyGroups.Default;
+    /// <summary>Creates company groups.</summary>
+    public const string CompanyGroupsCreate = OrganizationPermissions.CompanyGroups.Create;
+    /// <summary>Updates company groups.</summary>
+    public const string CompanyGroupsUpdate = OrganizationPermissions.CompanyGroups.Update;
+    /// <summary>Activates or deactivates company groups.</summary>
+    public const string CompanyGroupsSetActive = OrganizationPermissions.CompanyGroups.SetActive;
+    /// <summary>Deletes company groups.</summary>
+    public const string CompanyGroupsDelete = OrganizationPermissions.CompanyGroups.Delete;
+}
+
+/// <summary>
 /// Declares organization management, access, and role assignment permissions.
 /// </summary>
 public sealed class OrganizationPermissionDefinitionProvider : IPermissionDefinitionProvider

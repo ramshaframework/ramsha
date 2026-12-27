@@ -82,9 +82,9 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
 
         try
         {
-            var result = await userRepository.AddAsync(user);
+            var result = await userRepository.AddAsync(user, cancellationToken: cancellationToken);
 
-            if (!result.Equals(default(TId)))
+            if (result is not null)
             {
                 return IdentityResult.Success;
             }
@@ -93,12 +93,14 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
                 return IdentityResult.Failed();
             }
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return IdentityResult.Failed(new IdentityError[]
-            {
-                LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
-            });
+            throw;
+        }
+        catch (Exception)
+        {
+            return IdentityResult.Failed(LocalizedIdentityError.Create(
+                "IdentityOperationFailed", "Identity:Messages:OperationFailed", "The Identity operation could not be completed."));
         }
     }
 
@@ -111,16 +113,18 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
 
         try
         {
-            var result = await userRepository.DeleteAsync(user.Id);
+            var result = await userRepository.DeleteAsync(user.Id, cancellationToken: cancellationToken);
 
             return result ? IdentityResult.Success : IdentityResult.Failed();
         }
-        catch (Exception ex)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
-            return IdentityResult.Failed(new IdentityError[]
-            {
-                LocalizedIdentityError.Create(new IdentityError().Code, "Identity:Messages:OperationFailed", "The Identity operation could not be completed.")
-            });
+            throw;
+        }
+        catch (Exception)
+        {
+            return IdentityResult.Failed(LocalizedIdentityError.Create(
+                "IdentityOperationFailed", "Identity:Messages:OperationFailed", "The Identity operation could not be completed."));
         }
     }
 
@@ -411,7 +415,11 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
     /// <inheritdoc />
     public Task<string?> GetTokenAsync(TUser user, string loginProvider, string name, CancellationToken cancellationToken)
     {
-        return Task.FromResult(string.Empty);
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfUserNull(user);
+        ArgumentException.ThrowIfNullOrEmpty(loginProvider);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        return Task.FromResult(user.FindToken(loginProvider, name)?.Value);
     }
 
     /// <inheritdoc />
@@ -463,7 +471,10 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
             throw new ArgumentNullException(nameof(claim));
         }
 
-        return [];
+        return await userRepository.GetListAsync(
+            user => user.Claims.Any(userClaim => userClaim.ClaimType == claim.Type && userClaim.ClaimValue == claim.Value),
+            [user => user.Claims],
+            cancellationToken);
     }
 
     /// <inheritdoc />
@@ -588,7 +599,12 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
     /// <inheritdoc />
     public Task RemoveTokenAsync(TUser user, string loginProvider, string name, CancellationToken cancellationToken)
     {
-        return Task.FromResult(0);
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfUserNull(user);
+        ArgumentException.ThrowIfNullOrEmpty(loginProvider);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        user.RemoveToken(loginProvider, name);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -781,7 +797,12 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
     /// <inheritdoc />
     public Task SetTokenAsync(TUser user, string loginProvider, string name, string? value, CancellationToken cancellationToken)
     {
-        return Task.FromResult(0);
+        cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfUserNull(user);
+        ArgumentException.ThrowIfNullOrEmpty(loginProvider);
+        ArgumentException.ThrowIfNullOrEmpty(name);
+        user.AddToken(loginProvider, name, value);
+        return Task.CompletedTask;
     }
 
     /// <inheritdoc />
@@ -817,12 +838,21 @@ public class RamshaIdentityUserStore<TUser, TRole, TId, TUserRole, TRoleClaim, T
     public async Task<IdentityResult> UpdateAsync(TUser user, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
+        ThrowIfUserNull(user);
 
-        if (user == null)
+        try
         {
-            throw new ArgumentNullException(nameof(user));
+            await userRepository.UpdateAsync(user, cancellationToken);
+            return IdentityResult.Success;
         }
-
-        return IdentityResult.Success;
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception)
+        {
+            return IdentityResult.Failed(LocalizedIdentityError.Create(
+                "IdentityOperationFailed", "Identity:Messages:OperationFailed", "The Identity operation could not be completed."));
+        }
     }
 }

@@ -8,6 +8,8 @@ namespace Ramsha;
 public class RamshaAssemblyHelpers
 {
     private static bool _loaded;
+    private static int _assemblyCount;
+    private static string[] _exclude = ["Microsoft.", "System.", "AspNetCore"];
     private static List<Assembly> _cachedAssemblies = [];
     private static readonly object _lock = new();
 
@@ -16,17 +18,21 @@ public class RamshaAssemblyHelpers
     {
         lock (_lock)
         {
-            if (_loaded)
+            var assemblies = AppDomain.CurrentDomain.GetAssemblies();
+            if (_loaded && (exclude is null || exclude.SequenceEqual(_exclude)) && assemblies.Length == _assemblyCount)
             {
                 return;
             }
 
-            exclude ??= ["Microsoft.", "System.", "AspNetCore"];
+            if (exclude is not null)
+            {
+                _exclude = exclude;
+            }
 
-            _cachedAssemblies = AppDomain.CurrentDomain.GetAssemblies()
-                .Where(a => !a.IsDynamic && !string.IsNullOrWhiteSpace(a.FullName) && !exclude.Any(a.FullName.StartsWith))
+            _cachedAssemblies = assemblies
+                .Where(a => !a.IsDynamic && !string.IsNullOrWhiteSpace(a.FullName) && !_exclude.Any(a.FullName.StartsWith))
                 .ToList();
-
+            _assemblyCount = assemblies.Length;
             _loaded = true;
         }
     }
@@ -34,6 +40,7 @@ public class RamshaAssemblyHelpers
     /// <summary>Returns assemblies that directly or transitively reference the assembly declaring <paramref name="type"/>.</summary>
     public static IEnumerable<Assembly> GetAssembliesWithAccessTo(Type type)
     {
+        LoadSolutionDlls();
         var target = type.Assembly.GetName().Name!;
         var result = new HashSet<Assembly>();
 
@@ -90,6 +97,7 @@ public class RamshaAssemblyHelpers
     /// <summary>Returns assemblies that directly reference the assembly declaring <paramref name="referenceMarker"/>.</summary>
     public static IEnumerable<Assembly> GetAssembliesWithDirectReferenceTo(Type referenceMarker)
     {
+        LoadSolutionDlls();
         var ramshaAssembly = referenceMarker.Assembly;
         var ramshaName = ramshaAssembly.GetName().Name!;
 

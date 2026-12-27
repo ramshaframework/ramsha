@@ -12,16 +12,26 @@ namespace Microsoft.Extensions.DependencyInjection;
 /// </summary>
 public static class ServiceCollectionExtensions
 {
+    private static readonly object RamshaRegistrationLock = new();
+
+    private static RamshaAsServiceEngine GetOrCreateRamshaEngine(IServiceCollection services)
+    {
+        lock (RamshaRegistrationLock)
+        {
+            return services.GetSingletonInstanceOrNull<RamshaAsServiceEngine>()
+                ?? new RamshaAsServiceEngine(services, []);
+        }
+    }
+
     /// <summary>Synchronously configures Ramsha modules as a service inside an existing host.</summary>
     public static IExternalRamshaEngine AddRamsha(this IServiceCollection services, Action<RamshaBuilder> action)
     {
         var builder = new RamshaBuilder();
         action(builder);
 
-        var engine = services.GetSingletonInstanceOrNull<RamshaAsServiceEngine>()
-            ?? new RamshaAsServiceEngine(services, builder.Modules, builder.PrepareActions);
+        var engine = GetOrCreateRamshaEngine(services);
 
-        Task.Run(() => engine.ConfigureAsync())
+        Task.Run(() => engine.ConfigureRegistrationAsync(builder.Modules, builder.PrepareActions))
             .GetAwaiter().GetResult();
 
         return engine;
@@ -33,10 +43,9 @@ public static class ServiceCollectionExtensions
         var builder = new RamshaBuilder();
         action(builder);
 
-        var engine = services.GetSingletonInstanceOrNull<RamshaAsServiceEngine>()
-            ?? new RamshaAsServiceEngine(services, builder.Modules, builder.PrepareActions);
+        var engine = GetOrCreateRamshaEngine(services);
 
-        await engine.ConfigureAsync();
+        await engine.ConfigureRegistrationAsync(builder.Modules, builder.PrepareActions);
 
         return engine;
     }

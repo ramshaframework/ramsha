@@ -128,9 +128,11 @@ public sealed class JsonLocalizationResourcesStore
             // synchronous FileSystemWatcher.Error notification cannot observe a
             // partially registered batch via re-entrant locking.
             var watchPaths = new HashSet<string>(comparer);
+            var requestedPaths = new HashSet<string>(comparer);
             foreach (var resource in resources)
             {
-                var path = Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath));
+                var path = GetResourcePath(resource);
+                requestedPaths.Add(path);
                 if (!_resourcePaths.TryGetValue(path, out var names))
                 {
                     _resourcePaths[path] = names = new HashSet<string>(StringComparer.Ordinal);
@@ -154,6 +156,17 @@ public sealed class JsonLocalizationResourcesStore
                 }
 
                 watchPaths.Add(watchPath);
+            }
+
+            // A warm cache may contain another resource that has never been read in
+            // this process. It shares the same physical files and must be invalidated too.
+            foreach (var resource in _options.Resources.Values)
+            {
+                var path = GetResourcePath(resource);
+                if (requestedPaths.Contains(path))
+                {
+                    _resourcePaths[path].Add(resource.Name);
+                }
             }
 
             foreach (var watchPath in watchPaths.OrderBy(p => p.Length))
@@ -188,6 +201,9 @@ public sealed class JsonLocalizationResourcesStore
         }
     }
 
+    private string GetResourcePath(ResourceDefinition resource)
+        => Path.TrimEndingDirectorySeparator(Path.GetFullPath(resource.GetPathOrDefault(_options.ResourcesPath)));
+
     private static IEnumerable<string> ResolveFileNames(string culture)
     {
         // Culture fallback is owned exclusively by RamshaResourcesLoader.
@@ -204,6 +220,10 @@ public sealed class JsonLocalizationResourcesStore
     {
         try
         {
+            // Invalidate every notification after the write settles. Do not drop the
+            // final save in a burst (editors often replace files using rename).
+            await Task.Delay(200);
+
             string[] tags;
             lock (_watcherLock)
             {
@@ -215,31 +235,29 @@ public sealed class JsonLocalizationResourcesStore
                 var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
                 bool Affects(string directory, string changed)
                 {
-                    changed = Path.GetFullPath(changed);
+                    changed = Path.TrimEndingDirectorySeparator(Path.GetFullPath(changed));
                     return (changed.EndsWith(".json", StringComparison.OrdinalIgnoreCase) &&
                         string.Equals(Path.GetDirectoryName(changed), directory, comparison)) ||
                         string.Equals(directory, changed, comparison) ||
-                        directory.StartsWith(Path.TrimEndingDirectorySeparator(changed) + Path.DirectorySeparatorChar, comparison);
+                        directory.StartsWith(changed, comparison) &&
+                            (changed.EndsWith(Path.DirectorySeparatorChar) || directory.Length > changed.Length && directory[changed.Length] == Path.DirectorySeparatorChar);
                 }
 
+                // Take the snapshot after the debounce: another resource can be
+                // registered for this directory while a write is settling.
                 tags = _resourcePaths
                     .Where(p => change is null || Affects(p.Key, change.FullPath) ||
                         (change is RenamedEventArgs renamed && Affects(p.Key, renamed.OldFullPath)))
                     .SelectMany(p => p.Value)
-                    .Distinct()
+                    .Distinct(StringComparer.Ordinal)
                     .Select(name => RamshaResourcesLoader.ResourceTagPrefix + name)
                     .ToArray();
             }
 
-            if (tags.Length == 0)
+            if (tags.Length != 0)
             {
-                return;
+                await _cache.RemoveByTagAsync(tags);
             }
-
-            // Invalidate every notification after the write settles. Do not drop the
-            // final save in a burst (editors often replace files using rename).
-            await Task.Delay(200);
-            await _cache.RemoveByTagAsync(tags);
         }
         catch (Exception ex)
         {

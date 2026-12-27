@@ -34,8 +34,9 @@ self-editable and are not exposed in public client configuration.
 Existing `RamshaIdentityOptions.IdentityOptionsAction`, `Configure<IdentityOptions>`
 and `ConfigureIdentity(...)` configuration continues to supply declaration defaults.
 Saved global values take precedence, and resetting an override returns to configuration
-or those defaults. This change intentionally does **not** silently harden the existing
-bootstrap password defaults; applications should review their effective policy.
+or those defaults. When no `IdentityOptionsAction` is supplied, Ramsha defaults to
+an eight-character minimum password length; applications can override it through
+Identity options, configuration, or global settings.
 
 Fully qualified names work as configuration keys too, for example:
 

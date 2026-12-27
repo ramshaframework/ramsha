@@ -106,7 +106,7 @@ public sealed class AccountWebAuthControllerTests : IAsyncDisposable
     {
         // Arrange
         _signIn
-            .Setup(s => s.PasswordSignInAsync("alice", "pw", false, false))
+            .Setup(s => s.PasswordSignInAsync("alice", "pw", false, true))
             .ReturnsAsync(SignInResult.Success);
 
         // Act
@@ -127,7 +127,7 @@ public sealed class AccountWebAuthControllerTests : IAsyncDisposable
     {
         // Arrange
         _signIn
-            .Setup(s => s.PasswordSignInAsync("alice", "pw", true, false))
+            .Setup(s => s.PasswordSignInAsync("alice", "pw", true, true))
             .ReturnsAsync(SignInResult.TwoFactorRequired);
 
         // Act
@@ -148,7 +148,7 @@ public sealed class AccountWebAuthControllerTests : IAsyncDisposable
     {
         // Arrange
         _signIn
-            .Setup(s => s.PasswordSignInAsync("locked", "pw", false, false))
+            .Setup(s => s.PasswordSignInAsync("locked", "pw", false, true))
             .ReturnsAsync(SignInResult.LockedOut);
 
         // Act
@@ -168,7 +168,7 @@ public sealed class AccountWebAuthControllerTests : IAsyncDisposable
     {
         // Arrange
         _signIn
-            .Setup(s => s.PasswordSignInAsync("bad", "pw", false, false))
+            .Setup(s => s.PasswordSignInAsync("bad", "pw", false, true))
             .ReturnsAsync(SignInResult.Failed);
 
         // Act
@@ -181,6 +181,7 @@ public sealed class AccountWebAuthControllerTests : IAsyncDisposable
         // Assert
         Assert.False(_controller.ModelState.IsValid);
         Assert.IsType<RamshaLoginViewModel>(view.Model);
+        _signIn.Verify(s => s.PasswordSignInAsync("bad", "pw", false, true), Times.Once);
     }
 
     public async ValueTask DisposeAsync()

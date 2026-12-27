@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Authorization;
 using Ramsha.Organization.Shared;
 
@@ -16,7 +17,8 @@ public class OrganizationContractsModule : RamshaModule
     /// <inheritdoc />
     public override void BuildServices(BuildServicesContext context)
     {
-        context.Services.AddTransient<OrganizationPermissionDefinitionProvider>();
+        context.Services.TryAddTransient<OrganizationPermissionDefinitionProvider>();
+        context.Services.TryAddEnumerable(ServiceDescriptor.Transient<IPermissionDefinitionProvider, OrganizationPermissionDefinitionProvider>());
         context.Services.Configure<RamshaPermissionOptions>(o => o.DefinitionProviders.TryAdd<OrganizationPermissionDefinitionProvider>());
     }
 }

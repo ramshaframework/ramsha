@@ -255,6 +255,51 @@ public sealed class SpecificationTests
         childSpec.Query.Where(x => x.Id == 11).Include(x => x.Root).ThenInclude(x => x.Children);
         var child = Assert.Single(await f.Children.ReadOnlyListAsync(childSpec));
         Assert.Equal(2, child.Root.Children.Count);
+        Assert.Same(child, child.Root.Children.Single(x => x.Id == child.Id));
+        Assert.Empty(f.Db.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task Readonly_specifications_override_default_no_tracking_for_circular_includes()
+    {
+        using var f = new DatabaseFixture(QueryTrackingBehavior.NoTracking);
+        var spec = new Specification<Child>();
+        spec.Query.Where(x => x.Id == 11).Include("Root.Children");
+        var listed = Assert.Single(await f.Children.ReadOnlyListAsync(spec));
+        var single = await f.Children.ReadOnlyAsync(spec);
+        var projected = new Specification<Child, Child>();
+        projected.Query.Where(x => x.Id == 11).Include(x => x.Root).ThenInclude(x => x.Children).Select(x => x);
+        var projectedChild = Assert.Single(await f.Children.ReadOnlyListAsync(projected));
+        foreach (var child in new[] { listed, single!, projectedChild })
+        {
+            Assert.Equal(2, child.Root.Children.Count);
+            Assert.Same(child, child.Root.Children.Single(x => x.Id == child.Id));
+        }
+        Assert.Empty(f.Db.ChangeTracker.Entries());
+    }
+
+    [Fact]
+    public async Task Conventional_readonly_queries_preserve_circular_includes_without_tracking()
+    {
+        using var f = new DatabaseFixture();
+        var includes = new System.Linq.Expressions.Expression<Func<Child, object>>[] { x => x.Root.Children };
+        var listed = Assert.Single(await f.Children.ReadOnlyListAsync(x => x.Id == 11, includes));
+        var found = await f.Children.ReadOnlyAsync(x => x.Id == 11, includes);
+        var byId = await f.Children.ReadOnlyAsync(11, includes);
+        Assert.True(await f.Children.AnyAsync(11));
+        Assert.False(await f.Children.AnyAsync(999));
+        var paged = await f.Children.GetPagedAsync(new(10, 1), x => x.Id == 11, includes);
+        var page = Assert.Single(paged.Value);
+        var projected = Assert.Single((await f.Children.GetPagedAsync(new(10, 1), x => x, x => x.Id == 11, includes)).Value);
+        var pageSpec = new PageSpecification<Child, Child>(new(10, 1));
+        pageSpec.Query.Where(x => x.Id == 11).Include(x => x.Root).ThenInclude(x => x.Children).Select(x => x);
+        var specPage = Assert.Single((await f.Children.GetPagedAsync(pageSpec)).Value);
+        foreach (var child in new[] { listed, found!, byId!, page, projected, specPage })
+        {
+            Assert.Equal(2, child.Root.Children.Count);
+            Assert.Same(child, child.Root.Children.Single(x => x.Id == child.Id));
+        }
+        Assert.Empty(f.Db.ChangeTracker.Entries());
     }
 
     [Fact]
@@ -284,12 +329,13 @@ public sealed class SpecificationTests
         public SpecificationContext Db { get; }
         public QueryCounter Counter { get; } = new();
         public EFCoreRepository<SpecificationContext, Row> Rows { get; }
-        public EFCoreRepository<SpecificationContext, Child> Children { get; }
+        public EFCoreRepository<SpecificationContext, Child, int> Children { get; }
 
-        public DatabaseFixture()
+        public DatabaseFixture(QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)
         {
             connection.Open();
-            Db = new(new DbContextOptionsBuilder<SpecificationContext>().UseSqlite(connection).AddInterceptors(Counter).Options);
+            Db = new(new DbContextOptionsBuilder<SpecificationContext>().UseSqlite(connection)
+                .UseQueryTrackingBehavior(tracking).AddInterceptors(Counter).Options);
             Db.Database.EnsureCreated();
             Db.Rows.AddRange(
                 new Row { Id = 1, Name = "A", Active = true, Children = [MakeChild(11, "A1"), MakeChild(12, "A2")] },
