@@ -5,9 +5,9 @@ using Ramsha.Common.Domain;
 
 namespace Ramsha.EntityFrameworkCore;
 
-internal static class IncludeExtensions
+public static class IncludeExtensions
 {
-    internal static IQueryable<T> Include<T>(this IQueryable<T> source, IEnumerable<Expression<Func<T, object>>>? selector)
+    public static IQueryable<T> Include<T>(this IQueryable<T> source, IEnumerable<Expression<Func<T, object>>>? selector)
         where T : class, IEntity
     {
         if (selector != null)

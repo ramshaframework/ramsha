@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Ramsha.EntityFrameworkCore;
 using Ramsha.Jwt.Domain;
 
+
 namespace Ramsha.Jwt.Persistence;
 
 /// <summary>
@@ -195,7 +196,7 @@ public class EFCoreRefreshTokenRepository : EFCoreRepository<IJwtDbContext, Rams
             {
                 if (!ReferenceEquals(token, current))
                 {
-                    token.RevokedOn = current.RevokedOn;
+                    token.RevokeAt(current.RevokedOn);
                 }
                 return;
             }
@@ -210,7 +211,7 @@ public class EFCoreRefreshTokenRepository : EFCoreRepository<IJwtDbContext, Rams
             entry.Property(x => x.RevokedOn).IsModified = true;
             if (!ReferenceEquals(token, current))
             {
-                token.RevokedOn = revokedOn;
+                token.RevokeAt(current.RevokedOn);
             }
         });
     }

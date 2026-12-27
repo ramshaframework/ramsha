@@ -45,6 +45,11 @@ public class RamshaRefreshToken : Entity<long>
     /// <summary>Gets a value indicating whether the token is neither revoked nor expired.</summary>
     public bool IsActive => !IsRevoked && !IsExpired;
 
+    public void RevokeAt(DateTime? dateTime)
+    {
+        RevokedOn = dateTime;
+    }
+
     /// <summary>Checks a presented bearer token against the stored digest or legacy value.</summary>
     public bool Matches(string token) => RefreshTokenHash.Matches(_token, token);
 
