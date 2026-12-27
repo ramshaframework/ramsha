@@ -303,6 +303,24 @@ public sealed class SpecificationTests
     }
 
     [Fact]
+    public async Task Any_by_id_uses_exists_without_tracking_entities_or_bypassing_filters()
+    {
+        using var f = new DatabaseFixture();
+        f.Counter.Commands.Clear();
+
+        Assert.True(await f.Children.AnyAsync(11));
+        Assert.False(await f.Children.AnyAsync(999));
+        Assert.False(await f.Rows.AnyAsync(3)); // Row 3 exists but is excluded by the global filter.
+
+        Assert.Equal(3, f.Counter.Commands.Count);
+        Assert.All(f.Counter.Commands, command => Assert.Contains("EXISTS", command, StringComparison.OrdinalIgnoreCase));
+        Assert.Empty(f.Db.ChangeTracker.Entries());
+
+        Assert.NotNull(await f.Db.Rows.IgnoreQueryFilters().SingleAsync(x => x.Id == 3));
+        Assert.False(await f.Rows.AnyAsync(3)); // Even a tracked, filtered-out entity must not satisfy AnyAsync.
+    }
+
+    [Fact]
     public async Task Cancelled_specification_queries_do_not_fall_back_to_in_memory()
     {
         using var f = new DatabaseFixture();
@@ -328,7 +346,7 @@ public sealed class SpecificationTests
         private readonly ServiceProvider services;
         public SpecificationContext Db { get; }
         public QueryCounter Counter { get; } = new();
-        public EFCoreRepository<SpecificationContext, Row> Rows { get; }
+        public EFCoreRepository<SpecificationContext, Row, int> Rows { get; }
         public EFCoreRepository<SpecificationContext, Child, int> Children { get; }
 
         public DatabaseFixture(QueryTrackingBehavior tracking = QueryTrackingBehavior.TrackAll)

@@ -1074,8 +1074,7 @@ public class EFCoreRepository<TDbContext, TEntity, TId> : EFCoreRepository<TDbCo
         return await UnitOfWork(async () =>
         {
             var context = await GetDbContextAsync();
-            var existEntity = await context.Set<TEntity>().FindAsync([id], cancellationToken);
-            return existEntity is not null;
+            return await context.Set<TEntity>().AnyAsync(x => x.Id.Equals(id), cancellationToken);
         });
     }
 
