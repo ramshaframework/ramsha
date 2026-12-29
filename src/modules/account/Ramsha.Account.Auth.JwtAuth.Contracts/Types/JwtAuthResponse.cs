@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace Ramsha.Account.Auth.JwtAuth;
 
 /// <summary>
@@ -29,6 +31,10 @@ public class RamshaJwtAuthResponse
     /// <summary>Gets or sets the UTC expiration timestamp for the refresh token.</summary>
     public DateTime RefreshTokenExpiration { get; set; }
 
-    /// <summary>Gets or sets the refresh token to use on the next refresh request.</summary>
+    /// <summary>
+    /// Gets or sets the refresh token to use on the next refresh request.
+    /// Null unless <c>RamshaRefreshTokenOptions.ReturnRefreshTokenInResponse</c> is enabled.
+    /// </summary>
+    [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? RefreshToken { get; set; }
 }

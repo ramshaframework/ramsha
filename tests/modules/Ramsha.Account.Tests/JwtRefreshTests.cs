@@ -27,6 +27,8 @@ public sealed class JwtRefreshTests : IDisposable
     private readonly Mock<IRefreshTokenRepository> _repository = new();
     private readonly List<RamshaRefreshToken> _stored = [];
     private readonly Mock<IRamshaCookieService> _cookies = new();
+    private readonly RamshaRefreshTokenOptions _refreshOptions = new();
+    private readonly List<string> _cookiesWritten = [];
     private readonly Mock<IUserClaimsPrincipalFactory<RamshaIdentityUser>> _claims = new();
     private readonly Mock<IUserConfirmation<RamshaIdentityUser>> _confirmation = new();
     private readonly IdentityOptions _identityOptions = new();
@@ -79,13 +81,16 @@ public sealed class JwtRefreshTests : IDisposable
                 _stored.Add(replacement);
                 return true;
             });
-        var refreshOptions = Mock.Of<IOptionsSnapshot<RamshaRefreshTokenOptions>>(o => o.Value == new RamshaRefreshTokenOptions());
+        _cookies.Setup(c => c.SetCookieValue(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CookieOptions>()))
+            .Callback<string, string, CookieOptions>((_, value, _) => _cookiesWritten.Add(value));
+        var refreshOptions = new Mock<IOptionsSnapshot<RamshaRefreshTokenOptions>>();
+        refreshOptions.SetupGet(o => o.Value).Returns(_refreshOptions);
         var jwtOptions = Mock.Of<IOptionsSnapshot<RamshaJwTValidationOptions>>(o => o.Value == new RamshaJwTValidationOptions
         {
             Issuer = "tests", Audience = "tests", SecurityKey = Key, AccessTokenExpiration = TimeSpan.FromMinutes(15)
         });
         _controller = new Controller(_users.Object, signIn, _tokens, _repository.Object, jwtOptions,
-            refreshOptions, _cookies.Object, new RefreshTokenGenerator(refreshOptions), _logger)
+            refreshOptions.Object, _cookies.Object, new RefreshTokenGenerator(refreshOptions.Object), _logger)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
         };
@@ -331,7 +336,8 @@ public sealed class JwtRefreshTests : IDisposable
         var token = await ArrangeToken(DateTime.UtcNow.AddDays(1));
         _cookies.Setup(c => c.GetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken)).Returns(token.Token);
         var result = await _controller.RefreshAsync(new());
-        var replacement = Assert.IsType<string>(result.Value?.RefreshToken);
+        var replacement = Assert.Single(_cookiesWritten);
+        Assert.Null(result.Value?.RefreshToken);
         Assert.NotEqual(token.Token, replacement);
         Assert.True(token.IsRevoked);
         _cookies.Verify(c => c.SetCookieValue(RamshaJwtAuthCookiesNames.RefreshToken, replacement,
@@ -339,8 +345,23 @@ public sealed class JwtRefreshTests : IDisposable
     }
 
     [Fact]
+    public async Task Refresh_returns_the_replacement_token_in_the_response_when_the_option_is_enabled()
+    {
+        _refreshOptions.ReturnRefreshTokenInResponse = true;
+        var token = await ArrangeToken(DateTime.UtcNow.AddDays(1));
+
+        var result = await _controller.RefreshAsync(new() { RefreshToken = token.Token });
+
+        var replacement = Assert.IsType<string>(result.Value?.RefreshToken);
+        Assert.Equal(_cookiesWritten.Single(), replacement);
+        Assert.NotEqual(token.Token, replacement);
+        Assert.True(token.IsRevoked);
+    }
+
+    [Fact]
     public async Task Rotated_refresh_rejects_replay_and_can_itself_be_rotated_once()
     {
+        _refreshOptions.ReturnRefreshTokenInResponse = true;
         var original = await ArrangeToken(DateTime.UtcNow.AddDays(1));
         var first = await _controller.RefreshAsync(new() { RefreshToken = original.Token });
         var firstToken = Assert.IsType<string>(first.Value?.RefreshToken);
@@ -366,7 +387,9 @@ public sealed class JwtRefreshTests : IDisposable
         _repository.Setup(r => r.RotateAsync(token, It.IsAny<RamshaRefreshToken>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
-        AssertRejected(await _controller.RefreshAsync(new() { RefreshToken = token.Token }));
+        var result = await _controller.RefreshAsync(new() { RefreshToken = token.Token });
+        AssertRejected(result);
+        Assert.Null(result.Value?.RefreshToken);
         _cookies.Verify(c => c.SetCookieValue(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CookieOptions>()), Times.Never);
         Assert.Single(_stored);
     }

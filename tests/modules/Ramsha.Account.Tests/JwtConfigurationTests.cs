@@ -88,6 +88,7 @@ public sealed class JwtConfigurationTests
     public void Refresh_options_reject_invalid_lifetime_and_cookie_configuration()
     {
         var options = new RamshaRefreshTokenOptions();
+        Assert.False(options.ReturnRefreshTokenInResponse);
         options.Validate();
         options.Expiration = TimeSpan.Zero;
         Assert.Throws<ArgumentOutOfRangeException>(options.Validate);

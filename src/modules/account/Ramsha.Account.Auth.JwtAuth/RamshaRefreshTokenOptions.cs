@@ -14,6 +14,13 @@ public class RamshaRefreshTokenOptions
     /// <summary>Gets or sets cookie attributes applied when persisting the refresh token cookie.</summary>
     public RefreshTokenCookieOptions CookieOptions { get; set; } = new();
 
+    /// <summary>
+    /// Gets or sets whether newly issued refresh tokens are also returned in the JSON response.
+    /// Disabled by default so the HTTP-only cookie remains the only browser-accessible token channel;
+    /// enable only for clients that cannot use cookies, because exposing the token weakens XSS protection.
+    /// </summary>
+    public bool ReturnRefreshTokenInResponse { get; set; }
+
     /// <summary>Validates refresh token lifetime and cookie configuration.</summary>
     public void Validate()
     {

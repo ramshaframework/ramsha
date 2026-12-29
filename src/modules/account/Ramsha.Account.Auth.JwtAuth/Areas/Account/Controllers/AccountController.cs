@@ -145,7 +145,7 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
         SetRefreshTokenCookie(replacement.Token, replacement.ExpiresOn);
 
         var response = MapResponseForRefresh(user, newAccessToken, replacement.Token, replacement.ExpiresOn, rolesList);
-        response.RefreshToken = replacement.Token;
+        ExposeRefreshToken(response, replacement.Token);
         return response;
     }
 
@@ -235,8 +235,20 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
         SetRefreshTokenCookie(refreshToken.Token, refreshToken.ExpiresOn);
 
         var response = MapResponseForAuthenticate(user, request, accessToken, refreshToken.ExpiresOn, rolesList);
-        response.RefreshToken = refreshToken.Token;
+        ExposeRefreshToken(response, refreshToken.Token);
         return response;
+    }
+
+    /// <summary>
+    /// Copies the refresh token into the response only when explicitly enabled; by default the
+    /// HTTP-only cookie is the sole browser-accessible token channel.
+    /// </summary>
+    private void ExposeRefreshToken(TJwtAuthResponse response, string refreshToken)
+    {
+        if (refreshOptions.Value.ReturnRefreshTokenInResponse)
+        {
+            response.RefreshToken = refreshToken;
+        }
     }
 
     /// <summary>Maps refreshed token data into the response DTO.</summary>
@@ -256,8 +268,7 @@ public class AccountController<TUser, TId, TJwtAuthRequest, TJwtRefreshRequest, 
             Role = roles.ToArray(),
             IsVerified = user.EmailConfirmed,
             AccessTokenExpiration = DateTime.UtcNow.Add(jwtValidationOptions.Value.AccessTokenExpiration),
-            RefreshTokenExpiration = refreshTokenExpiration,
-            RefreshToken = refreshToken
+            RefreshTokenExpiration = refreshTokenExpiration
         };
     }
 

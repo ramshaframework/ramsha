@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -30,6 +31,8 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
     private readonly Mock<SignInManager<RamshaIdentityUser>> _signIn;
     private readonly Mock<IRefreshTokenRepository> _repository = new();
     private readonly Mock<IRamshaCookieService> _cookies = new();
+    private readonly List<string> _cookiesWritten = [];
+    private readonly RamshaRefreshTokenOptions _refreshOptions = new();
     private readonly RecordingLogger<JwtController> _logger = new();
     private readonly RefreshTokenManager _tokens;
     private readonly JwtController _controller;
@@ -72,10 +75,12 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
             Mock.Of<IAuthenticationSchemeProvider>(),
             Mock.Of<IUserConfirmation<RamshaIdentityUser>>());
 
+        _cookies.Setup(c => c.SetCookieValue(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<CookieOptions>()))
+            .Callback<string, string, CookieOptions>((_, value, _) => _cookiesWritten.Add(value));
         _tokens = new RefreshTokenManager(_repository.Object);
 
-        var refreshOptions = Mock.Of<IOptionsSnapshot<RamshaRefreshTokenOptions>>(
-            o => o.Value == new RamshaRefreshTokenOptions());
+        var refreshOptions = new Mock<IOptionsSnapshot<RamshaRefreshTokenOptions>>();
+        refreshOptions.SetupGet(o => o.Value).Returns(_refreshOptions);
         var jwtOptions = Mock.Of<IOptionsSnapshot<RamshaJwTValidationOptions>>(
             o => o.Value == new RamshaJwTValidationOptions
             {
@@ -91,9 +96,9 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
             _tokens,
             _repository.Object,
             jwtOptions,
-            refreshOptions,
+            refreshOptions.Object,
             _cookies.Object,
-            new RefreshTokenGenerator(refreshOptions),
+            new RefreshTokenGenerator(refreshOptions.Object),
             _logger)
         {
             ControllerContext = new ControllerContext { HttpContext = new DefaultHttpContext() }
@@ -154,7 +159,8 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         Assert.Equal("alice", response.Username);
         Assert.True(response.IsVerified);
         Assert.Equal(["Member"], response.Role);
-        Assert.False(string.IsNullOrEmpty(response.RefreshToken));
+        Assert.Null(response.RefreshToken);
+        Assert.Single(_cookiesWritten);
         Assert.Equal("stable-stamp", _user.SecurityStamp);
 
         var jwt = new JwtSecurityTokenHandler().ReadJwtToken(response.AccessToken);
@@ -162,17 +168,51 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         Assert.Contains(jwt.Claims, c => c.Type == "AspNet.Identity.SecurityStamp" && c.Value == "stable-stamp");
 
         _repository.Verify(
-            r => r.AddAsync(It.Is<RamshaRefreshToken>(t => t.Token == response.RefreshToken && t.UserId == _user.Id.ToString()),
+            r => r.AddAsync(It.Is<RamshaRefreshToken>(t => t.Token == _cookiesWritten[0] && t.UserId == _user.Id.ToString()),
                 It.IsAny<bool>(), It.IsAny<CancellationToken>()), Times.Once);
         _cookies.Verify(
             c => c.SetCookieValue(
                 RamshaJwtAuthCookiesNames.RefreshToken,
-                response.RefreshToken!,
+                _cookiesWritten[0],
                 It.Is<CookieOptions>(o => o.HttpOnly && o.Secure)),
             Times.Once);
         _users.Verify(u => u.UpdateSecurityStampAsync(It.IsAny<RamshaIdentityUser>()), Times.Never);
         _users.Verify(u => u.UpdateAsync(It.IsAny<RamshaIdentityUser>()), Times.Never);
         _signIn.Verify(s => s.PasswordSignInAsync("alice", "correct", false, true), Times.Once);
+    }
+
+    [Fact]
+    public void Authenticate_response_omits_a_null_refresh_token_when_serialized()
+    {
+        var response = new RamshaJwtAuthResponse
+        {
+            UserId = _user.Id.ToString(),
+            Username = _user.UserName!,
+            Email = _user.Email!,
+            Role = ["Member"],
+            IsVerified = true,
+            AccessToken = "access",
+            RefreshTokenExpiration = DateTime.UtcNow.AddDays(1)
+        };
+
+        var json = JsonSerializer.Serialize(response);
+
+        using var document = JsonDocument.Parse(json);
+        Assert.False(document.RootElement.TryGetProperty("RefreshToken", out _));
+    }
+
+    [Fact]
+    public async Task AuthenticateAsync_returns_refresh_token_only_when_return_in_response_option_is_enabled()
+    {
+        ArrangeValidSignIn();
+        _refreshOptions.ReturnRefreshTokenInResponse = true;
+
+        var result = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
+
+        var response = Assert.IsType<RamshaJwtAuthResponse>(result.Value);
+        Assert.False(string.IsNullOrEmpty(response.RefreshToken));
+        Assert.Equal(_cookiesWritten.Single(), response.RefreshToken);
+        Assert.Contains("\"RefreshToken\"", JsonSerializer.Serialize(response));
     }
 
     [Fact]
@@ -186,8 +226,10 @@ public sealed class AccountJwtAuthControllerTests : IDisposable
         var first = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
         var second = await _controller.AuthenticateAsync(new() { UserName = "alice", Password = "correct" });
 
-        var firstToken = Assert.IsType<string>(first.Value?.RefreshToken);
-        var secondToken = Assert.IsType<string>(second.Value?.RefreshToken);
+        Assert.Null(first.Value?.RefreshToken);
+        Assert.Null(second.Value?.RefreshToken);
+        var firstToken = _cookiesWritten[0];
+        var secondToken = _cookiesWritten[1];
         Assert.NotEqual(existing.Token, firstToken);
         Assert.NotEqual(existing.Token, secondToken);
         Assert.NotEqual(firstToken, secondToken);

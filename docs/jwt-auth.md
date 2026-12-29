@@ -17,6 +17,8 @@ Access tokens default to one hour, HTTPS metadata is required by default, bearer
 
 The JWT module also registers the Identity ASP.NET Core and MVC dependencies. Configure Identity persistence and JWT refresh-token persistence separately as required by the host. Refresh-token rotation requires an atomic repository implementation; see [the regression notes](../tests/README.md).
 
+Refresh tokens are rotated on every refresh and delivered in an HTTP-only cookie. `RamshaRefreshTokenOptions.ReturnRefreshTokenInResponse` is `false` by default, so the response never includes the refresh token; enable it only for clients that cannot rely on cookies, since returning the token in JSON exposes it to scripts and weakens XSS protection.
+
 Refresh also checks the current owner’s sign-in eligibility (including configured email, phone and account confirmation), lockout and soft deletion before issuing tokens. An ineligible owner receives a 400 response without consuming the refresh token or setting a cookie; a temporarily locked or unconfirmed account can retry once eligible. A revoked or expired refresh token still requires signing in again.
 
 ## Refresh-token storage and migration
