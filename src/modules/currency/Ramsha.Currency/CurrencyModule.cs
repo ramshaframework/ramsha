@@ -1,4 +1,5 @@
 using Ramsha.Currency.Api;
+using Ramsha.Currency.Application;
 using Ramsha.Currency.Persistence;
 
 namespace Ramsha.Currency;
@@ -11,6 +12,7 @@ public class CurrencyModule : RamshaModule
 {
     /// <inheritdoc />
     public override void Register(RegisterContext context)
-        => context.DependsOn<CurrencyApiModule>()
+        => context.DependsOn<CurrencyApplicationModule>()
+            .DependsOn<CurrencyApiModule>()
             .DependsOn<CurrencyPersistenceModule>();
 }

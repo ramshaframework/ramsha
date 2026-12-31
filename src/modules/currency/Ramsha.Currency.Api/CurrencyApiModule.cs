@@ -1,6 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
 using Ramsha.AspNetCore.Mvc;
-using Ramsha.Currency.Application;
 using Ramsha.Currency.Contracts;
 
 namespace Ramsha.Currency.Api;
@@ -12,8 +11,7 @@ public class CurrencyApiModule : RamshaModule
 {
     /// <inheritdoc />
     public override void Register(RegisterContext context)
-        => context.DependsOn<CurrencyApplicationModule>()
-            .DependsOn<CurrencyContractsModule>()
+        => context.DependsOn<CurrencyContractsModule>()
             .DependsOn<AspNetCoreMvcModule>();
 
     /// <inheritdoc />

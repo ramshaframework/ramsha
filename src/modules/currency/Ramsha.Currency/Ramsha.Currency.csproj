@@ -7,6 +7,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Ramsha.Currency.Api/Ramsha.Currency.Api.csproj" />
+    <ProjectReference Include="../Ramsha.Currency.Application/Ramsha.Currency.Application.csproj" />
     <ProjectReference Include="../Ramsha.Currency.Persistence/Ramsha.Currency.Persistence.csproj" />
   </ItemGroup>
 </Project>
