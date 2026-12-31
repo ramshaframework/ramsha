@@ -66,6 +66,15 @@
     <Project Path="src/modules/account/Ramsha.Account.Web/Ramsha.Account.Web.csproj" />
     <Project Path="src/modules/account/Ramsha.Account/Ramsha.Account.csproj" />
   </Folder>
+  <Folder Name="/src/modules/currency/">
+    <Project Path="src/modules/currency/Ramsha.Currency.Api/Ramsha.Currency.Api.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency.Application/Ramsha.Currency.Application.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency.Contracts/Ramsha.Currency.Contracts.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency.Domain/Ramsha.Currency.Domain.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency.Persistence/Ramsha.Currency.Persistence.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency.Shared/Ramsha.Currency.Shared.csproj" />
+    <Project Path="src/modules/currency/Ramsha.Currency/Ramsha.Currency.csproj" />
+  </Folder>
   <Folder Name="/src/modules/identity/">
     <Project Path="src/modules/identity/Ramsha.Identity.Api/Ramsha.Identity.Api.csproj" />
     <Project Path="src/modules/identity/Ramsha.Identity.Application/Ramsha.Identity.Application.csproj" />

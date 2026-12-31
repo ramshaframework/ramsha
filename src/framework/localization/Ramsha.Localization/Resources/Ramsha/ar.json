@@ -23,5 +23,6 @@
   "Settings:NoOptions": "الإعداد '{0}' لا يحتوي على خيارات.",
   "Settings:InvalidOptionsQuery": "استعلام خيارات الإعداد غير صالح.",
   "Settings:TooManyLookupValues": "عدد قيم البحث عن خيارات الإعداد أكبر من المسموح.",
-  "Settings:InvalidOption": "الخيار غير صالح للإعداد '{0}': {1}."
+  "Settings:InvalidOption": "الخيار غير صالح للإعداد '{0}': {1}.",
+  "Currency:InvalidCode": "رمز العملة يجب أن يتكون من ثلاثة أحرف وفق معيار ISO."
 }

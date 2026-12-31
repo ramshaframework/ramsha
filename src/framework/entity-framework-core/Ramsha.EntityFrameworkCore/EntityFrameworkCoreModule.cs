@@ -1,6 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Ramsha.Common.Domain;
+using Ramsha.EntityFrameworkCore.Converters;
 using Ramsha.UnitOfWork;
 
 namespace Ramsha.EntityFrameworkCore;
@@ -50,6 +51,13 @@ public class EntityFrameworkCoreModule : RamshaModule
                         configurationContext.ServiceProvider.GetRequiredService<EntityModificationInterceptor>(),
                         configurationContext.ServiceProvider.GetRequiredService<SoftDeleteInterceptor>(),
                         configurationContext.ServiceProvider.GetRequiredService<DomainEventToUnitOfWorkInterceptor>());
+            });
+
+            options.ConfigureDefaultConvention((_, builder) =>
+            {
+                builder.Properties<CurrencyCode>()
+                    .HaveConversion<CurrencyCodeConverter, CurrencyCodeComparer>()
+                    .HaveMaxLength(3);
             });
         });
 

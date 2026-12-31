@@ -23,5 +23,6 @@
   "Settings:NoOptions": "Setting '{0}' has no options.",
   "Settings:InvalidOptionsQuery": "Invalid setting options query.",
   "Settings:TooManyLookupValues": "Too many setting option lookup values.",
-  "Settings:InvalidOption": "Invalid option for setting '{0}': {1}."
+  "Settings:InvalidOption": "Invalid option for setting '{0}': {1}.",
+  "Currency:InvalidCode": "Currency code must be a three-letter ISO code."
 }
