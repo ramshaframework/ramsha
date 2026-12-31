@@ -58,4 +58,7 @@ public static class RamshaErrorsCodes
 
     /// <summary>Code for timeout errors.</summary>
     public const string TIMEOUT = nameof(RamshaResultStatus.CriticalTimeout);
+
+    /// <summary>Code for invalid three-letter ISO currency codes.</summary>
+    public const string InvalidCurrencyCode = "Currency:InvalidCode";
 }

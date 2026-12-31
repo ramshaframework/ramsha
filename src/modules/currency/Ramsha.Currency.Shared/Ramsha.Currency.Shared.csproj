@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <Import Project="../../../../common.props" />
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../../framework/Ramsha.Core/Ramsha.Core.csproj" />
+    <ProjectReference Include="../../../framework/localization/Ramsha.Localization/Ramsha.Localization.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Resources/Currency/*.json" LogicalName="Ramsha.Currency.Shared.Resources.Currency.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="Resources/CurrencyUi/*.json" LogicalName="Ramsha.Currency.Shared.Resources.CurrencyUi.%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
